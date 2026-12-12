@@ -176,6 +176,8 @@ static void test_pure(void) {
         {409, "NAME_TAKEN", ACCOUNT_OP_CHECK, ACCOUNT_E_NAME_IN_USE, "This gamertag is online from somewhere else right now."},
         {403, "PRIVACY_REQUIRED", ACCOUNT_OP_CHECK, ACCOUNT_E_PRIVACY_REQUIRED, "Confirm you're 18 or older and accept the privacy policy (Options > Privacy)"},
         {409, "PRIVACY_VERSION", ACCOUNT_OP_CONSENT, ACCOUNT_E_PRIVACY_VERSION, "The privacy policy changed: read it again before you accept."},
+        {403, "DISCORD_REQUIRED", ACCOUNT_OP_CHECK, ACCOUNT_E_DISCORD_REQUIRED, "Link your gamertag to your Discord account first: in the Infinity Discord server, open the #my-account channel."},
+        {403, "DISCORD_REQUIRED", ACCOUNT_OP_REGISTER, ACCOUNT_E_DISCORD_REQUIRED, "Link your gamertag to your Discord account first: in the Infinity Discord server, open the #my-account channel."},
         {401, "PRESENCE_NOT_FOUND", ACCOUNT_OP_CONSENT, ACCOUNT_E_SIGNED_OUT, "The sign-in lapsed: try again."},
         {503, "QUEUE_FULL", ACCOUNT_OP_CHECK, ACCOUNT_E_SERVER, "The server is in trouble right now: try again later."},
         {500, "REGISTRY_ERROR", ACCOUNT_OP_REGISTER, ACCOUNT_E_SERVER, "The server is in trouble right now: try again later."},
@@ -208,7 +210,7 @@ static void test_pure(void) {
         ACCOUNT_E_PIN_INVALID, ACCOUNT_E_NO_SERVER, ACCOUNT_E_NO_ACCOUNT, ACCOUNT_E_IN_GAME, ACCOUNT_E_BUSY,
         ACCOUNT_E_NAME_TAKEN, ACCOUNT_E_NAME_RESERVED, ACCOUNT_E_EXPIRED_TAKEN, ACCOUNT_E_PIN_WRONG,
         ACCOUNT_E_NOT_REGISTERED, ACCOUNT_E_BANNED, ACCOUNT_E_RATE_LIMITED, ACCOUNT_E_NAME_IN_USE,
-        ACCOUNT_E_PRIVACY_REQUIRED, ACCOUNT_E_PRIVACY_VERSION, ACCOUNT_E_SIGNED_OUT, ACCOUNT_E_UNREACHABLE,
+        ACCOUNT_E_PRIVACY_REQUIRED, ACCOUNT_E_PRIVACY_VERSION, ACCOUNT_E_DISCORD_REQUIRED, ACCOUNT_E_SIGNED_OUT, ACCOUNT_E_UNREACHABLE,
         ACCOUNT_E_BAD_ANSWER, ACCOUNT_E_SERVER, ACCOUNT_E_REFUSED, ACCOUNT_E_NOT_SAVED, ACCOUNT_E_CONSENT_NOT_STORED};
     enum { N = sizeof results / sizeof results[0] };
     assert(results[N - 1] == ACCOUNT_E_CONSENT_NOT_STORED && N == 9 + (ACCOUNT_E_CONSENT_NOT_STORED - ACCOUNT_E_FIRST + 1));

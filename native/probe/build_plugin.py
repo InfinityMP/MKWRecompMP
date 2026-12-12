@@ -68,7 +68,7 @@ VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
 # the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c) and Options > Profile
-NATIVE_UI = NATIVE_UI + ["online/account.c", "ui/page_profile.c"]
+NATIVE_UI = NATIVE_UI + ["online/account.c", "ui/page_profile.c", "ui/discord_link.c"]
 # M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c) and Options > Servers
 NATIVE_UI = NATIVE_UI + ["online/servers.c", "ui/page_servers.c"]
 # what those sources call outside themselves, for the host tests that link them alone (the library has all of it):
@@ -475,7 +475,7 @@ def test_servers(zig, windows, target, out_dir):
 
 NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
                  "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c", "ui/qrcodegen.c", "ui/canvas.c", "online/account.c",
-                 "ui/page_profile.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
+                 "ui/page_profile.c", "ui/discord_link.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
 
 
 def test_nx_account(zig, windows, target, out_dir):

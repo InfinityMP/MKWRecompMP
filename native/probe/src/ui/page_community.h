@@ -18,6 +18,10 @@ int mkwmp_page_community_register(void);
 // takes the seat): the first time for this player, opens the overlay with the invitation and remembers it. 1 opened.
 // Any thread: no file, no wait (the setting is written by the core's worker).
 int mkwmp_community_invite_once(void);
+// DISCORD_REQUIRED: the page "discord-link" (why, the Infinity server's #my-account channel, Join and Not now) shows
+// by itself, as the invitation does, when the core says so (online_core_on_discord_required, registered by
+// mkwmp_page_community_register), at most every 5 minutes. Its texts: discord_link.h.
+int mkwmp_discord_link_shown(void);   // the page was asked for at least once (tests)
 // In the game: the runtime's menu_open (plugin API 4). The overlay drops a page a mod asks for while the game has the
 // screen, so the invitation first opens the runtime's menu with it, and asks for its pages once the menu is up.
 void mkwmp_community_set_menu_open(void (*menu_open)(int open));

@@ -11,6 +11,7 @@
 #include "../online/nextendo_auth.h"
 #include "../plat.h"
 #include "avatar_pic.h"
+#include "discord_link.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -29,7 +30,7 @@ static const struct {
         *no_consent, *locked_title, *locked_text, *name_rule, *requests, *friends, *sent, *wants, *request_sent, *playing,
         *online, *offline, *accept, *decline, *cancel, *remove, *remove_again, *more, *in_game;
     const char *note[6];     // FRIENDS_NOW ... FRIENDS_REMOVED by FriendsNote
-    const char *error[14];   // from FRIENDS_E_FIRST
+    const char *error[15];   // from FRIENDS_E_FIRST (FRIENDS_E_DISCORD_REQUIRED: mkwmp_discord_link_text)
 } kFriendsEn = {
     .title = K("friends.title", "Friends"),
     .reading = K("friends.reading", "Reading..."),
@@ -70,7 +71,8 @@ static const struct {
               K("friends.error.9", "Accept the server's privacy policy first (Mods > MKWRecompMP > Options > Privacy)."),
               K("friends.error.10", "The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Profile."),
               K("friends.error.11", "This gamertag is not registered on this server (Mods > MKWRecompMP > Options > Profile)."),
-              K("friends.error.12", "This server does not let this gamertag or this connection in (banned)."), K("friends.error.13", "The server refused: %s")},
+              K("friends.error.12", "This server does not let this gamertag or this connection in (banned)."), "",
+              K("friends.error.13", "The server refused: %s")},
 };
 MKWMP_STR_TABLE(kFriends, kFriendsEn)
 #define kFriends (*kFriends_get_())
@@ -188,6 +190,7 @@ static void note_text(const FriendsvcView *v, char *out, size_t cap) {
     if (v->note > FRIENDS_NOTE_NONE && v->note <= FRIENDS_REMOVED) snprintf(out, cap, kFriends.note[v->note], v->note_name);
     else if (v->note == FRIENDS_E_RATE_LIMITED) snprintf(out, cap, kFriends.error[v->note - FRIENDS_E_FIRST], (v->note_seconds + 59) / 60 > 0 ? (v->note_seconds + 59) / 60 : 1);
     else if (v->note == FRIENDS_E_REFUSED) snprintf(out, cap, kFriends.error[v->note - FRIENDS_E_FIRST], v->note_detail);
+    else if (v->note == FRIENDS_E_DISCORD_REQUIRED) snprintf(out, cap, "%s", mkwmp_discord_link_text());
     else if (v->note >= FRIENDS_E_FIRST && v->note < FRIENDS_E_REFUSED) snprintf(out, cap, "%s", kFriends.error[v->note - FRIENDS_E_FIRST]);
 }
 

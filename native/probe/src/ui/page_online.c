@@ -8,6 +8,7 @@
 #include "../online/account.h"
 #include "../online/core.h"
 #include "../online/nextendo_auth.h"
+#include "discord_link.h"
 #include "page_community.h"
 #include "page_welcome.h"
 #include "../plat.h"
@@ -21,7 +22,7 @@ static const struct {
         *no_account, *no_consent, *gamertag, *seat_none, *seat_none_start, *seat_none_game, *seat_idle, *seated, *seated_text,
         *seated_room, *queued, *queued_text, *refused, *unavailable, *unavailable_text, *hacks, *toast_queue, *toast_queue_text,
         *toast_seated, *toast_seated_text, *toast_offline, *in_game;
-    const char *refusal[6];
+    const char *refusal[6];   // DISCORD_REQUIRED: mkwmp_discord_link_text (page_community.c)
     const char *coming;
     const char *lobby, *lobby_text, *races, *races_text, *voice, *voice_text;
 } kOnlineEn = {
@@ -86,6 +87,7 @@ static const char *refusal_text(const SeatdSeat *s) {
     static const char *const kCodes[6] = {"PIN_WRONG", "PROFILE_NOT_FOUND", "NAME_TAKEN", "NAME_REGISTERED", "PRIVACY_REQUIRED", "BANNED"};
     for (int i = 0; i < 6; i++)
         if (!strcmp(s->code, kCodes[i])) return kOnline.refusal[i];
+    if (!strcmp(s->code, "DISCORD_REQUIRED")) return mkwmp_discord_link_text();
     return s->message[0] ? s->message : s->code;
 }
 
@@ -112,6 +114,7 @@ void mkwmp_online_seat(const SeatdSeat *seat) {
     case SEATD_SEAT_REFUSED:
         if (moved || strcmp(was.code, now.code)) ui_toast(MKW_UI_TONE_ERROR, "seat", kOnline.refused, refusal_text(&now));
         if (!strcmp(now.code, "PRIVACY_REQUIRED")) account_consent_sync(1);   // the pages ask for it again
+        if (!strcmp(now.code, "DISCORD_REQUIRED")) online_core_discord_required();   // the page "discord-link"
         break;
     case SEATD_SEAT_UNAVAILABLE:
         if (moved) ui_toast(MKW_UI_TONE_WARN, "seat", kOnline.toast_offline, kOnline.unavailable_text);

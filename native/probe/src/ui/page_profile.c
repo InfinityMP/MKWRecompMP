@@ -18,6 +18,7 @@
 #include "../online/nextendo_auth.h"
 #include "../online/servers.h"
 #include "../online/voicedev.h"
+#include "discord_link.h"
 #include "page_nextendo.h"
 
 #include <stdio.h>
@@ -39,7 +40,7 @@ enum {
     S_CONSENT_WITHDRAWN,
     S_E_NAME_RULE, S_E_PIN_RULE, S_E_NO_SERVER, S_E_NO_ACCOUNT, S_E_IN_GAME, S_E_BUSY, S_E_NAME_TAKEN,
     S_E_NAME_RESERVED, S_E_EXPIRED_TAKEN, S_E_PIN_WRONG, S_E_NOT_REGISTERED, S_E_BANNED, S_E_RATE_LIMITED,
-    S_E_NAME_IN_USE, S_E_PRIVACY_REQUIRED, S_E_PRIVACY_VERSION, S_E_SIGNED_OUT, S_E_UNREACHABLE, S_E_BAD_ANSWER,
+    S_E_NAME_IN_USE, S_E_PRIVACY_REQUIRED, S_E_PRIVACY_VERSION, S_E_DISCORD_REQUIRED, S_E_SIGNED_OUT, S_E_UNREACHABLE, S_E_BAD_ANSWER,
     S_E_SERVER, S_E_REFUSED, S_E_NOT_SAVED, S_E_PIN_NOT_SAVED, S_E_CONSENT_NOT_STORED,
     S_COUNT
 };
@@ -129,7 +130,10 @@ static const char *const kEn[S_COUNT] = {
     [S_E_CONSENT_NOT_STORED] = K("profile.e_consent_not_stored", "The server could not store your answer: try again."),
 };
 
-static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
+static const char *T(int id) {
+    if (id == S_E_DISCORD_REQUIRED) return mkwmp_discord_link_text();   // the page "discord-link"'s line (page_community.c)
+    return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : "";
+}
 
 static int result_string(int result, int op) {
     switch (result) {
@@ -158,6 +162,7 @@ static int result_string(int result, int op) {
     case ACCOUNT_E_NAME_IN_USE: return S_E_NAME_IN_USE;
     case ACCOUNT_E_PRIVACY_REQUIRED: return S_E_PRIVACY_REQUIRED;
     case ACCOUNT_E_PRIVACY_VERSION: return S_E_PRIVACY_VERSION;
+    case ACCOUNT_E_DISCORD_REQUIRED: return S_E_DISCORD_REQUIRED;
     case ACCOUNT_E_SIGNED_OUT: return S_E_SIGNED_OUT;
     case ACCOUNT_E_UNREACHABLE: return S_E_UNREACHABLE;
     case ACCOUNT_E_BAD_ANSWER: return S_E_BAD_ANSWER;
