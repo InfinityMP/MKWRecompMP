@@ -130,6 +130,9 @@ static const char *const kEn[S_COUNT] = {
     [S_E_CONSENT_NOT_STORED] = K("profile.e_consent_not_stored", "The server could not store your answer: try again."),
 };
 
+static uint32_t (*volatile g_own_picture)(void);
+void page_profile_set_own_picture(uint32_t (*fn)(void)) { g_own_picture = fn; }
+
 static const char *T(int id) {
     if (id == S_E_DISCORD_REQUIRED) return mkwmp_discord_link_text();   // the page "discord-link"'s line (page_community.c)
     return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : "";
@@ -308,7 +311,9 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
 
     if (has_account && !F.editing) {
         fill(text, sizeof text, T(a->checked ? S_CARD_ON : S_CARD_UNCHECKED), s.name, host, 0, "");
-        MkwUiIcon icon = ui_icon("user");
+        uint32_t (*own)(void) = g_own_picture;
+        uint32_t picture = own ? own() : 0;   // the Discord avatar of a gamertag tied to one (Infinity)
+        MkwUiIcon icon = picture ? (MkwUiIcon){.kind = MKW_UI_ICON_AVATAR, .texture = picture, .name = s.name} : ui_icon("user");
         b->card(b, "profile.card", s.name, text, &icon, a->checked ? MKW_UI_TONE_OK : MKW_UI_TONE_NORMAL);
         // exactly one message line
         if (F.local) b->text(b, MKW_UI_TONE_ERROR, T(F.local));

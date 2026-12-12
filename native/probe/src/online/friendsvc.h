@@ -84,7 +84,9 @@ typedef struct FriendsvcView {
 void friendsvc_view(FriendsvcView *out);                // any thread; waits for nothing but a copy (some 21 KB: keep it off small stacks)
 uint32_t friendsvc_rev(void);
 void friendsvc_counts(int *online, int *requests);      // for a badge
-int friendsvc_total(void);                               // the friends in the list (0 before it is loaded)
+int friendsvc_total(void);
+// The signed-in player's own Discord avatar URL from the last list ("" when not tied, or no list yet). Any thread.
+void friendsvc_my_avatar(char *out, size_t cap);                               // the friends in the list (0 before it is loaded)
 // What the player asks for: 1 queued on the core's worker; 0 when another action runs or the core does not. How it
 // ended is the view's note.
 int friendsvc_act(int action, const char *name);

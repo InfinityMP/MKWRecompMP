@@ -13,6 +13,7 @@
 #include "avatar_pic.h"
 #include "discord_avatar.h"
 #include "discord_link.h"
+#include "page_profile.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -610,7 +611,15 @@ static void build_notifications(const MkwUiBuilder *b, void *user) {
         ui_toast(MKW_UI_TONE_OK, "notify-test", kNotify.test_title, kNotify.test_text);
 }
 
+// The Profile card's picture: the signed-in player's own Discord avatar (myAvatarUrl), loaded as friends' are. UI thread.
+static uint32_t own_picture(void) {
+    char mine[SEATAPI_AVATAR_URL_MAX + 1];
+    friendsvc_my_avatar(mine, sizeof mine);
+    return discord_avatar_texture(mine);
+}
+
 int mkwmp_page_friends_register(int notifications_order, int online_order) {
+    page_profile_set_own_picture(own_picture);
     page_reset();
     plat_store(&g_notify_read, 0);
     plat_lock(&g_badge_lock);

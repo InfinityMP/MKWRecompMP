@@ -107,6 +107,12 @@ void friendsvc_counts(int *online, int *requests) {
     plat_unlock_shared(&g_lock);
 }
 
+void friendsvc_my_avatar(char *out, size_t cap) {
+    plat_lock_shared(&g_lock);
+    snprintf(out, cap, "%s", g_view.loaded ? g_view.list.my_avatar_url : "");
+    plat_unlock_shared(&g_lock);
+}
+
 int friendsvc_total(void) {
     plat_lock_shared(&g_lock);
     int n = g_view.loaded ? g_view.list.nfriends : 0;
