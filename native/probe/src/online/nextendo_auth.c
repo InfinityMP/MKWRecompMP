@@ -312,7 +312,12 @@ int nextendo_parse_online(const char *body, int *allow, char *reason, size_t cap
     return 1;
 }
 
+static int32_t g_offered;   // nextendo_offered: 0 in a release
+void nextendo_set_offered(int on) { __atomic_store_n(&g_offered, on != 0, __ATOMIC_SEQ_CST); }
+int nextendo_offered(void) { return __atomic_load_n(&g_offered, __ATOMIC_SEQ_CST); }
+
 int nextendo_play_on(const char *play_on, const char *server, const char *pin) {
+    if (!nextendo_offered()) return NX_PLAY_MKWMP;
     if (play_on && !strcmp(play_on, "nextendo")) return NX_PLAY_NEXTENDO;
     if (play_on && !strcmp(play_on, "mkwmp")) return NX_PLAY_MKWMP;
     (void)server, (void)pin;
@@ -381,6 +386,10 @@ void nextendo_view(NxView *out) {
     plat_lock_shared(&g_vlock);
     *out = g_view;
     plat_unlock_shared(&g_vlock);
+    if (!nextendo_offered()) {   // not offered: no service runs, and the pages see a read, unlinked account on MKWMP
+        memset(out, 0, sizeof *out);
+        out->loaded = 1, out->play_on = NX_PLAY_MKWMP, out->show_online = 1;
+    }
 }
 
 static void note(const char *text, int error) { VIEW(snprintf(v->note, sizeof v->note, "%s", text ? text : ""), v->note_error = error); }
@@ -1246,7 +1255,8 @@ int nextendo_sign_out(void) {
 
 int nextendo_set_play_on(int network) {
     plat_lock(&g_vlock);
-    int ok = plat_load(&g_on) && !online_core_setup_locked() && (network == NX_PLAY_NEXTENDO || network == NX_PLAY_MKWMP);
+    int ok = plat_load(&g_on) && !online_core_setup_locked() &&
+             ((network == NX_PLAY_NEXTENDO && nextendo_offered()) || network == NX_PLAY_MKWMP);
     if (ok) g_cmd.play_on = network;
     plat_unlock(&g_vlock);
     if (ok) nextendo_service_wake();

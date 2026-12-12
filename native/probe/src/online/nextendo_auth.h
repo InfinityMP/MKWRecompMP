@@ -103,8 +103,13 @@ int nextendo_parse_online(const char *body, int *allow, char *reason, size_t cap
 int nextendo_account_hex(const char *object, char out[17]);
 
 enum { NX_PLAY_NEXTENDO = 0, NX_PLAY_MKWMP = 1 };
+// Whether Nextendo Network is offered as a provider at all. Off since 2.0.7 (Alex, 2026-12-12: Infinity only, the code
+// kept so a provider can come back): play_on is then always MKWMP whatever the setting says, the provider choice is
+// hidden in Servers and in the setup, and neither the Nextendo service nor its pages start. Tests turn it on.
+void nextendo_set_offered(int on);
+int nextendo_offered(void);
 // Where PLAY goes online, from the settings' play_on: "nextendo" and "mkwmp" as they are; anything else, unset
-// included, MKWMP servers (the default provider).
+// included, MKWMP servers (the default provider). Always MKWMP while Nextendo is not offered.
 int nextendo_play_on(const char *play_on, const char *server, const char *pin);
 // The same from the core's settings now (the UI thread's way to know what was chosen, before the account's thread
 // has updated its view).

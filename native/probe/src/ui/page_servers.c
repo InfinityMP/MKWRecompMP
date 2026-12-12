@@ -242,11 +242,12 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
         if (P.provider_pending == network) P.provider_pending = -1;
         else network = P.provider_pending;
     }
-    b->section(b, kServers.provider_title);
+    const int choice = nextendo_offered();   // one provider: no choice to show (the code stays for another)
+    if (choice) b->section(b, kServers.provider_title);
     const char *const names[] = {kServers.provider_mkwmp, kServers.provider_nextendo};
     int index = network == NX_PLAY_NEXTENDO ? 1 : 0;
     if (game) b->disabled(b, 1);
-    if (b->row_choice(b, "srv.provider", kServers.provider, kServers.provider_desc, names, 2, &index)) {
+    if (choice && b->row_choice(b, "srv.provider", kServers.provider, kServers.provider_desc, names, 2, &index)) {
         int pick = index == 1 ? NX_PLAY_NEXTENDO : NX_PLAY_MKWMP;
         if (!nextendo_set_play_on(pick)) online_core_setting_set("play_on", pick == NX_PLAY_MKWMP ? "mkwmp" : "nextendo");
         P.provider_pending = pick, network = pick;

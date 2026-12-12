@@ -1028,6 +1028,7 @@ static void game_host(void) {
 }
 
 int main(int argc, char **argv) {
+    nextendo_set_offered(1);   // Nextendo is hidden in releases (2.0.7); its code is still tested here
     setvbuf(stdout, NULL, _IONBF, 0);
     test_crypto();
     test_json();

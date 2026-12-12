@@ -662,6 +662,7 @@ static void test_avatar_png(void) {
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
+    nextendo_set_offered(1);   // Nextendo is hidden in releases (2.0.7); its variant is still tested here
     test_watch();
     test_notes();
     test_avatar_png();

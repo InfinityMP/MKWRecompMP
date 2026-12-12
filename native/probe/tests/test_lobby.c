@@ -959,6 +959,7 @@ static void test_pages(void) {
 }
 
 int main(int argc, char **argv) {
+    nextendo_set_offered(1);   // Nextendo is hidden in releases (2.0.7); its cases are still tested here
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc != 3 || strncmp(argv[1], "http://127.0.0.1:", 17)) {
         fprintf(stderr, "usage: test_lobby http://127.0.0.1:<port of tests/fake_seat.py> <an empty folder>\n");

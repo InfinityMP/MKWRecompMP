@@ -536,6 +536,7 @@ static void test_set_up_before(void) {
 }
 
 int main(int argc, char **argv) {
+    nextendo_set_offered(1);   // Nextendo is hidden in releases (2.0.7); its code is still tested here
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc != 4 || strncmp(argv[1], "http://127.0.0.1:", 17) || strncmp(argv[2], "http://127.0.0.1:", 17)) {
         fprintf(stderr, "usage: test_welcome http://127.0.0.1:SEAT http://127.0.0.1:NEXTENDO FOLDER   "

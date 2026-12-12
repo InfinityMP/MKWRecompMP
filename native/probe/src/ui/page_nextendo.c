@@ -252,6 +252,7 @@ static void notice(int tone, const char *id, const char *title, const char *text
 
 void mkwmp_page_nextendo_register(int order) {
     (void)order;   // no entry of its own: Options > Profile shows the content (mkwmp_nextendo_content)
+    if (!nextendo_offered()) return;   // Infinity only: no page, no service, nothing asked of Nextendo
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "blocked", UI_TITLE(K("nextendo.blocked_title", "Blocked Players")), .build = build_blocked});
     nextendo_on_notice(notice);
     const MkwUiApi *ui = ui_api();

@@ -454,8 +454,8 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
         return;
     }
 
-    // 1. the network
-    b->section(b, T(S_NET_SECTION));
+    // 1. the network (only while there is a choice: Infinity alone since 2.0.7)
+    if (nextendo_offered()) b->section(b, T(S_NET_SECTION));
     int network = network_from_settings();
     if (W.net_pending >= 0) {
         if (W.net_pending == network) W.net_pending = -1;
@@ -463,7 +463,7 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
     }
     const char *const names[2] = {T(S_NET_MKWMP), T(S_NET_NEXTENDO)};   // MKWMP first: the one the mod is for
     int index = network == NX_PLAY_NEXTENDO ? 1 : 0;
-    if (b->row_choice(b, "wl.network", T(S_NET_ROW), T(S_NET_DESC), names, 2, &index)) {
+    if (nextendo_offered() && b->row_choice(b, "wl.network", T(S_NET_ROW), T(S_NET_DESC), names, 2, &index)) {
         int pick = index == 1 ? NX_PLAY_NEXTENDO : NX_PLAY_MKWMP;
         if (!nextendo_set_play_on(pick)) online_core_setting_set("play_on", pick == NX_PLAY_MKWMP ? "mkwmp" : "nextendo");
         W.net_pending = pick, network = pick;
