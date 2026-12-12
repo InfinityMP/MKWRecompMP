@@ -11,6 +11,7 @@
 #include "../online/nextendo_auth.h"
 #include "../plat.h"
 #include "avatar_pic.h"
+#include "discord_avatar.h"
 #include "discord_link.h"
 
 #include <stdio.h>
@@ -278,7 +279,7 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
             snprintf(id, sizeof id, "fr.f.%s", l->friends[i].name);
             snprintf(key, sizeof key, "rm:%s", l->friends[i].name);
             const char *actions[1] = {!strcmp(P.confirm, key) ? kFriends.remove_again : kFriends.remove};
-            if (ui_person_item(b, id, l->friends[i].name, l->friends[i].name, state_text(&l->friends[i], state, sizeof state), 0, friend_tone(!strcmp(l->friends[i].state, "offline")), actions, 1) == 2 &&
+            if (ui_person_item(b, id, l->friends[i].name, l->friends[i].name, state_text(&l->friends[i], state, sizeof state), discord_avatar_texture(l->friends[i].avatar_url), friend_tone(!strcmp(l->friends[i].state, "offline")), actions, 1) == 2 &&
                 confirmed(key))
                 friendsvc_act(FRIENDS_REMOVE, l->friends[i].name);
         }

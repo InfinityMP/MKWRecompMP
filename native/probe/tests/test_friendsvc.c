@@ -26,6 +26,7 @@
 #include "../src/plat.h"
 #include "../src/plat_http.h"
 #include "../src/seatapi.h"
+#include "../src/ui/discord_avatar.h"
 #include "../src/ui/page_friends.h"
 #include "../src/ui/ui.h"
 
@@ -638,10 +639,32 @@ static void test_nextendo_variant(void) {
     printf("nextendo variant: locked, loading, the four lists in their order, the second press, the cap of a build\n");
 }
 
+// A friend's Discord avatar is a PNG of at most 256 pixels a side; anything else draws the letter disc.
+static void test_avatar_png(void) {
+    static const uint8_t png[] = {0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,0x00,0x00,0x00,0x01,
+        0x00,0x00,0x00,0x01,0x08,0x06,0x00,0x00,0x00,0x1f,0x15,0xc4,0x89,0x00,0x00,0x00,0x0d,0x49,0x44,0x41,0x54,0x78,0x9c,0x63,
+        0xf8,0xcf,0xc0,0xf0,0x1f,0x00,0x05,0x00,0x01,0xff,0x89,0x99,0x3d,0x1d,0x00,0x00,0x00,0x00,0x49,0x45,0x4e,0x44,0xae,0x42,
+        0x60,0x82};
+    uint8_t b[sizeof png];
+    int w = 0, h = 0;
+    assert(discord_avatar_png_ok(png, sizeof png, &w, &h) && w == 1 && h == 1);
+    assert(!discord_avatar_png_ok(png, 20, &w, &h));                        // cut short
+    memcpy(b, png, sizeof b), b[1] = 'J';
+    assert(!discord_avatar_png_ok(b, sizeof b, &w, &h));                    // not a PNG
+    memcpy(b, png, sizeof b), b[18] = 0x01, b[19] = 0x2c;                   // 300 pixels wide
+    assert(!discord_avatar_png_ok(b, sizeof b, &w, &h));
+    assert(!discord_avatar_png_ok(NULL, 0, &w, &h));
+    // only Discord's CDN is ever asked, and nothing is asked before a runtime with textures is there
+    assert(!discord_avatar_texture("") && !discord_avatar_texture(NULL) && !discord_avatar_texture("https://example.com/a.png"));
+    assert(discord_avatar_loads() == 0);
+    printf("discord avatars: a small PNG only, from Discord's CDN only\n");
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     test_watch();
     test_notes();
+    test_avatar_png();
     if (argc != 3 || strncmp(argv[1], "http://127.0.0.1:", 17)) {
         fprintf(stderr, "usage: test_friendsvc http://127.0.0.1:<port of tests/fake_seat.py> <an empty folder>\n");
         return 2;

@@ -93,7 +93,7 @@ NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
 # (online/friendwatch.c), the page "friends" for both networks with its home items and Options > Notifications
 # (ui/page_friends.c). M5, the page "online" behind the overlay's tab: status, seat and queue, the hacks card
 # (ui/page_online.c).
-NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_friends.c", "ui/page_online.c"]
+NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_friends.c", "ui/discord_avatar.c", "ui/page_online.c"]
 # M6, the lobby, the saved races and reports: the current lobby in memory (online/lobby.c), Previous Races, the last 5
 # for 48 hours in races/races.json (online/races.c), Report Abuse (online/report.c), and their pages: Online > Current
 # Lobby and "player" (ui/page_lobby.c, which rosterhook.c and achook.c feed in native mode), Online > Previous Races
