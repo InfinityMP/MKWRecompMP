@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- --name "Friday kart" --region eu-west
 #
 # What it does (docs/HOSTING.md has the long version):
-#   1. downloads the server (mkwmp-server-<version>.zip; `server` inside) from the latest MKWMP
+#   1. downloads the server (mkwmp-server-<version>.zip; `server` / `server-aarch64` inside) from the latest MKWMP
 #      release and checks it against the release's SHA256SUMS, whose Ed25519 signature must verify
 #      with the release key below;
 #   2. creates the `mkwmp` user and its data folder /var/lib/mkwmp (keys, registry.db, config);
@@ -16,7 +16,7 @@
 #   6. checks that GET /ping answers and that the directory lists the server.
 # Running it again upgrades to the latest release and keeps your data and settings.
 #
-# Needs: Ubuntu 22.04+ or Debian 12+ (x86_64, systemd), run as root. Open the same ports in your
+# Needs: Ubuntu 22.04+ or Debian 12+ (x86_64 or aarch64, systemd), run as root. Open the same ports in your
 # cloud provider's firewall too (the script prints them).
 set -euo pipefail
 
@@ -86,7 +86,12 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "run as root: curl -fsSL ... | sudo bash"
 command -v systemctl >/dev/null || die "this needs systemd"
-[ "$(uname -m)" = x86_64 ] || die "the server binary is x86_64 only (this is $(uname -m))"
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64)  SERVER_BIN="server" ;;
+  aarch64) SERVER_BIN="server-aarch64" ;;
+  *)       die "the server binary supports x86_64 and aarch64 only (this is $ARCH)" ;;
+esac
 
 # ---- uninstall --------------------------------------------------------------------------------
 if [ "$UNINSTALL" = yes ]; then
@@ -215,15 +220,17 @@ b64url_decode "$(tr -d '\r\n' < "$WORK/SHA256SUMS.sig")" > "$WORK/sig.bin"
 openssl pkeyutl -verify -pubin -inkey "$WORK/release.pem" -rawin -in "$WORK/SHA256SUMS" -sigfile "$WORK/sig.bin" >/dev/null 2>&1 ||
   die "SHA256SUMS signature does NOT verify: not installing"
 [ "$(head -1 "$WORK/SHA256SUMS")" = "# mkwmp ${VERSION#v}" ] || die "SHA256SUMS is not for $VERSION: not installing"
-# 1.4.0+: the server zip (`server` inside); 1.3.x: the loose mkwmp-server-x86_64-linux.
+# 1.4.0+: the server zip (`server` / `server-aarch64` inside); 1.3.x: the loose mkwmp-server-x86_64-linux.
 ZIP="mkwmp-server-${VERSION#v}.zip"
-if grep -q "  $ZIP\$" "$WORK/SHA256SUMS"; then ASSET="$ZIP"; else ASSET="mkwmp-server-x86_64-linux"; fi
+if grep -q "  $ZIP\$" "$WORK/SHA256SUMS"; then ASSET="$ZIP"
+elif [ "$ARCH" = x86_64 ]; then ASSET="mkwmp-server-x86_64-linux"
+else die "$VERSION has no $ARCH server binary"; fi
 curl -fsSL --retry 3 -o "$WORK/$ASSET" "$base/$ASSET" || die "download failed: $base/$ASSET"
 want="$(awk -v a="$ASSET" '$2 == a {print $1}' "$WORK/SHA256SUMS")"
 got="$(sha256sum "$WORK/$ASSET" | cut -d' ' -f1)"
 [ -n "$want" ] && [ "$want" = "$got" ] || die "$ASSET doesn't match the signed SHA256SUMS: not installing"
 if [ "$ASSET" = "$ZIP" ]; then
-  unzip -p "$WORK/$ZIP" server > "$WORK/server" || die "$ZIP has no server binary"
+  unzip -p "$WORK/$ZIP" "$SERVER_BIN" > "$WORK/server" || die "$ZIP has no $SERVER_BIN binary (aarch64 requires a release that ships it)"
   SEAT_CMD=seat
 else
   mv "$WORK/$ASSET" "$WORK/server"

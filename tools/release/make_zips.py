@@ -3,8 +3,8 @@
     python tools/release/make_zips.py <version> <dir>
 
 <dir> holds the draft's working file mkwmp-mod-build.zip (tools/release/windows.ps1: the mod's package as
-native/probe/build_plugin.py --package makes it) and the two servers release.sh draft built, `server` (Linux, static)
-and `server.exe` (Windows). Writes into it:
+native/probe/build_plugin.py --package makes it) and the three servers release.sh / release.ps1 built: `server`
+(Linux x86-64, static), `server-aarch64` (Linux aarch64, static) and `server.exe` (Windows). Writes into it:
 
   mkwmp-mod-<version>.zip               the MKWMP mod for mkw-recomp, byte for byte the working file, checked:
     mkwmp/mod.json, mkwmp/plugin/...    everything under mkwmp/ (extracted into mkw-recomp's mods/ folder: the
@@ -13,6 +13,7 @@ and `server.exe` (Windows). Writes into it:
 
   mkwmp-server-<version>.zip            the server, flat (no top folder):
     server                              Linux x86-64, static (mode 755)
+    server-aarch64                      Linux aarch64, static (mode 755)
     server.exe                          Windows x86-64
     LICENSE, NOTICE.md, licenses/, README.txt
 
@@ -28,10 +29,14 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = "mkwmp-mod-build.zip"
-SERVERS = {"server": b"\x7fELF", "server.exe": b"MZ"}
-SERVER_README = """mkwmp server {version}: the whole MKWRecompMP server in one program (server on Linux, server.exe on Windows).
+SERVERS = {
+    "server": (b"\x7fELF", 0x003E, "Linux x86_64 executable"),
+    "server-aarch64": (b"\x7fELF", 0x00B7, "Linux aarch64 executable"),
+    "server.exe": (b"MZ", None, "Windows executable"),
+}
+SERVER_README = """mkwmp server {version}: the whole MKWRecompMP server in one program (server on Linux x86-64, server-aarch64 on Linux aarch64, server.exe on Windows).
 Setup and options: https://github.com/InfinityMP/MKWRecompMP/blob/main/docs/HOSTING.md
-On a Linux server, one command sets it up:
+On a Linux server (x86_64 or aarch64), one command sets it up:
   curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash
 """
 
@@ -51,13 +56,16 @@ def release_licenses(z, top):
 
 def server_zip(version, folder):
     bins = {}
-    for name, magic in SERVERS.items():
+    for name, (magic, elf_machine, desc) in SERVERS.items():
         path = folder / name
         if not path.is_file():
-            sys.exit(f"no {path}: release.sh draft builds the servers (rust/target/<target>/release/{name})")
+            sys.exit(f"no {path}: release.sh / release.ps1 builds the servers (rust/target/<target>/release/...)")
         data = path.read_bytes()
         if data[: len(magic)] != magic:
-            sys.exit(f"{path} is not a {'Linux' if name == 'server' else 'Windows'} executable")
+            sys.exit(f"{path} is not a {desc}")
+        if elf_machine is not None:
+            if len(data) < 20 or data[4] != 2 or data[5] != 1 or int.from_bytes(data[18:20], "little") != elf_machine:
+                sys.exit(f"{path} is not a {desc}")
         bins[name] = data
     out = folder / f"mkwmp-server-{version}.zip"
     with zipfile.ZipFile(out, "w") as z:

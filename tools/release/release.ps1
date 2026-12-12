@@ -7,8 +7,8 @@
 #      prerelease that is never "Latest"); anything else is refused;
 #   2. the draft release <tag> is created when there is none (target: this checkout's HEAD; title "MKWRecompMP <version>";
 #      notes: the top section of tools/release/notes.md, up to its first "---", which must name "MKWRecompMP <version>");
-#   3. the server: cargo zigbuild of the crate mkwmp (bin `server`) for Linux (x86_64-unknown-linux-musl, static) and
-#      Windows (x86_64-pc-windows-gnu);
+#   3. the server: cargo zigbuild of the crate mkwmp (bin `server`) for Linux (x86_64-unknown-linux-musl and
+#      aarch64-unknown-linux-musl, static) and Windows (x86_64-pc-windows-gnu);
 #   4. the mod: tools/release/windows.ps1 -NoUpload (voice, camera, the plugin for both systems, the package);
 #   5. make_zips.py: mkwmp-server-<version>.zip and mkwmp-mod-<version>.zip; sign_sums.py: SHA256SUMS and
 #      SHA256SUMS.sig over the two, with the release key (MKWMP_RELEASE_KEY, default ~/.mkwmp/release-ed25519.key:
@@ -17,7 +17,7 @@
 #   6. upload; the draft must then hold exactly those four assets, or nothing is published;
 #   7. publish (a test version as a prerelease, and an error if GitHub's "Latest" is the test version afterwards).
 #
-# Needs: Rust stable with the two targets (rustup target add x86_64-unknown-linux-musl x86_64-pc-windows-gnu),
+# Needs: Rust stable with the three targets (rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-gnu),
 # cargo-zigbuild, Zig 0.15, Python 3 with the `cryptography` package, the voice library's sources
 # (native/voice/fetch.py), and gh signed in to the repository.
 param([Parameter(Mandatory)][string]$Zig, [string]$Python = 'python', [string]$Out, [switch]$DryRun)
@@ -66,10 +66,11 @@ if (-not $draft) {
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force -Confirm:$false }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $env:PATH = (Split-Path $Zig -Parent) + [IO.Path]::PathSeparator + $env:PATH   # cargo-zigbuild runs `zig`
-foreach ($target in 'x86_64-unknown-linux-musl', 'x86_64-pc-windows-gnu') {
+foreach ($target in 'x86_64-unknown-linux-musl', 'aarch64-unknown-linux-musl', 'x86_64-pc-windows-gnu') {
     Invoke-Native "cargo zigbuild ($target)" { cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target $target }
 }
 Copy-Item -LiteralPath 'rust/target/x86_64-unknown-linux-musl/release/server' -Destination (Join-Path $Out 'server')
+Copy-Item -LiteralPath 'rust/target/aarch64-unknown-linux-musl/release/server' -Destination (Join-Path $Out 'server-aarch64')
 Copy-Item -LiteralPath 'rust/target/x86_64-pc-windows-gnu/release/server.exe' -Destination (Join-Path $Out 'server.exe')
 
 # 4. the mod

@@ -112,12 +112,12 @@ The step-by-step guide, including how to move over from the old MKWMP launcher w
 
 <p align="center"><img src="assets/site/art/banner-server-3x1.webp" alt="" width="90%"></p>
 
-The whole server is one program, **`server`** (`server.exe` on Windows), in the release's `mkwmp-server-<version>.zip`. It runs the seats, the game lobby and its own gamertags and friends, and it sets itself up on the first run. A server can also use [Infinity's accounts](docs/HOSTING.md#5-accounts-from-an-identity-provider-optional) instead of its own.
+The whole server is one program, **`server`** (`server-aarch64` on Linux aarch64, `server.exe` on Windows), in the release's `mkwmp-server-<version>.zip`. It runs the seats, the game lobby and its own gamertags and friends, and it sets itself up on the first run. A server can also use [Infinity's accounts](docs/HOSTING.md#5-accounts-from-an-identity-provider-optional) instead of its own.
 
 | Where | How | Good for |
 | --- | --- | --- |
 | **A cloud VM** (Vultr, Ubuntu 24.04, about US$5 a month) | `curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh \| sudo bash` | a public server for dozens of players, listed in everyone's mod; optional HTTPS with `--domain` |
-| **Your own PC** (Windows or Linux) | unzip `mkwmp-server-<version>.zip`, run `server.exe` (or `./server`) | friends and LAN parties |
+| **Your own PC** (Windows or Linux) | unzip `mkwmp-server-<version>.zip`, run `server.exe` (or `./server` / `./server-aarch64`) | friends and LAN parties |
 | **Docker Compose** (any Linux host) | `cp .env.example .env` (set `MKWMP_PUBLIC_IP`), then `docker compose up -d --build` | your own VM or home server |
 
 The cloud script checks the download against the release's signed checksums, installs two systemd services (`mkwmp-seat` and `mkwmp-lobby`), opens the firewall, writes a privacy policy template for you to edit, and lists the server in the public directory (`--no-announce` keeps it out).
@@ -218,8 +218,11 @@ git submodule update --init      # once, and after a pull that moves it
 cargo build --release --manifest-path rust/Cargo.toml -p mkwmp
 # -> rust/target/release/server   (host | seat | lobby | keygen | admin; beholder: the older v1 directory)
 
-# static Linux binary for a VM, from macOS or Linux:
+# static Linux binary for a VM, from macOS, Windows or Linux (x86_64 or aarch64):
 cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl
+cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target aarch64-unknown-linux-musl
+# or via the helper script (builds into rust/target/release-assets/<tag>/server/):
+tools/release/release.sh server aarch64
 
 # or the Docker image:
 docker compose build
