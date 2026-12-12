@@ -47,7 +47,6 @@ typedef struct RacePlayer {
 typedef struct Race {
     char id[RACES_ID_CAP];
     int64_t time;                    // when it started; it is deleted RACES_KEEP_MS later
-    int nextendo;
     char server[LOBBY_SERVER_CAP];
     char key[LOBBY_KEY_CAP];         // the referee's key of the match ("" when the game gave none)
     int n;

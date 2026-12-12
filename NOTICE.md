@@ -31,7 +31,6 @@ DXGI hook, talks to the (now retired) MKWMP launcher with the mod's own HTTP, an
 | Nunito font (The Nunito Project Authors) | embedded in `mkwmp.dll` / `mkwmp.so` (`native/probe/third_party/fonts`, unmodified) | SIL Open Font License 1.1 (`native/probe/third_party/fonts/Nunito-LICENSE.txt`) |
 | Mbed TLS 3.6.8 (Trusted Firmware / Arm and contributors) | compiled into the PS5 build only (fetched by `native/probe/build_builtin.py`, pinned by SHA-256) | Apache-2.0 |
 | Mozilla's CA root certificates (curl's extract, 2026-11-05) | compiled into the PS5 build only (fetched by `native/probe/build_builtin.py`, pinned by SHA-256) | MPL-2.0 |
-| QR Code generator library 1.8.0 (Project Nayuki) | `native/probe/src/ui/qrcodegen.c`, `qrcodegen.h` (unmodified but for a provenance line) | MIT (in the files' headers) |
 | Rust crates (tokio, axum, reqwest, rustls, ed25519-dalek, serde and others) | the server | MIT and/or Apache-2.0 (each crate's own license; `cargo about` / `Cargo.lock` lists them) |
 
 The third-party sources are fetched by `native/voice/fetch.ps1` (or `fetch.py`) from their official release

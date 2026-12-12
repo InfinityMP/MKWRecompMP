@@ -23,7 +23,7 @@ static const struct {
         *account_on, *reading, *not_set_up, *toast_title, *toast_text;
 } kAboutEn = {
     .title = K("about.title", "About"),
-    .what = K("about.what", "The MKWRecompMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community MKWRecompMP server, "
+    .what = K("about.what", "The MKWRecompMP mod: online play for MKW in mkw-recomp on Infinity's servers, "
                             "with friends, voice and camera."),
     .version = K("updates.version", "MKWRecompMP %s"),
     .checking = K("updates.checking", "Looking for a newer version..."),

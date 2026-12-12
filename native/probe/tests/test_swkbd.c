@@ -16,7 +16,6 @@ static int failures;
 
 RtApi g_rt;
 void mkwmp_log(const char *fmt, ...) { (void)fmt; }
-int mkwmp_config_nextendo(void) { return 0; }
 int probe_online(void) { return 1; }   // guesthook.c's: the hooks are not called here
 int plat_getenv(const char *name, char *buf, size_t cap) { (void)name; (void)buf; (void)cap; return 0; }
 int ingame_tier(void) { return INGAME_NONE; }
@@ -37,13 +36,12 @@ int main(void) {
     CHECK(swkbd_read_request(arg, &r) == 1);
     CHECK(r.min == 6 && r.max == 6 && !r.numeric && r.download_code && !r.utf8 && !strcmp(r.prompt, "Insira ID do grupo"));
     // the server picks the entry; MKWMP_CODE_KEYS forces it
-    CHECK(swkbd_digits_only(&r, 0, 0) == 1);   // MKWMP server: the number pad
-    CHECK(swkbd_digits_only(&r, 1, 0) == 0);   // Nextendo: the keyboard with letters
-    CHECK(swkbd_digits_only(&r, 1, 1) == 1);   // digits forced
-    CHECK(swkbd_digits_only(&r, 0, 2) == 0);   // letters forced
+    CHECK(swkbd_digits_only(&r, 0) == 1);   // MKWMP server: the number pad
+    CHECK(swkbd_digits_only(&r, 1) == 1);   // digits forced
+    CHECK(swkbd_digits_only(&r, 2) == 0);   // letters forced
     // a numeric request is always the pad
     put32(SWKBD_TYPE, SWKBD_TYPE_NUMPAD), put32(SWKBD_DISABLED, 0);
-    CHECK(swkbd_read_request(arg, &r) == 1 && r.numeric && swkbd_digits_only(&r, 1, 2) == 1);
+    CHECK(swkbd_read_request(arg, &r) == 1 && r.numeric && swkbd_digits_only(&r, 2) == 1);
     // not a code: a name (no download-code bit), a long code, a password
     put32(SWKBD_TYPE, 0), put32(SWKBD_DISABLED, 0), put32(SWKBD_MAX_LEN, 10);
     CHECK(swkbd_read_request(arg, &r) == 0);

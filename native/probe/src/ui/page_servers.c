@@ -4,9 +4,8 @@
 #include "page_servers.h"
 
 #include "../online/core.h"
-#include "../online/nextendo_auth.h"
+#include "../online/providers.h"
 #include "../online/servers.h"
-#include "page_nextendo.h"
 #include "ui.h"
 
 #include <stdio.h>
@@ -14,7 +13,7 @@
 
 // English, one table per page (the menu language comes from strings.h).
 static const struct {
-    const char *title, *provider_title, *provider, *provider_desc, *provider_mkwmp, *provider_nextendo, *loading, *in_game, *connected, *offline, *disconnect, *closest, *closest_desc, *address, *address_hint,
+    const char *title, *provider_title, *provider, *provider_desc, *loading, *in_game, *connected, *offline, *disconnect, *closest, *closest_desc, *address, *address_hint,
         *address_desc, *use_typed, *list_title, *none, *none_off, *all_hidden, *not_listed_in_game, *more, *more_count,
         *refresh, *refresh_desc, *hidden_row, *hidden_desc, *beholder, *beholder_hint, *beholder_desc, *beholder_bad, *use,
         *hide, *in_use, *no_answer, *measuring, *players, *players_queue, *ms;
@@ -25,9 +24,7 @@ static const struct {
     .title = K("servers.title", "Servers"),
     .provider_title = K("servers.provider_title", "Choose your provider"),
     .provider = K("servers.provider", "Provider"),
-    .provider_desc = K("servers.provider_desc", "Where the game goes online: community servers with a gamertag and a PIN, or Nextendo Network with your Nextendo account."),
-    .provider_mkwmp = "Infinity",
-    .provider_nextendo = "Nextendo",
+    .provider_desc = K("servers.provider_desc", "Who runs the servers the game goes online on."),
     .loading = K("servers.loading", "Looking for servers..."),
     .in_game = K("servers.in_game", "The server is chosen in the start screen. The game cannot change servers while it runs."),
     .connected = K("servers.connected", "Playing on: %s"),
@@ -95,9 +92,8 @@ static struct {
     char typed[256];           // the address field
     char beholder[256];        // the announcer field
     int beholder_bad, beholder_synced;   // synced: the field holds the setting (read by the worker, so not at once)
-    int provider_pending;      // the choice just made, until the setting shows it; -1 none
-    int active;                // the MKWMP content was built since the page opened or the provider changed
-} P = {.limit = SERVERS_PAGE_SIZE, .provider_pending = -1};
+    int active;                // the servers' content was built since the page opened
+} P = {.limit = SERVERS_PAGE_SIZE};
 
 static ServersView V;          // the copy a build works on (one build at a time)
 
@@ -229,43 +225,30 @@ static void servers_content(const MkwUiBuilder *b, int fresh) {
     if (game) b->disabled(b, 0);
 }
 
-static void (*g_on_provider)(void);
-void mkwmp_servers_set_provider_hook(void (*hook)(void)) { g_on_provider = hook; }
+// The providers of online play (online/providers.h): Infinity's community servers alone since 2.0.7. The choice is
+// shown only while there is more than one, so a provider added to this list brings its row back.
+static const OnlineProvider kProviders[] = {{.id = "mkwmp", .name = "Infinity"}};
 
-// The page: the provider first (the setting play_on; MKWMP when unset), then what belongs to it.
+// The page: the provider (only when there is a choice), then the servers.
 static void build_servers(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
     const int game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
-    int network = nextendo_provider();
-    if (P.provider_pending >= 0) {   // the account's thread writes the choice a moment later
-        if (P.provider_pending == network) P.provider_pending = -1;
-        else network = P.provider_pending;
+    const int n = providers_count() < PROVIDERS_MAX ? providers_count() : PROVIDERS_MAX;
+    if (n > 1) {
+        const char *names[PROVIDERS_MAX];
+        for (int i = 0; i < n; i++) names[i] = providers_at(i)->name;
+        int index = providers_current();
+        b->section(b, kServers.provider_title);
+        if (game) b->disabled(b, 1);
+        if (b->row_choice(b, "srv.provider", kServers.provider, kServers.provider_desc, names, n, &index))
+            providers_choose(index);
+        if (game) b->disabled(b, 0);
     }
-    const int choice = nextendo_offered();   // one provider: no choice to show (the code stays for another)
-    if (choice) b->section(b, kServers.provider_title);
-    const char *const names[] = {kServers.provider_mkwmp, kServers.provider_nextendo};
-    int index = network == NX_PLAY_NEXTENDO ? 1 : 0;
-    if (game) b->disabled(b, 1);
-    if (choice && b->row_choice(b, "srv.provider", kServers.provider, kServers.provider_desc, names, 2, &index)) {
-        int pick = index == 1 ? NX_PLAY_NEXTENDO : NX_PLAY_MKWMP;
-        if (!nextendo_set_play_on(pick)) online_core_setting_set("play_on", pick == NX_PLAY_MKWMP ? "mkwmp" : "nextendo");
-        P.provider_pending = pick, network = pick;
-    }
-    if (game) {
-        b->disabled(b, 0);
-        b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
-    }
-    if (g_on_provider) g_on_provider();   // Privacy is there while MKWMP is the provider
-
-    if (network == NX_PLAY_MKWMP) {
-        b->section(b, kServers.title);
-        servers_content(b, b->opened || !P.active);
-        P.active = 1;
-    } else {
-        P.active = 0;
-        mkwmp_nextendo_status(b);
-    }
+    if (game) b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
+    b->section(b, kServers.title);
+    servers_content(b, b->opened || !P.active);
+    P.active = 1;
 }
 
 // ---- Hidden servers
@@ -303,6 +286,7 @@ int mkwmp_page_servers_register(int order) {
     if (mod[0]) snprintf(dir, sizeof dir, "%s/data", mod);
     servers_set_dir(dir);
     servers_set_default_beholder("https://beholder.anarqz.dev");
+    providers_set(kProviders, (int)(sizeof kProviders / sizeof kProviders[0]));
     int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "hidden-servers", UI_TITLE(kHiddenEn.title),
                                  .build = build_hidden});
     ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "servers", UI_LABEL(kServersEn.title), .icon = ui_icon("globe"),

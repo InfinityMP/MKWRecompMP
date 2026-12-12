@@ -39,7 +39,7 @@ static void hook_unprotect(Cpu *c) {
     if (n && n < (1u << 24) && readable(plain, (size_t)n)) {
         uint8_t *bytes = (uint8_t *)(uintptr_t)plain;
         grpctrace_data((const void *)(uintptr_t)self, 0, bytes, (size_t)n, plat_ms());   // logs what the server sent
-        // before the game reads it: Nextendo's Room ID name, fixed (grpctrace.h)
+        // before the game reads it: a Room ID name in the wrong case, fixed (grpctrace.h)
         if (grpctrace_fix_alias(bytes, (size_t)n))
             mkwmp_log("grpc: Room ID name \"gameSessionShortAliases\" from the server corrected to \"GameSessionShortAliases\" "
                       "(the game aborts on it otherwise)");

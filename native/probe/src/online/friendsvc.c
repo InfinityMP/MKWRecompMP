@@ -4,7 +4,6 @@
 #include "friendsvc.h"
 
 #include "core.h"
-#include "nextendo_auth.h"   // nextendo_play_on: which network PLAY goes to (pure)
 
 #include "../plat.h"
 
@@ -148,17 +147,12 @@ static void note_set(FriendsNote note, const SeatApiResult *r, const char *name,
 
 // ---- the account in the settings
 static void ident_read(Ident *id) {
-    char server[256] = "", name[64] = "", pin[16] = "", consent[8] = "", play_on[16] = "";
+    char server[256] = "", name[64] = "", pin[16] = "", consent[8] = "";
     online_core_setting_get("server", server, sizeof server);
     online_core_setting_get("pin_name", name, sizeof name);
     online_core_setting_get("pin", pin, sizeof pin);
     online_core_setting_get("consent18", consent, sizeof consent);
-    online_core_setting_get("play_on", play_on, sizeof play_on);
     memset(id, 0, sizeof *id);
-    if (nextendo_play_on(play_on, server, pin) != NX_PLAY_MKWMP) {
-        id->why = FRIENDSVC_OTHER_NETWORK;
-        return;
-    }
     if (!online_core_accounts(id->base, sizeof id->base) || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         id->base[0] = 0;
         id->why = FRIENDSVC_NO_ACCOUNT;

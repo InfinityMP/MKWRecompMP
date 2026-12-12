@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting. The logs are what lets us trace the problem, so please attach them (below).
-        **Never paste your PIN, a ticket or a Nextendo token** into this issue.
+        **Never paste your PIN or a ticket** into this issue.
   - type: textarea
     id: what
     attributes:
@@ -54,7 +54,6 @@ body:
     attributes:
       label: Network
       options:
-        - Nextendo Network
         - Infinity (official server)
         - Self-hosted MKWMP server
     validations:

@@ -1,16 +1,16 @@
 // The first-run welcome and the home card: see page_welcome.h. The launcher's setup flow (welcome, consent, name) as one
 // scrolling page of descriptors: each step is shown once the one before it is done, and the page ends in "ready".
 //
-// A build only copies the core's snapshot and the servers' and Nextendo's views, formats text and keeps the form (the UI
-// thread's own); what the player asks for is queued in online/account.c, online/servers.c and online/nextendo_auth.c,
-// whose threads do the rest and change their views, which builds the page again.
+// A build only copies the core's snapshot and the servers' view, formats text and keeps the form (the UI thread's own);
+// what the player asks for is queued in online/account.c and online/servers.c, whose threads do the rest and change
+// their views, which builds the page again.
 //
 // Every string of the page is in kEn below, by id; T() gives the text in the menu language (strings.h).
 #include "page_welcome.h"
 
 #include "../online/account.h"
 #include "../online/core.h"
-#include "../online/nextendo_auth.h"
+#include "../online/providers.h"
 #include "../online/servers.h"
 #include "../plat.h"
 #include "page_privacy.h"
@@ -22,15 +22,13 @@
 enum {
     S_NONE,
     S_TITLE, S_INTRO, S_READING, S_BUSY,
-    S_NET_SECTION, S_NET_ROW, S_NET_DESC, S_NET_NEXTENDO, S_NET_MKWMP, S_IN_GAME,
+    S_NET_SECTION, S_NET_ROW, S_IN_GAME,
     S_SRV_SECTION, S_SRV_CARD, S_SRV_CARD_TEXT, S_SRV_CHANGE, S_SRV_PICK, S_SRV_NONE, S_SRV_LOADING, S_SRV_USE, S_SRV_KEEP,
     S_SRV_ADDRESS, S_SRV_ADDRESS_HINT, S_SRV_ADDRESS_USE, S_SRV_ADDRESS_OK, S_SRV_ADDRESS_CHECKING, S_SRV_ADDRESS_BAD,
     S_SRV_MORE, S_SRV_FAILED,
     S_NAME_SECTION, S_NAME, S_NAME_HINT, S_NAME_RULE, S_PIN_RULE, S_WAIT, S_PIN, S_PIN_HINT, S_REGISTER, S_USE_PIN, S_HAVE_PIN, S_NO_PIN,
     S_HAVE_PIN_DESC, S_TAKEN_HINT, S_REGISTER_TEXT, S_PIN_NEW, S_PIN_SHOWN, S_PIN_OK, S_ACCOUNT_CARD, S_PIN_FIRST,
     S_CONSENT_SECTION,
-    S_NX_SECTION, S_NX_TEXT, S_NX_PRIVACY, S_NX_SIGN_IN, S_NX_CREATE, S_NX_WAITING, S_NX_OPENED, S_NX_NO_BROWSER,
-    S_NX_CANCEL, S_NX_CARD, S_NX_CODE, S_NX_CHECKING, S_NX_ALLOWED, S_NX_NO_BROWSER_PAGE,
     S_READY_SECTION, S_READY_CARD, S_READY_TEXT, S_DONE, S_LATER, S_LATER_TEXT,
     S_CARD_TITLE, S_CARD_TEXT,
     S_COUNT
@@ -43,13 +41,10 @@ static const char *const kEn[S_COUNT] = {
                 "any of this, and you can come back to it from the home screen."),
     [S_READING] = K("welcome.reading", "Reading your settings..."),
     [S_BUSY] = K("welcome.busy", "Asking the server..."),
-    [S_NET_SECTION] = K("welcome.net_section", "1. Where do you play online?"),
+    [S_NET_SECTION] = K("welcome.net_section", "Where do you play online?"),
     [S_NET_ROW] = K("welcome.net_row", "Play online on"),
-    [S_NET_DESC] = K("welcome.net_desc", "Nextendo Network uses your Nextendo account. Infinity servers are community servers with a gamertag and a PIN."),
-    [S_NET_NEXTENDO] = "Nextendo Network",
-    [S_NET_MKWMP] = "Infinity",
     [S_IN_GAME] = K("welcome.in_game", "Online play is set up from the start screen: the game cannot change it while it runs."),
-    [S_SRV_SECTION] = K("welcome.srv_section", "2. Pick a server"),
+    [S_SRV_SECTION] = K("welcome.srv_section", "Pick a server"),
     [S_SRV_CARD] = K("welcome.srv_card", "Server"),
     [S_SRV_CARD_TEXT] = K("welcome.srv_card_text", "You play on {server}. More servers are in Options > Servers."),
     [S_SRV_CHANGE] = K("welcome.srv_change", "Choose Another Server"),
@@ -66,7 +61,7 @@ static const char *const kEn[S_COUNT] = {
     [S_SRV_ADDRESS_BAD] = K("welcome.srv_address_bad", "No MKWRecompMP server answered at this address."),
     [S_SRV_MORE] = K("welcome.srv_more", "More servers, their latency and the ones you hid: Options > Servers."),
     [S_SRV_FAILED] = K("welcome.srv_failed", "The list of servers could not be read."),
-    [S_NAME_SECTION] = K("welcome.name_section", "3. Your gamertag"),
+    [S_NAME_SECTION] = K("welcome.name_section", "Your gamertag"),
     [S_NAME] = K("welcome.name", "Gamertag"),
     [S_NAME_HINT] = K("welcome.name_hint", "your gamertag"),
     [S_NAME_RULE] = K("welcome.name_rule", "3 to 16 letters, digits, _ and -"),
@@ -87,23 +82,7 @@ static const char *const kEn[S_COUNT] = {
     [S_PIN_OK] = K("welcome.pin_ok", "I Wrote It Down"),
     [S_ACCOUNT_CARD] = K("welcome.account_card", "Registered on {server}"),
     [S_PIN_FIRST] = K("welcome.pin_first", "Write the PIN down first."),
-    [S_CONSENT_SECTION] = K("welcome.consent_section", "4. Before you play online"),
-    [S_NX_SECTION] = K("welcome.nx_section", "2. Your Nextendo account"),
-    [S_NX_TEXT] = K("welcome.nx_text", "Link your Nextendo account to race online on Nextendo Network."),
-    [S_NX_PRIVACY] = K("welcome.nx_privacy", "Linking opens nextendo.network in your browser and stays on this device. Nothing of it is sent to "
-                     "MKWRecompMP servers, and MKWRecompMP's privacy policy does not apply there: Nextendo's own terms do."),
-    [S_NX_SIGN_IN] = K("welcome.nx_sign_in", "Link Nextendo account"),
-    [S_NX_CREATE] = K("welcome.nx_create", "Create a Nextendo Account"),
-    [S_NX_WAITING] = K("welcome.nx_waiting", "Waiting for the browser"),
-    [S_NX_OPENED] = K("welcome.nx_opened", "Finish linking on the page that opened in your browser. If no page opened, open this address in a browser on "
-                    "this device:"),
-    [S_NX_NO_BROWSER] = K("welcome.nx_no_browser", "No browser could be opened from here. Open this address in a browser on this device:"),
-    [S_NX_CANCEL] = K("welcome.nx_cancel", "Cancel"),
-    [S_NX_CARD] = K("welcome.nx_card", "Friend code {code}"),
-    [S_NX_CODE] = K("welcome.nx_code", "Linked Nextendo account"),
-    [S_NX_CHECKING] = K("welcome.nx_checking", "Asking Nextendo Network..."),
-    [S_NX_ALLOWED] = K("welcome.nx_allowed", "This account can go online."),
-    [S_NX_NO_BROWSER_PAGE] = K("welcome.nx_no_browser_page", "No browser could be opened from here. The page is nextendo.network/register.html"),
+    [S_CONSENT_SECTION] = K("welcome.consent_section", "Before you play online"),
     [S_READY_SECTION] = K("welcome.ready_section", "All set"),
     [S_READY_CARD] = K("welcome.ready_card", "You are ready to race online."),
     [S_READY_TEXT] = K("welcome.ready_text", "Your online setup is done. Play, and open Online Play from the home screen."),
@@ -111,7 +90,7 @@ static const char *const kEn[S_COUNT] = {
     [S_LATER] = K("welcome.later", "Not Now"),
     [S_LATER_TEXT] = K("welcome.later_text", "Online play stays off until this is done. Offline play is never affected."),
     [S_CARD_TITLE] = K("welcome.card_title", "Set up online play"),
-    [S_CARD_TEXT] = K("welcome.card_text", "Pick a network, register or sign in. Offline play works without it."),
+    [S_CARD_TEXT] = K("welcome.card_text", "Pick a server and register a gamertag. Offline play works without it."),
 };
 
 static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
@@ -140,23 +119,12 @@ static int setting(const char *key, char *out, size_t cap) {
     return out[0] != 0;
 }
 
-static int network_from_settings(void) {
-    char play_on[16], server[256], pin[16];
-    setting("play_on", play_on, sizeof play_on);
-    setting("server", server, sizeof server);
-    setting("pin", pin, sizeof pin);
-    return nextendo_play_on(play_on, server, pin);
-}
-
 int mkwmp_welcome_ready(void) {
-    char play_on[16], server[256], pin[16], name[64], pid[24], consent[8];
-    setting("play_on", play_on, sizeof play_on);
+    char server[256], pin[16], name[64], consent[8];
     setting("server", server, sizeof server);
     setting("pin", pin, sizeof pin);
     setting("pin_name", name, sizeof name);
-    setting("nx_pid", pid, sizeof pid);
     setting("consent18", consent, sizeof consent);
-    if (nextendo_play_on(play_on, server, pin) == NX_PLAY_NEXTENDO) return nextendo_mode_of(play_on, pid, server, pin);
     if (!server[0] || !seatapi_name_ok(name) || !seatapi_pin_ok(pin) || strcmp(consent, "1")) return 0;
     OnlineSnapshot s;
     online_core_snapshot(&s);
@@ -198,18 +166,15 @@ static struct {
     int pick;            // the server list is open although a server is chosen
     int refreshed;       // the list was asked for since it came on screen
     int local;           // a message of the form's own (S_*), 0: none
-    int net_pending;     // the network the player picked until the settings say so (-1: none)
     uint32_t quiet;      // acct.seq whose message is no longer shown (+1)
     int began;
-    char said[200];      // what a Nextendo row answered
-} W = {.net_pending = -1};
+} W;
 
 static void form_clear(void) {
     memset(W.name, 0, sizeof W.name);
     memset(W.pin, 0, sizeof W.pin);
     memset(W.address, 0, sizeof W.address);
     W.have_pin = W.pick = W.local = W.refreshed = 0;
-    W.said[0] = 0;
 }
 
 static int same_name(const char *a, const char *b) {
@@ -377,56 +342,11 @@ static void step_name(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok) {
     b->disabled(b, 0);
 }
 
-static void step_nextendo(const MkwUiBuilder *b, const NxView *v, int *ok) {
-    char line[300];
-    b->section(b, T(S_NX_SECTION));
-    *ok = 0;
-    if (!v->loaded) {
-        b->busy(b, T(S_READING));
-        return;
-    }
-    if (v->linking) {
-        b->busy(b, T(S_NX_WAITING));
-        b->text(b, MKW_UI_TONE_NORMAL, T(v->browser_opened ? S_NX_OPENED : S_NX_NO_BROWSER));
-        b->text(b, MKW_UI_TONE_DIM, v->link_url);
-        if (b->button(b, "wl.nx_cancel", T(S_NX_CANCEL), MKW_UI_BUTTON_NORMAL)) nextendo_sign_in_cancel();
-        return;
-    }
-    if (!v->linked) {
-        b->text(b, MKW_UI_TONE_NORMAL, T(S_NX_TEXT));
-        b->text(b, MKW_UI_TONE_DIM, T(S_NX_PRIVACY));
-        if (v->note[0]) b->text(b, v->note_error ? MKW_UI_TONE_ERROR : MKW_UI_TONE_INFO, v->note);
-        if (W.said[0]) b->text(b, MKW_UI_TONE_WARN, W.said);
-        b->disabled(b, mkwmp_setup_locked(b));
-        if (b->button(b, "wl.nx_signin", T(S_NX_SIGN_IN), MKW_UI_BUTTON_PRIMARY)) {
-            W.said[0] = 0;
-            nextendo_sign_in();
-        }
-        if (b->row_action(b, "wl.nx_create", T(S_NX_CREATE), NULL, NULL) && !nextendo_open_register())
-            snprintf(W.said, sizeof W.said, "%s", T(S_NX_NO_BROWSER_PAGE));
-        b->disabled(b, 0);
-        return;
-    }
-    MkwUiIcon icon = ui_icon("user");
-    if (v->friend_code[0]) fill(line, sizeof line, T(S_NX_CARD), "", v->friend_code);
-    else snprintf(line, sizeof line, "%s", T(S_NX_CODE));
-    uint32_t tone = v->standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
-                    : v->standing == NX_STANDING_PROBLEM ? MKW_UI_TONE_ERROR
-                    : v->standing == NX_STANDING_REFUSED ? MKW_UI_TONE_WARN : MKW_UI_TONE_NORMAL;
-    b->card(b, "wl.nx_account", v->username, line, &icon, tone);
-    if (v->checking) b->busy(b, T(S_NX_CHECKING));
-    else if (v->standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, T(S_NX_ALLOWED));
-    else if (v->standing != NX_STANDING_NONE && v->standing_text[0]) b->text(b, tone, v->standing_text);
-    *ok = 1;
-}
-
 void page_welcome_build(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
     OnlineSnapshot s;
     online_core_snapshot(&s);
-    NxView nx;
-    nextendo_view(&nx);
     const char *player = b->profile_name ? b->profile_name : "";
     if (strncmp(W.player, player, sizeof W.player - 1) || !W.began) {   // the page anew, or another player
         if (W.began) {
@@ -435,13 +355,12 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
         }
         snprintf(W.player, sizeof W.player, "%s", player);
         form_clear();
-        W.began = 1, W.net_pending = -1, W.quiet = s.acct.seq + 1;
+        W.began = 1, W.quiet = s.acct.seq + 1;
     } else if (b->opened) {
         form_clear();
-        W.net_pending = -1, W.quiet = s.acct.seq + 1;
+        W.quiet = s.acct.seq + 1;
     }
     mkwmp_welcome_refresh();   // the step and the card follow what the page is about to show
-    mkwmp_privacy_nav_sync();  // the network may have been chosen here: Privacy follows it
 
     b->section(b, T(S_TITLE));
     b->text(b, MKW_UI_TONE_NORMAL, T(S_INTRO));
@@ -454,34 +373,26 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
         return;
     }
 
-    // 1. the network (only while there is a choice: Infinity alone since 2.0.7)
-    if (nextendo_offered()) b->section(b, T(S_NET_SECTION));
-    int network = network_from_settings();
-    if (W.net_pending >= 0) {
-        if (W.net_pending == network) W.net_pending = -1;
-        else network = W.net_pending;
-    }
-    const char *const names[2] = {T(S_NET_MKWMP), T(S_NET_NEXTENDO)};   // MKWMP first: the one the mod is for
-    int index = network == NX_PLAY_NEXTENDO ? 1 : 0;
-    if (nextendo_offered() && b->row_choice(b, "wl.network", T(S_NET_ROW), T(S_NET_DESC), names, 2, &index)) {
-        int pick = index == 1 ? NX_PLAY_NEXTENDO : NX_PLAY_MKWMP;
-        if (!nextendo_set_play_on(pick)) online_core_setting_set("play_on", pick == NX_PLAY_MKWMP ? "mkwmp" : "nextendo");
-        W.net_pending = pick, network = pick;
-        form_clear();
+    // the provider (online/providers.h), only while there is more than one: Infinity's servers alone since 2.0.7
+    const int n = providers_count() < PROVIDERS_MAX ? providers_count() : PROVIDERS_MAX;
+    if (n > 1) {
+        const char *names[PROVIDERS_MAX];
+        for (int i = 0; i < n; i++) names[i] = providers_at(i)->name;
+        int index = providers_current();
+        b->section(b, T(S_NET_SECTION));
+        if (b->row_choice(b, "wl.network", T(S_NET_ROW), NULL, names, n, &index)) {
+            providers_choose(index);
+            form_clear();
+        }
     }
 
-    int ok = 0;
-    if (network == NX_PLAY_MKWMP) {
-        int server_ok = 0, name_ok = 0;
-        step_server(b, &s, &server_ok);
-        if (server_ok) step_name(b, &s, &name_ok);
-        if (server_ok && name_ok) {
-            b->section(b, T(S_CONSENT_SECTION));
-            page_privacy_consent_rows(b, &s, "wl", 1, 1);
-            ok = page_privacy_accepted(&s);
-        }
-    } else {
-        step_nextendo(b, &nx, &ok);
+    int ok = 0, server_ok = 0, name_ok = 0;
+    step_server(b, &s, &server_ok);
+    if (server_ok) step_name(b, &s, &name_ok);
+    if (server_ok && name_ok) {
+        b->section(b, T(S_CONSENT_SECTION));
+        page_privacy_consent_rows(b, &s, "wl", 1, 1);
+        ok = page_privacy_accepted(&s);
     }
 
     // the end: ready, or leave for now
@@ -505,7 +416,7 @@ int mkwmp_page_welcome_register(int home_order) {
     plat_lock(&g_lock);
     g_last = -1;   // the runtime dropped what was registered before
     plat_unlock(&g_lock);
-    W.began = 0, W.net_pending = -1;
+    W.began = 0;
     int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "welcome", UI_TITLE(kEn[S_TITLE]),
                                  .build = page_welcome_build});
     online_core_on_change(mkwmp_welcome_refresh);

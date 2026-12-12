@@ -110,8 +110,6 @@ static int valid_name(const char *name) {
 typedef struct {
     FriendRoster *roster;
     uint64_t self_id;   // 0 = nobody to exclude
-    int need_account;   // 1: only entries that carry their own "account" (Nextendo: no id can be derived from a name);
-                        // 2: only entries with a name and no "account" (kept by name, account_id 0)
     int seen;           // a "friends" array was read
 } ParseCtx;
 
@@ -140,19 +138,11 @@ static void roster_add(ParseCtx *cx, const Entry *en) {
     const char *name = en->name;
     uint64_t id;
     if (r->count >= FRIENDS_MAX || en->has_account < 0) return;
-    if (cx->need_account == 2) {
-        if (en->has_account || !valid_name(name)) return;
-        for (int i = 0; i < r->count; i++) if (!strcmp(r->e[i].name, name)) return;
-        r->e[r->count].account_id = 0;
-        memcpy(r->e[r->count].name, name, strlen(name) + 1);
-        r->count++;
-        return;
-    }
     if (en->has_account) {
         id = en->account;                         // the launcher knows the id: used as it is
         if (!valid_name(name)) name = "Player";   // the id is what the game matches; the name is only shown
     } else {
-        if (cx->need_account || !valid_name(name)) return;
+        if (!valid_name(name)) return;
         id = friends_account_id(name);
     }
     if (id == cx->self_id) return;
@@ -203,11 +193,11 @@ static const char *root_member(const char *key, const char *value, void *ctx) {
     }
 }
 
-static int parse(int http_status, const char *body, uint64_t self_id, int need_account, FriendRoster *out) {
+static int parse(int http_status, const char *body, uint64_t self_id, FriendRoster *out) {
     if (http_status != 200 || !body) return 0;
     FriendRoster roster;
     roster.count = 0;
-    ParseCtx cx = {&roster, self_id, need_account, 0};
+    ParseCtx cx = {&roster, self_id, 0};
     const char *p = skip_ws(body);
     if (*p != '{' || !json_object(p, root_member, &cx) || !cx.seen) return 0;
     memcpy(out, &roster, sizeof roster);
@@ -215,35 +205,7 @@ static int parse(int http_status, const char *body, uint64_t self_id, int need_a
 }
 
 int friends_parse(int http_status, const char *body, const char *self, FriendRoster *out) {
-    return parse(http_status, body, self && self[0] ? friends_account_id(self) : 0, 0, out);
-}
-
-int friends_parse_accounts(int http_status, const char *body, FriendRoster *out) {
-    return parse(http_status, body, 0, 1, out);
-}
-
-int friends_parse_names(int http_status, const char *body, FriendRoster *out) {
-    return parse(http_status, body, 0, 2, out);
-}
-
-int friends_merge(const FriendRoster *known, const FriendRoster *names, const uint64_t *ids, int n, FriendRoster *out) {
-    FriendRoster r = *known;
-    if (r.count > FRIENDS_MAX) r.count = FRIENDS_MAX;
-    if (r.count < 0) r.count = 0;
-    int base = r.count;
-    for (int i = 0; i < n && r.count < FRIENDS_MAX; i++) {
-        int have = !ids[i];
-        for (int k = 0; k < r.count && !have; k++) have = r.e[k].account_id == ids[i];
-        if (have) continue;
-        r.e[r.count].account_id = ids[i];
-        snprintf(r.e[r.count].name, sizeof r.e[r.count].name, "Friend %d", r.count - base + 1);
-        r.count++;
-    }
-    int added = r.count - base;
-    if (added == 1 && names && names->count == 1)
-        memcpy(r.e[base].name, names->e[0].name, sizeof r.e[base].name);
-    memcpy(out, &r, sizeof r);
-    return added;
+    return parse(http_status, body, self && self[0] ? friends_account_id(self) : 0, out);
 }
 
 // ---- nn::friends::Friend -----------------------------------------------------------
@@ -278,9 +240,6 @@ enum { REFRESH_MS = 15000 };
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static FriendRoster g_latest;    // last good launcher answer
 static FriendRoster g_serving;   // the snapshot the game is paging through
-static FriendRoster g_names;     // Nextendo: the launcher's entries without an id (names only)
-static uint64_t g_server_ids[FRIENDS_MAX];   // Nextendo: the accounts the game's server named (friends_set_server)
-static int g_server_n;
 static PlatEvent *g_wake;          // auto-reset: the game went online
 static PlatEvent *g_answered;      // manual-reset: the refresher is up to date since friends_online
 static FriendsSource g_source;     // set at load or at the deciding Online Play, before the game goes online; NULL: the launcher's local API
@@ -289,22 +248,10 @@ void friends_set_source(FriendsSource source) { g_source = source; }
 
 int friends_list(const uint64_t owner[2], int offset, int count, GFriend *out) {
     plat_lock(&g_lock);
-    if (offset <= 0) {
-        if (g_server_n) friends_merge(&g_latest, &g_names, g_server_ids, g_server_n, &g_serving);
-        else g_serving = g_latest;
-    }
+    if (offset <= 0) g_serving = g_latest;
     int n = friends_page(&g_serving, owner, offset, count, out);
     plat_unlock(&g_lock);
     return n;
-}
-
-void friends_set_server(const uint64_t *ids, int n) {
-    if (n < 0 || !ids) n = 0;
-    if (n > FRIENDS_MAX) n = FRIENDS_MAX;
-    plat_lock(&g_lock);
-    if (n) memcpy(g_server_ids, ids, (size_t)n * sizeof ids[0]);
-    g_server_n = n;
-    plat_unlock(&g_lock);
 }
 
 int friends_name_of(uint64_t account, char *out, size_t cap) {
@@ -327,18 +274,12 @@ int friends_accounts(uint64_t *out, int cap) {
 // Returns 1 when the launcher answered with a roster.
 static int refresh(void) {
     static char buf[16384];   // 100 names fit several times over; only this thread uses it
-    static FriendRoster roster, names;
+    static FriendRoster roster;
     static int last_status = 200, last_count = -1;
     const char *body = buf;
     FriendsSource source = g_source;   // native mode: the mod's own friends service holds the list (friends.h)
     int status = source ? source(buf, sizeof buf, &body) : launcher_request("GET", "/local/v1/friends", buf, sizeof buf, &body);
-    // Nextendo: the friends the launcher gives an id for (it leaves the player out itself), used as they are; an
-    // entry without one is only a name, for a friend the game's server names (friends_merge).
-    int nextendo = mkwmp_config_nextendo();
-    int ok = nextendo ? friends_parse_accounts(status, body, &roster)
-                      : friends_parse(status, body, mkwmp_config()->name, &roster);
-    names.count = 0;
-    if (ok && nextendo) friends_parse_names(status, body, &names);
+    int ok = friends_parse(status, body, mkwmp_config()->name, &roster);
     if (!ok) {
         // Keep the last good roster: a launcher hiccup must not empty the friend list.
         if (status != last_status) mkwmp_log("friends: launcher answered %d, keeping %d in the list", status, g_latest.count);
@@ -348,7 +289,6 @@ static int refresh(void) {
     last_status = 200;
     plat_lock(&g_lock);
     g_latest = roster;
-    g_names = names;
     plat_unlock(&g_lock);
     if (roster.count != last_count) mkwmp_log("friends: %d in the launcher roster", roster.count);
     last_count = roster.count;

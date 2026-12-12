@@ -4,7 +4,7 @@
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_bridge.exe `
 //       native\probe\tests\test_bridge.c native\probe\tests\stub_coff.c $s\log.c $s\breadcrumbs.c $s\config.c $s\notify.c `
-//       $s\friends.c $s\lobby_ca.c $s\nextendo.c $s\seat.c $s\voice.c $s\guesthook.c $s\gameaddrs.c $s\nxfriends.c `
+//       $s\friends.c $s\lobby_ca.c $s\seat.c $s\voice.c $s\guesthook.c $s\gameaddrs.c `
 //       $s\kartrace.c $s\roster.c $s\rosterhook.c $s\launcher.c $s\uuid5.c $s\achook.c $s\anticheat.c $s\grpchook.c `
 //       $s\grpctrace.c $s\natcheck.c $s\hacks.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_bridge.exe
@@ -187,7 +187,7 @@ int main(void) {
     {
         // On an MKWMP server every name is the lobby (here the default 127.0.0.1:8900): the console maker's names, a
         // gamesync name, an address. Port 443 and no port are the lobby's; any other port is kept.
-        assert(!g_nextendo && g_server.sin_addr.s_addr == htonl(INADDR_LOOPBACK));
+        assert(g_server.sin_addr.s_addr == htonl(INADDR_LOOPBACK));
         static const char *const kNames[] = {"t-e96531c6-lp1.lp1.t.npln.srv.nintendo.net", "gamesync.npln.nintendo.net",
                                              "nncs2-lp1.n.n.srv.nintendo.net", "example.org", "203.0.113.7"};
         static const struct { const char *service; unsigned port; } kPorts[] = {{NULL, 0}, {"443", 0}, {"8906", 8906}, {"https", 0}};
@@ -378,7 +378,7 @@ int main(void) {
     memset(&A, 0, sizeof A);
     {
         // nnsocketConnect. MKWMP server: always the lobby's address; port 443 becomes the lobby's port, any other
-        // explicit port is kept. Nextendo Network: the address and port the game asks for, as they are.
+        // explicit port is kept.
         SOCKET lis = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         struct sockaddr_in la = {0}; la.sin_family = AF_INET; la.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         int ll = sizeof la;
@@ -397,8 +397,7 @@ int main(void) {
             assert(got != INVALID_SOCKET);
             closesocket(got); call2(ov_sock_close, cfd, 0);
         }
-        g_nextendo = 1;
-        g_server.sin_port = bogus;
+        g_server.sin_port = bogus;   // an explicit port (the listener's) is kept
         uint8_t ask[16] = {16, 2, 0, 0, 127, 0, 0, 1};
         memcpy(ask + 2, &la.sin_port, 2);
         Cpu k = {0}; ov_sock_socket(&k); int cfd = (int)k.x[0];
@@ -408,41 +407,6 @@ int main(void) {
         SOCKET got = accept(lis, NULL, NULL);
         assert(got != INVALID_SOCKET);
         closesocket(got); call2(ov_sock_close, cfd, 0);
-        // no port, no address, no sockaddr: refused, never the MKWMP lobby instead
-        uint8_t none[3][16] = {{16, 2, 0, 0, 127, 0, 0, 1}, {16, 2, 0x1f, 0x90, 0, 0, 0, 0}, {16, 10, 0x1f, 0x90, 127, 0, 0, 1}};
-        for (int i = 0; i < 4; i++) {
-            ov_sock_socket(&k); cfd = (int)k.x[0];
-            k.x[0] = cfd; k.x[1] = i < 3 ? (uintptr_t)none[i] : 0; k.x[2] = 16;
-            g_errno = 0;
-            ov_sock_connect(&k);
-            assert(k.x[0] == UINT64_MAX && g_errno == G_EINVAL);
-            call2(ov_sock_close, cfd, 0);
-        }
-        // Name resolution on Nextendo. An address the game session gives (gamesync) is itself, with the port asked
-        // for; 443 stays 443. The console maker's names need the session's serverHost: without a session they fail
-        // (never the MKWMP lobby, never the real owner of the name).
-        static const struct { const char *service; unsigned port; } kPorts[] = {{"8906", 8906}, {"443", 443}, {NULL, 0}, {"https", 443}};
-        for (size_t p = 0; p < sizeof kPorts / sizeof kPorts[0]; p++)
-            for (int typed = 0; typed < 2; typed++) {
-                Cpu q = {0};
-                GAddrInfo *r = NULL;
-                q.x[0] = (uintptr_t)"203.0.113.7"; q.x[1] = (uintptr_t)kPorts[p].service; q.x[3] = (uintptr_t)&r;
-                (typed ? ov_sock_getaddrinfo_cpp : ov_sock_getaddrinfo)(&q);
-                assert(q.x[0] == 0 && r);
-                const uint8_t *sa = typed ? (const uint8_t *)r->ai_canonname : r->ai_addr;
-                uint16_t port = htons((uint16_t)kPorts[p].port);
-                assert(sa[0] == 16 && sa[1] == 2 && !memcmp(sa + 2, &port, 2) && !memcmp(sa + 4, "\xcb\x00\x71\x07", 4));
-                if (!typed) call2(ov_sock_freeaddrinfo, (uintptr_t)r, 0);
-            }
-        static const char *const kNeedSession[] = {"t-e96531c6-lp1.lp1.t.npln.srv.nintendo.net", "nncs2-lp1.n.n.srv.nintendo.net",
-                                                   "nncs1-lp1.n.n.srv.nintendo.net"};
-        for (size_t i = 0; i < sizeof kNeedSession / sizeof kNeedSession[0]; i++) {
-            Cpu q = {0};
-            GAddrInfo *r = (GAddrInfo *)(uintptr_t)1;
-            q.x[0] = (uintptr_t)kNeedSession[i]; q.x[1] = (uintptr_t)"443"; q.x[3] = (uintptr_t)&r;
-            ov_sock_getaddrinfo(&q);
-            assert(q.x[0] == UINT64_MAX && !r);
-        }
         // The game's HTTP client (ghost data, nnssl.h) on a socket connected as above: the two ends' addresses, errno
         // through the socket library, plain send and recv (with MSG_PEEK, and the peer's end as 0), its resolver call.
         {
@@ -501,8 +465,9 @@ int main(void) {
             q.x[0] = (uintptr_t)"203.0.113.7"; q.x[1] = (uintptr_t)"443"; q.x[3] = (uintptr_t)&res;
             ov_sock_getaddrinfo_options(&q);
             const uint8_t *sa = res ? res->ai_addr : NULL;
-            assert(q.x[0] == 0 && sa && res->ai_family == 2 && res->ai_addrlen == 16 && !res->ai_next &&
-                   !memcmp(sa, "\x10\x02\x01\xbb\xcb\x00\x71\x07", 8));
+            // on an MKWMP server every name is the lobby, and 443 is the lobby's port
+            assert(q.x[0] == 0 && sa && res->ai_family == 2 && res->ai_addrlen == 16 && !res->ai_next && sa[0] == 16 &&
+                   sa[1] == 2 && !memcmp(sa + 2, &g_server.sin_port, 2) && !memcmp(sa + 4, "\x7f\0\0\1", 4));
             call2(ov_sock_freeaddrinfo, (uintptr_t)res, 0);
             uint8_t option[32];
             memset(option, 0xff, sizeof option);
@@ -510,7 +475,7 @@ int main(void) {
             assert(call2(ov_resolver_set_option, (uintptr_t)option, 0) == 0);
             assert(npln_guest_socket(hfd) == PLAT_NO_SOCK);
         }
-        // Pia on Nextendo: a NAT probe (16 bytes, type 0) goes to the address Pia names, not to an MKWMP responder.
+        // Pia: a NAT probe (16 bytes, type 0) to a loopback address goes there, with its port.
         Cpu u1 = {0}, u2 = {0};
         u1.x[0] = u2.x[0] = 2; u1.x[1] = u2.x[1] = 2;
         ov_pia_socket(&u1); ov_pia_socket(&u2);
@@ -559,7 +524,6 @@ int main(void) {
         Cpu n = {0}; n.x[0] = (uintptr_t)&account;
         ov_nsa_get_id(&n);
         assert(n.x[0] == 0 && account == FAKE_NSA_ID);
-        g_nextendo = 0;
         g_server.sin_port = lobby_port;
         closesocket(lis);
         for (int i = 0; i < NFD; i++) assert(!g_used[i]);

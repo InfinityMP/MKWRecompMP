@@ -9,7 +9,7 @@
 ### Race online. On your terms.
 
 **MKWRecompMP, the online mod for [mkw-recomp](https://github.com/adriadam10/mkw-recomp).**<br>
-It takes the game online, on Nextendo Network or on community MKWRecompMP servers,<br>
+It takes the game online on Infinity's MKWRecompMP servers,<br>
 with friends, voice chat and camera.
 
 <br>
@@ -64,8 +64,8 @@ Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-online.webp" width="72" alt=""><br>
-<b>One gamertag, two networks</b><br>
-Play on Infinity's MKWRecompMP servers, the default, with a gamertag and a 6-digit PIN that also work in SpaceAnimalsMP. Or link your Nextendo account and play on Nextendo Network.
+<b>One gamertag, two games</b><br>
+Play on Infinity's MKWRecompMP servers with a gamertag and a 6-digit PIN that also work in SpaceAnimalsMP.
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-server.webp" width="72" alt=""><br>
@@ -100,7 +100,7 @@ Up to version 2.0.2 the mod was called **MKWMP**: an older version shows under t
 
 1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)
-3. Start mkw-recomp, make sure **MKWRecompMP** is on in Mods, and open **Mods › MKWRecompMP › Options** to pick an MKWRecompMP server and register a gamertag, or to link your Nextendo account.
+3. Start mkw-recomp, make sure **MKWRecompMP** is on in Mods, and open **Mods › MKWRecompMP › Options** to pick an MKWRecompMP server and register a gamertag.
 4. Press **Play** and go to Online Play.
 
 The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWRecompMP on mkw-recomp](docs/MKW-RECOMP.md)**.
@@ -174,7 +174,7 @@ Everything else, including running the two parts separately under systemd and tr
  the mod ◄── a sign-in signed for one server ── then shown to that server for a seat
 ```
 
-- The **MKWRecompMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWRecompMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. On Nextendo Network it signs in with your linked Nextendo account. It doesn't modify the game's files.
+- The **MKWRecompMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWRecompMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. It doesn't modify the game's files.
 - The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWRecompMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
 - The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWRecompMP and SpaceAnimalsMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
 - **[Beholder](https://github.com/InfinityMP/beholder)** is the server directory: public servers announce themselves at `beholder.anarqz.dev`, and the mod lists them.
@@ -207,7 +207,7 @@ python native/probe/build_builtin.py --check   # compiles and links the PS5 sour
 # then, in MKWMP-PS5:  tools/build/build.py --target ps5 --plugin <this repo>/native/probe
 ```
 
-The PS5 build defines `MKWMP_BUILTIN`. It has its own platform files (`plat_*_ps5.c`), HTTPS over mbedTLS with Mozilla's roots compiled in, name lookups through the console's resolver, and the Nextendo sign-in in the console's browser. Voice and camera are off there.
+The PS5 build defines `MKWMP_BUILTIN`. It has its own platform files (`plat_*_ps5.c`), HTTPS over mbedTLS with Mozilla's roots compiled in and name lookups through the console's resolver. Voice and camera are off there.
 
 **Server**
 

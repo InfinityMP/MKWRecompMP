@@ -374,7 +374,7 @@ struct LobbyPane {
                 copy_report_caption, no = "Cancel";
 };
 
-// Report (null on Nextendo and offline): the reasons to pick from, then Send Report asked first.
+// Report (null offline): the reasons to pick from, then Send Report asked first.
 struct ReportTexts {
     bool present = false, enabled = false;
     std::string label, caption, title, what, send, no = "Cancel", why;
@@ -383,17 +383,15 @@ struct ReportTexts {
 
 // A line of the friends sidebar (the launcher's FriendsPanel.xaml): a section header, or someone.
 struct FriendRow {
-    // section | request (Accept / Decline) | friend (an MKWMP server's: A opens its menu) | sent (Cancel) | nxFriend (a Nextendo
-    // friend: A opens its menu) | person (on Nextendo: asked, no button; or met in a race, `action` "Add")
+    // section | request (Accept / Decline) | friend (an MKWMP server's: A opens its menu) | sent (Cancel) | person (no
+    // button; or met in a race, `action` "Add")
     std::string kind, key, name, text, initials, presence = "none", state = "offline", code, action;
     uint32_t disc = 0xFF2F6BFF;
-    bool favorite = false;
 };
 
 struct FriendsTexts {
     std::string accept = "Accept", decline = "Decline", cancel = "Cancel", remove = "Remove Friend", remove_title = "Remove friend?",
-                remove_body = "{name} will no longer be your friend.", remove_yes = "Remove", favorite = "Add to Favorites",
-                unfavorite = "Remove from Favorites", block = "Block", block_title = "Block this player?", block_body = "{name}",
+                remove_body = "{name} will no longer be your friend.", remove_yes = "Remove",
                 close = "Close", space = "Space", ok = "OK", shift = "Shift", backspace = "Backspace", cancel_typing = "Cancel";
 };
 
@@ -531,7 +529,6 @@ inline void ReadFriends(const Json *f, FriendsPane &p) {
             r.presence = S(&e, "presence", "none");
             r.state = S(&e, "state", "offline");
             r.code = S(&e, "code");
-            r.favorite = B(&e, "favorite");
             r.action = S(&e, "action");
             p.rows.push_back(std::move(r));
         }
@@ -546,11 +543,6 @@ inline void ReadFriends(const Json *f, FriendsPane &p) {
         x.remove_title = S(t, "removeTitle", dt.remove_title.c_str());
         x.remove_body = S(t, "removeBody", dt.remove_body.c_str());
         x.remove_yes = S(t, "removeYes", dt.remove_yes.c_str());
-        x.favorite = S(t, "favorite", dt.favorite.c_str());
-        x.unfavorite = S(t, "unfavorite", dt.unfavorite.c_str());
-        x.block = S(t, "block", dt.block.c_str());
-        x.block_title = S(t, "blockTitle", dt.block_title.c_str());
-        x.block_body = S(t, "blockBody", dt.block_body.c_str());
         x.close = S(t, "close", dt.close.c_str());
         x.space = S(t, "space", dt.space.c_str());
         x.ok = S(t, "ok", dt.ok.c_str());

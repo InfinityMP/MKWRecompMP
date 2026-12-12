@@ -72,10 +72,10 @@ static const char kRegistered[] =
     "page welcome content \"Welcome to MKWRecompMP\"\n"
     "page camera-test content \"Camera test\"\n"
     "tab online \"Online\" icon=globe page=online order=0\n"
-    "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
+    "home online-setup card \"Set up online play\" \"Pick a server and register a gamertag. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
     "home friends-y shortcut \"Friends\" icon=friends page=friends order=0 button=y\n";
-enum { N_REGISTERED = 33 };   // Nextendo not offered: no "blocked"
+enum { N_REGISTERED = 33 };
 
 // Waits (at most 5 s) until the core's state says so.
 static int wait_state(int (*done)(const OnlineSnapshot *s)) {
@@ -282,8 +282,8 @@ static void test_ui(uint32_t host) {
     // tests/test_page_online.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1 &&
            !strncmp(g_text, "section \"Notifications\"\n", 24));
-    // Infinity is the only provider offered (Nextendo hidden since 2.0.7, its code kept): options/servers shows no choice,
-    // and a saved play_on=nextendo still plays on Infinity, with Privacy and no Nextendo rows
+    // Infinity is the only provider (Nextendo removed in 2.0.7): options/servers shows no choice, and a play_on=nextendo
+    // left by an older version still plays on Infinity, with Privacy
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && !strstr(g_text, "srv.provider") &&
            !strstr(g_text, "Choose your provider"));
     fake_ui_setting("play_on", "nextendo");
@@ -326,8 +326,8 @@ static void test_ui(uint32_t host) {
     assert(wait_state(account_read));
     snprintf(want, sizeof want,
              "section \"About\"\n"
-             "card about.mod \"MKWRecompMP 1.7.0-test\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community "
-             "MKWRecompMP server, with friends, voice and camera.\" icon=info normal\n"
+             "card about.mod \"MKWRecompMP 1.7.0-test\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp on Infinity's servers, "
+             "with friends, voice and camera.\" icon=info normal\n"
              "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
              "button upd.check \"Check now\" normal\n"
              "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"

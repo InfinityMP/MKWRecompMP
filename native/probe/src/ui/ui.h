@@ -80,7 +80,7 @@ const char *mkwmp_setup_locked_text(void);
 const MkwUiApi *ui_api(void);
 void ui_invalidate(void);
 // A person's row in a list (between list_begin and list_end): their avatar (a disc with the name's first letter, the
-// picture over it when texture is not 0; avatar_pic.h) via list_item2, or the named "user" icon on a runtime without it.
+// picture over it when texture is not 0; discord_avatar.h) via list_item2, or the named "user" icon on a runtime without it.
 // name: whose avatar (NULL: title). tone: MKW_UI_TONE_* of detail (list_item2 only). The returns of list_item.
 int ui_person_item(const MkwUiBuilder *b, const char *id, const char *name, const char *title, const char *detail, uint32_t texture,
                    uint32_t tone, const char *const *actions, int n_actions);

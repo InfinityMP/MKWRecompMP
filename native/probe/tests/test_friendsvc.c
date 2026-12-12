@@ -7,13 +7,12 @@
 //
 //   - pure: the launcher's FriendWatch tests (the first list is quiet, then changes notify; a friend who comes back
 //     within five minutes is quiet; the switches), and every answer of the friends routes to its note;
-//   - the page with nothing set up, on each network; no server, no gamertag, no consent;
+//   - the page with nothing set up: no server, no gamertag, no consent;
 //   - the service: the sign-in, the first list (no toast), the long poll (a change shows and toasts), the switches of
 //     Options > Notifications, the badges of the dock icon, the side entry and the tab's entry, every action from the
 //     page (accept, decline, add with its refusals, cancel, remove with its second press), a 429 obeyed, another
 //     account (the first one's presence ended), the game's own friend list, the stop (presence ended, the held poll
 //     let go, no thread left), 20 starts and stops, the game's process;
-//   - the Nextendo variant from a list made here (no provider is contacted: its address is one nothing listens on).
 // Nothing here talks to a real server.
 #undef NDEBUG
 #include "fake_ui.h"
@@ -21,8 +20,7 @@
 #include "../src/online/core.h"
 #include "../src/online/friendsvc.h"
 #include "../src/online/friendwatch.h"
-#include "../src/online/nextendo_auth.h"
-#include "../src/online/nx_friends.h"
+#include "../src/online/datadir.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
 #include "../src/seatapi.h"
@@ -216,10 +214,10 @@ static int has_toast(const char *title) {
     }
     return 0;
 }
-static int nx_loaded(void) {
-    NxView v;
-    nextendo_view(&v);
-    return v.loaded;
+static int account_read(void) {
+    OnlineSnapshot s;
+    online_core_snapshot(&s);
+    return s.account_read;
 }
 static int state_of(const char *name) {   // 2 playing, 1 online, 0 offline, -1 no such friend
     const FriendsvcView *v = view();
@@ -230,7 +228,7 @@ static int state_of(const char *name) {   // 2 playing, 1 online, 0 offline, -1 
 static void start(uint32_t host) {
     assert(fake_ui_api()->host == host);
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
-    WAIT(nx_loaded());
+    WAIT(account_read());
 }
 static void account(const char *name, const char *pin) {
     fake_ui_setting("play_on", "mkwmp");
@@ -254,24 +252,10 @@ static void test_service(void) {
     const char *const extra[] = {"Ana", "Bia", "Dan", "Eva"};
     for (int i = 0; i < 4; i++) assert(seatapi_register_with(g_server, extra[i], "111111", pin).status == 201);
 
-    // ---- PLAY goes to Nextendo Network (chosen: MKWMP is the default), nobody is signed in, no MKWMP server is asked
-    fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
-    fake_ui_setting("play_on", "nextendo");
-    friendsvc_set_pace(20, 100);   // a "second" is 100 ms here
-    start(MKW_UI_HOST_LAUNCHER);
-    WAIT(view()->state == FRIENDSVC_OTHER_NETWORK);
-    build(1);
-    EXPECT_HAS("card fr.locked \"Your Nextendo friends\" \"Link your Nextendo account to see your friends");
-    EXPECT_NOT("section \"Friends\"");   // a drawer: the title is its header's
-    assert(friendsvc_threads() == 1 && !friendsvc_act(FRIENDS_ADD, "!") && view()->note == FRIENDS_E_NAME_INVALID);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
-    WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Link your Nextendo account to get friend notifications (Mods > MKWRecompMP > Options > Profile).\"\n");
-    assert(fake_ui_close() == 1 && friendsvc_threads() == 0 && view()->state == FRIENDSVC_OFF);
-
     // ---- MKWMP servers, step by step: no server, no gamertag, no consent
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
     fake_ui_setting("play_on", "mkwmp");
+    friendsvc_set_pace(20, 100);   // a "second" is 100 ms here
     start(MKW_UI_HOST_LAUNCHER);
     WAIT((build(1), strstr(g_text, "card fr.locked")));
     EXPECT_HAS("card fr.locked \"Friends live on an MKWRecompMP server\" \"Choose a server to add friends");
@@ -500,7 +484,7 @@ static void test_service(void) {
     uint64_t t0 = plat_ms();
     assert(fake_ui_close() == 1);
     uint64_t took = plat_ms() - t0;
-    assert(friendsvc_threads() == 0 && online_core_threads() == 0 && nextendo_service_threads() == 0);
+    assert(friendsvc_threads() == 0 && online_core_threads() == 0);
     assert(!fake_present("Rafa") && view()->state == FRIENDSVC_OFF && !view()->loaded);
     if (took >= 2000) fprintf(stderr, "the stop took %u ms\n", (unsigned)took);
     assert(took < 2000);
@@ -535,110 +519,6 @@ static void test_service(void) {
     printf("service: the game's process signs in again and ends its presence when the game ends\n");
 }
 
-// ---- the Nextendo variant, from a list made here
-static NxView g_nx_account;
-static NxFriendsView g_nx_view;
-static void build_nx(const MkwUiBuilder *b, void *user) {
-    (void)user;
-    mkwmp_page_friends_build_nx(b, &g_nx_account, &g_nx_view);
-}
-static NxPerson person(int64_t pid, const char *name, const char *code, int state, int favorite) {
-    NxPerson p = {.pid = pid, .state = state, .favorite = favorite};
-    snprintf(p.name, sizeof p.name, "%s", name);
-    snprintf(p.friend_code, sizeof p.friend_code, "%s", code);
-    return p;
-}
-static int nx_build(int opened) { return fake_ui_build(MKW_UI_PAGE, "nxtest", opened, g_text, sizeof g_text); }
-
-static void test_nextendo_variant(void) {
-    fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
-    start(MKW_UI_HOST_LAUNCHER);
-    assert(ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "nxtest", .title = "t", .build = build_nx}));
-    // not signed in
-    assert(nx_build(1) == 1);
-    EXPECT_HAS("card fr.locked \"Your Nextendo friends\"");
-    // signed in, the list on its way
-    g_nx_account.linked = 1, g_nx_account.mode = 1, g_nx_account.play_on = NX_PLAY_NEXTENDO;
-    snprintf(g_nx_account.username, sizeof g_nx_account.username, "luz");
-    snprintf(g_nx_account.friend_code, sizeof g_nx_account.friend_code, "SW-1111-2222-3333");
-    g_nx_view.on = 1, g_nx_view.rev = 1;
-    nx_build(1);
-    EXPECT_HAS("row_action fr.nx.code \"Your friend code\" \"SW-1111-2222-3333\"\n"
-               "row_text fr.add \"Add a friend\" \"\" cap=40 flags=0 hint=\"Add a friend by friend code\"\n" FAKE_PASTE("fr.add.paste")
-               "button fr.add.go \"Add\" primary\nbusy \"Loading your friends...\"\n");
-    EXPECT_NOT("list_begin");
-    // the lists
-    NxFriendList *l = &g_nx_view.list;
-    l->friends[0] = person(11, "Zed", "SW-0000-0000-0011", NX_STATE_OFFLINE, 0);
-    l->friends[1] = person(12, "bea", "SW-0000-0000-0012", NX_STATE_ONLINE, 0);
-    l->friends[2] = person(13, "Ana", "SW-0000-0000-0013", NX_STATE_ONLINE, 1);
-    l->friends[3] = person(14, "Kim", "SW-0000-0000-0014", NX_STATE_PLAYING, 0);
-    snprintf(l->friends[3].game, sizeof l->friends[3].game, "MKW");
-    snprintf(l->friends[3].detail, sizeof l->friends[3].detail, "Online");
-    l->friends[4] = person(15, "Old", "", NX_STATE_ONLINE, 0);
-    l->friends[4].banned = 1;
-    l->n_friends = 5;
-    l->incoming[0] = person(21, "", "SW-0000-0000-0021", 0, 0);
-    l->n_incoming = 1;
-    l->sent[0] = person(31, "Sol", "", 0, 0);
-    l->n_sent = 1;
-    g_nx_view.recent[0] = person(41, "Met", "SW-0000-0000-0041", 0, 0);
-    g_nx_view.recent[1] = person(42, "NoCode", "", 0, 0);
-    g_nx_view.n_recent = 2;
-    g_nx_view.loaded = 1, g_nx_view.rev = 2;
-    nx_build(0);
-    EXPECT_HAS("text dim \"3 of 5 online\"\n");
-    EXPECT_HAS("text dim \"These are your Nextendo friends. Add someone by their friend code.\"\n"
-               "section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
-               "list_item fr.nxin.21 \"SW-0000-0000-0021\" \"wants to be friends\" icon=avatar [Accept|Decline]\nlist_end\n"
-               "section \"FRIENDS" DOT "3 ONLINE\"\nlist_begin fr.list\n"
-               "list_item fr.nx.14 \"Kim\" \"Playing MKW" DOT "Online\" icon=avatar [Add to Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.13 \"Ana\" \"Favorite" DOT "Online\" icon=avatar [Remove from Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.12 \"bea\" \"Online\" icon=avatar [Add to Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.15 \"Old\" \"Account closed\" icon=avatar [Add to Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.11 \"Zed\" \"Offline\" icon=avatar [Add to Favorites|Remove Friend|Block]\nlist_end\n"
-               "section \"SENT" DOT "1\"\nlist_begin fr.out\nlist_item fr.nxout.31 \"Sol\" \"request sent\" icon=avatar\nlist_end\n"
-               "section \"PLAYERS YOU MET" DOT "2\"\nlist_begin fr.met\n"
-               "list_item fr.nxmet.41 \"Met\" \"SW-0000-0000-0041\" icon=avatar [Add]\n"
-               "list_item fr.nxmet.42 \"NoCode\" \"\" icon=avatar\nlist_end\n");
-    // something typed that is no friend code; Block asks for a second press; a note of the network's
-    fake_ui_value_text("fr.add", "hello");
-    nx_build(0);
-    fake_ui_press("fr.add.go");
-    nx_build(0);
-    nx_build(0);
-    EXPECT_HAS("text error \"A friend code looks like SW-1234-5678-9012.\"\n");
-    fake_ui_press_action("fr.nx.12", 2);
-    nx_build(0);
-    nx_build(0);
-    EXPECT_HAS("list_item fr.nx.12 \"bea\" \"Online\" icon=avatar [Add to Favorites|Remove Friend|Press again to block]\n");
-    fake_ui_press_action("fr.nx.14", 1);   // another item's Remove: the armed one is this one now
-    nx_build(0);
-    nx_build(0);
-    EXPECT_HAS("list_item fr.nx.14 \"Kim\" \"Playing MKW" DOT "Online\" icon=avatar [Add to Favorites|Press again to remove|Block]\n");
-    EXPECT_HAS("list_item fr.nx.12 \"bea\" \"Online\" icon=avatar [Add to Favorites|Remove Friend|Block]\n");
-    fake_ui_value_text("fr.add", "");   // typing takes the page's own line away
-    nx_build(0);
-    snprintf(g_nx_view.note, sizeof g_nx_view.note, "That friend code is nobody's.");
-    g_nx_view.note_error = 1, g_nx_view.rev = 3;
-    nx_build(1);
-    EXPECT_HAS("text error \"That friend code is nobody's.\"\n");
-    // more friends than a build holds: the rest is a count
-    g_nx_view.note[0] = 0;
-    for (int i = 0; i < NX_FRIENDS_MAX; i++) {
-        char name[32];
-        snprintf(name, sizeof name, "p%03d", i);
-        l->friends[i] = person(1000 + i, name, "", NX_STATE_OFFLINE, 0);
-    }
-    l->n_friends = NX_FRIENDS_MAX, g_nx_view.rev = 4;
-    int n = nx_build(1);
-    assert(n < 512);
-    EXPECT_HAS("list_item fr.nx.1249 \"p249\" \"Offline\" icon=avatar [Add to Favorites|Remove Friend|Block]\nlist_end\ntext dim \"and 50 more\"\n");
-    EXPECT_NOT("fr.nx.1250");
-    assert(fake_ui_close() == 1 && friendsvc_threads() == 0);
-    printf("nextendo variant: locked, loading, the four lists in their order, the second press, the cap of a build\n");
-}
-
 // A friend's Discord avatar is a PNG of at most 256 pixels a side; anything else draws the letter disc.
 static void test_avatar_png(void) {
     static const uint8_t png[] = {0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,0x00,0x00,0x00,0x01,
@@ -662,7 +542,6 @@ static void test_avatar_png(void) {
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    nextendo_set_offered(1);   // Nextendo is hidden in releases (2.0.7); its variant is still tested here
     test_watch();
     test_notes();
     test_avatar_png();
@@ -671,10 +550,8 @@ int main(int argc, char **argv) {
         return 2;
     }
     g_server = argv[1];
-    nextendo_auth_set_origin(DEAD);        // never the real provider
-    nextendo_auth_set_data_dir(argv[2]);   // nor the user's own files
+    mkwmp_data_dir_set(argv[2]);   // never the user's own files
     test_service();
-    test_nextendo_variant();
     printf("test_friendsvc: OK\n");
     return 0;
 }

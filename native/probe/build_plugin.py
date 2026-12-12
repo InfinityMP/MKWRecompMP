@@ -78,19 +78,16 @@ NATIVE_UI_NEEDS_WIN = ["plat_win.c", "plat_http_win.c"]
 NATIVE_UI_NEEDS_POSIX = ["plat_posix.c", "plat_http_posix.c"]
 NATIVE_UI_LIBS_WIN = ["-lwinhttp"]
 NATIVE_UI_LIBS_POSIX = ["-lpthread", "-ldl"]
-# M8, the account on the other network the game can play on: the sign-in in the browser, its tokens and the protected
-# file of the refresh token (online/nextendo_auth.c), SHA-256 / base64url / PKCE (online/nx_crypto.c), a JSON reader
-# (online/nx_json.c), friends and presence (online/nx_friends.c), profile pictures (online/nx_avatars.c), Options >
-# Nextendo and the page "blocked" (ui/page_nextendo.c). They call sockets (the browser's answer on 127.0.0.1) and
-# plat.h's secrets, random bytes and browser (plat_secret_*.c: the data protection API on Windows, crypt32).
-NATIVE_UI = NATIVE_UI + ["online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c", "online/nx_friends.c",
-                         "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c",
-                         "ui/qrcodegen.c"]   # the sign-in's address as a QR code, for a phone (vendored, MIT)
+# A JSON reader (online/nx_json.c, npln's), the mod's data folder and the one-time removal of what the retired
+# Nextendo provider left there (online/datadir.c, which names its files with updater/upd_crypto.c's SHA-256), npln's
+# provider list (online/providers.c: Infinity only), the PNG decoder of the Discord avatars (ui/stbi.c). They call
+# sockets and plat.h's secrets, random bytes and browser (plat_secret_*.c: the data protection API on Windows, crypt32).
+NATIVE_UI = NATIVE_UI + ["online/nx_json.c", "online/datadir.c", "updater/upd_crypto.c", "online/providers.c", "ui/stbi.c"]
 NATIVE_UI_NEEDS_WIN = NATIVE_UI_NEEDS_WIN + ["plat_net_win.c", "plat_secret_win.c"]
 NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_net_posix.c", "plat_secret_posix.c"]
 NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
 # M4, friends on MKWMP servers: the presence and the long poll (online/friendsvc.c), the notifications' rules
-# (online/friendwatch.c), the page "friends" for both networks with its home items and Options > Notifications
+# (online/friendwatch.c), the page "friends" with its home items and Options > Notifications
 # (ui/page_friends.c). M5, the page "online" behind the overlay's tab: status, seat and queue, the hacks card
 # (ui/page_online.c).
 NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_friends.c", "ui/discord_avatar.c", "ui/page_online.c"]
@@ -105,8 +102,7 @@ NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/races.c", "online/report.c", 
 # rectangles (ui/canvas.c). They call the camera library's loader (camlib.c), the log and the name hash.
 NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c"]
 NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
-# M3, welcome and privacy: the first-run page (network, server, gamertag with its PIN shown once, consent or the
-# Nextendo sign-in), the home card while online play is not set up (ui/page_welcome.c), the privacy policy of the
+# M3, welcome and privacy: the first-run page (server, gamertag with its PIN shown once, consent), the home card while online play is not set up (ui/page_welcome.c), the privacy policy of the
 # server and the consent (ui/page_privacy.c)
 NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > About with the
@@ -127,7 +123,7 @@ NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_files_posix.c"]
 WIN_PLAT = WIN_PLAT + ["plat_files_win.c"]
 # "Your PC can't keep up": the game clock (plugin API 7) watched in online races (pace.c the measure, ui/pacewatch.c
 # the thread and the toast)
-NATIVE_UI = NATIVE_UI + ["pace.c", "ui/pacewatch.c", "ui/versionwatch.c"]
+NATIVE_UI = NATIVE_UI + ["pace.c", "ui/pacewatch.c"]
 # "No answer to the network check": one log line per NAT check, a toast when it got no reply (natcheck.c, in the core,
 # counts on the game's threads; ui/natwatch.c is the thread that reports)
 NATIVE_UI = NATIVE_UI + ["ui/natwatch.c"]
@@ -277,7 +273,6 @@ def test_ui(zig, lib):
         run([str(exe), str(lib), str(mod_dir)], env=test_env(tmp))
     test_account(zig, windows, target, out_dir)
     test_servers(zig, windows, target, out_dir)
-    test_nx_account(zig, windows, target, out_dir)
     test_friends_online(zig, windows, target, out_dir)
     test_voice_page(zig, windows, target, out_dir)
     test_welcome(zig, windows, target, out_dir)
@@ -306,9 +301,8 @@ def test_strings(zig, windows, target, out_dir):
 
 def test_welcome(zig, windows, target, out_dir):
     """tests/test_welcome.c for the host (M3): the welcome page, the privacy page and the home card
-    (ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension, a fake seat server (tests/fake_seat.py) and
-    a fake Nextendo provider (tests/fake_nextendo.py), both on 127.0.0.1: never a real one. Every file is under a
-    temporary folder."""
+    (ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension and a fake seat server (tests/fake_seat.py)
+    on 127.0.0.1: never a real one. Every file is under a temporary folder."""
     import os
     import tempfile
     import time
@@ -321,7 +315,7 @@ def test_welcome(zig, windows, target, out_dir):
         ports = []
         fakes = []
         try:
-            for script in ("fake_seat.py", "fake_nextendo.py"):
+            for script in ("fake_seat.py",):
                 portfile = pathlib.Path(tmp) / ("port-" + script)
                 fakes.append(subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / script), str(portfile)]))
                 ports.append(portfile)
@@ -335,7 +329,7 @@ def test_welcome(zig, windows, target, out_dir):
             work = pathlib.Path(tmp) / "work"
             work.mkdir()
             env = test_env(work)
-            cmd = [str(exe), f"http://127.0.0.1:{ports[0].read_text()}", f"http://127.0.0.1:{ports[1].read_text()}", str(work)]
+            cmd = [str(exe), f"http://127.0.0.1:{ports[0].read_text()}", str(work)]
             print("+", " ".join(cmd), flush=True)
             r = subprocess.run(cmd, env=env)
             if r.returncode:
@@ -370,8 +364,8 @@ def test_voice_page(zig, windows, target, out_dir):
 def test_friends_online(zig, windows, target, out_dir):
     """tests/test_friendsvc.c (M4: online/friendwatch.c, online/friendsvc.c, ui/page_friends.c) and
     tests/test_page_online.c (M5: ui/page_online.c) for the host, each against the fake "ui" extension and a fake
-    seat server of its own on 127.0.0.1 (tests/fake_seat.py, with its long poll). The other network's address is one
-    nothing listens on, and every file is under a temporary folder."""
+    seat server of its own on 127.0.0.1 (tests/fake_seat.py, with its long poll). Every file is under a temporary
+    folder."""
     import os
     import tempfile
     import time
@@ -444,7 +438,7 @@ def test_servers(zig, windows, target, out_dir):
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
     run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_servers.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [source(s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
+        + [source(s) for s in SERVERS_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         fakes = []
@@ -475,45 +469,8 @@ def test_servers(zig, windows, target, out_dir):
                 fake.kill()
 
 
-NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
-                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c", "ui/qrcodegen.c", "ui/canvas.c", "online/account.c", "online/store.c",
-                 "ui/page_profile.c", "ui/discord_link.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
-
-
-def test_nx_account(zig, windows, target, out_dir):
-    """tests/test_nx_account.c for the host (M8): the account on the other network (online/nextendo_auth.c, nx_*.c) and
-    Options > Servers with the provider Nextendo (ui/page_nextendo.c) against the fake "ui" extension and a fake provider on 127.0.0.1
-    (tests/fake_nextendo.py): never the real one. Every file it writes is under a temporary folder."""
-    import os
-    import tempfile
-    import time
-    exe = out_dir / ("test_nx_account.exe" if windows else "test_nx_account")
-    plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
-         str(HERE / "tests" / "test_nx_account.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [source(s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
-        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
-    with tempfile.TemporaryDirectory() as tmp:
-        portfile = pathlib.Path(tmp) / "port"
-        server = subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / "fake_nextendo.py"), str(portfile)])
-        try:
-            for _ in range(200):
-                if portfile.exists() and portfile.read_text():
-                    break
-                time.sleep(0.05)
-            else:
-                sys.exit("build_plugin.py: tests/fake_nextendo.py did not start")
-            work = pathlib.Path(tmp) / "work"
-            work.mkdir()
-            # no proxy for the loopback, and no data folder of the user's: the test names its own
-            env = test_env(work)
-            cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}", str(work)]
-            print("+", " ".join(cmd), flush=True)
-            r = subprocess.run(cmd, env=env)
-            if r.returncode:
-                sys.exit(r.returncode)
-        finally:
-            server.kill()
+SERVERS_TEST = ["online/core.c", "ui/ui.c", "online/nx_json.c", "online/datadir.c", "updater/upd_crypto.c", "online/providers.c", "ui/canvas.c", "online/account.c",
+                "online/store.c", "ui/page_profile.c", "ui/discord_link.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
 
 
 def test(zig, so):

@@ -520,7 +520,7 @@ FontSet *BuildFonts(float scale) {
         {Weight::Regular, 32, ranges},   // SettingsRow's label and value, the category list
         {Weight::Regular, 34, ranges},   // the modal's title (Text.Heading, Regular), its Bottom button, the hint labels
         // the friends sidebar (FriendsPanel.xaml) and its on-screen keyboard (OnScreenKeyboard.xaml)
-        {Weight::Regular, 19, page},     // a Nextendo friend's friend code
+        {Weight::Regular, 19, page},     // a person's code in the sidebar
         {Weight::Regular, 21, ranges},   // Text.Small: "Your friend code"
         {Weight::Regular, 23, ranges},   // the panel's message line
         {Weight::Regular, 26, ranges},   // the locked state's text
@@ -531,7 +531,7 @@ FontSet *BuildFonts(float scale) {
         {Weight::SemiBold, 36, page},    // a key of the keyboard
         // the launcher's own texts
         {Weight::Regular, 42, page},     // PageHeader's title (Text.Title, Regular)
-        {Weight::SemiBold, 22, ranges},  // the "You" pill, a Nextendo friend's state
+        {Weight::SemiBold, 22, ranges},  // the "You" pill
         {Weight::SemiBold, 23, page},    // the category list's group heading
         {Weight::SemiBold, 30, page},    // ConsoleButton
         {Weight::SemiBold, 42, ranges},  // Text.Title (the Game pane's name)

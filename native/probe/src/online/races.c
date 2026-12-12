@@ -3,7 +3,7 @@
 #include "races.h"
 
 #include "../plat.h"
-#include "nextendo_auth.h"
+#include "datadir.h"
 #include "nx_json.h"
 
 #include <stdarg.h>
@@ -57,10 +57,10 @@ int races_folder(char *dir, size_t cap, char *old, size_t old_cap) {
         for (char *p = own; *p; p++)
             if (*p == '/') *p = '\\';
 #endif
-        if (old && !nextendo_data_path(old, old_cap, RACES_FOLDER)) old[0] = 0;
+        if (old && !mkwmp_data_path(old, old_cap, RACES_FOLDER)) old[0] = 0;
         return snprintf(dir, cap, "%s" SEP RACES_FOLDER, own) < (int)cap;
     }
-    return nextendo_data_path(dir, cap, RACES_FOLDER);
+    return mkwmp_data_path(dir, cap, RACES_FOLDER);
 }
 
 static int file_path(char *out, size_t cap) {
@@ -217,7 +217,7 @@ static int save(const Race *list, int n) {
             puts_(&o, ",");
             put_str(&o, "time", at);
             puts_(&o, ",");
-            put_str(&o, "network", r->nextendo ? "nextendo" : "mkwmp");
+            put_str(&o, "network", "mkwmp");
             puts_(&o, ",");
             put_str(&o, "server", r->server);
             puts_(&o, ",");
@@ -362,8 +362,7 @@ static int parse_race(const char *v, Race *r) {
     shown_of(nxj_get(v, "key"), r->key, sizeof r->key);
     char network[16] = "";
     nxj_str(nxj_get(v, "network"), network, sizeof network);
-    r->nextendo = !strcmp(network, "nextendo");
-    return 1;
+    return strcmp(network, "nextendo") != 0;   // a race on the retired Nextendo provider is not kept
 }
 
 static int held(const Race *r, int64_t now) { return now - r->time < RACES_KEEP_MS && r->time - now <= RACES_AHEAD_MS; }
@@ -460,14 +459,14 @@ void races_record(const LobbyView *lobby, const char *key, RaceOutcome *out) {
         int64_t now = now_ms();
         int rewrite = 0, n = load_core(now, g_work, &o.dropped, &rewrite), same = -1;
         for (int i = 0; i < n && shown_key[0] && same < 0; i++)
-            if (!strcmp(g_work[i].key, shown_key) && g_work[i].nextendo == (lobby->nextendo != 0) &&
+            if (!strcmp(g_work[i].key, shown_key) && 
                 lobby_ci_equal(g_work[i].server, lobby->server))
                 same = i;
         Race *r = same >= 0 ? &g_work[same] : &g_one;   // said twice: the same match
         if (same < 0) {
             memset(r, 0, offsetof(Race, players));
             new_id(now, g_work, n, r->id);
-            r->time = now, r->nextendo = lobby->nextendo != 0;
+            r->time = now;
             snprintf(r->server, sizeof r->server, "%s", lobby->server);
             snprintf(r->key, sizeof r->key, "%s", shown_key);
         }
@@ -527,7 +526,7 @@ void races_prune(RacePrune *out) {
             int have = 0;
             for (int k = 0; k < n; k++)
                 have |= !strcmp(g_work[k].id, before_[i].id) ||
-                        (before_[i].key[0] && !strcmp(g_work[k].key, before_[i].key) && g_work[k].nextendo == before_[i].nextendo);
+                        (before_[i].key[0] && !strcmp(g_work[k].key, before_[i].key));
             if (have) pr.dropped++;
             else pr.dropped += insert(g_work, &n, &before_[i]);
         }
@@ -617,7 +616,7 @@ size_t races_report_text(const RaceList *races, const RacePlayerHistory *player,
     for (int i = 0; i < player->n_sightings; i++) {
         const Race *race = &races->races[player->sightings[i].race];
         int have = 0;
-        lobby_network_text(race->nextendo, race->server, network, sizeof network);
+        lobby_network_text(race->server, network, sizeof network);
         for (int k = 0; k < nsaid; k++) have |= !strcmp(said[k], network);
         if (have) continue;
         txt(&t, "%s%s", nsaid ? "; " : "", network);
@@ -634,7 +633,7 @@ size_t races_report_text(const RaceList *races, const RacePlayerHistory *player,
     for (int i = 0; i < player->n_sightings; i++) {
         const Race *race = &races->races[player->sightings[i].race];
         const RacePlayer *as = &race->players[player->sightings[i].player];
-        lobby_network_text(race->nextendo, race->server, network, sizeof network);
+        lobby_network_text(race->server, network, sizeof network);
         lobby_time_text(race->time, first);
         if (as->name[0]) txt(&t, "- %s, %s, as \"%s\"", first, network, as->name);
         else txt(&t, "- %s, %s, as (no name)", first, network);

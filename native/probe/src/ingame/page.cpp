@@ -907,7 +907,7 @@ void CloseOverlay() { g_open = false; } // core.cpp gives the input back: the A 
 // ---------------------------------------------------------------- the friends sidebar and its keyboard (opening, closing)
 std::shared_ptr<const OverlayView> g_frame_view; // the view of the frame being drawn (what Y opens the sidebar from)
 
-// Y / RB / F on the page: the sidebar slides in (the launcher is told: its own line goes, on Nextendo the list is asked for).
+// Y / RB / F on the page: the sidebar slides in (the launcher is told: its own line goes).
 // The focus: the first request's Accept, else the panel's first stop (the shell's FocusNav default).
 void OpenFriends() {
     Ui &u = g_ui;
@@ -2002,17 +2002,17 @@ void DrawModal(float dt) {
 // ---------------------------------------------------------------- the friends sidebar (Views/FriendsPanel.xaml)
 // The launcher's panel that slides in from the right over the dimmed page (MainWindow.xaml: FriendsScrim, a SlideHost 700
 // wide, in 240 ms cubic out, out 180 ms cubic in), Background with its left corners 30: the header (Icon.Friends 48, the
-// title, the summary, the rule), on Nextendo the player's friend code with Copy, the "add a friend" field with Add, Current
+// title, the summary, the rule), the player's friend code with Copy when the view has one, the "add a friend" field with Add, Current
 // Lobby, the one message line, then the list in sections (a SmoothScrollViewer, padding 44,0,44,18); its own hint bar
 // (InPanel) at its bottom. Without a server: the locked state only. What it shows and what its buttons do is the launcher's
 // (FriendsPanelModel, through the view's "friends" and the friend* actions); the mod draws and asks first where the launcher
 // asks first (Remove, Block).
 
 // The stop that stands for a line (where the focus goes when the line before it went): a request's Accept, a friend's card,
-// a sent request's Cancel, a player met's Add; "" for a section or a request sent on Nextendo.
+// a sent request's Cancel, a player met's Add; "" for a section or a person without a button.
 std::string LineStop(const FriendRow &r) {
     if (r.kind == "request") return "fr.accept:" + r.key;
-    if (r.kind == "friend" || r.kind == "nxFriend") return "fr.row:" + r.key;
+    if (r.kind == "friend") return "fr.row:" + r.key;
     if (r.kind == "sent") return "fr.cancel:" + r.key;
     if (r.kind == "person" && !r.action.empty()) return "fr.act:" + r.key;
     return "";
@@ -2035,35 +2035,19 @@ void FocusNextTo(const std::vector<FriendRow> &rows, const std::string &key) {
 std::string KeyArgs(const std::string &key) { return Args({Str("key", key)}); }
 
 // A on a friend (an MKWMP server's): the small menu, Remove Friend asked first (FriendsPanelViewModel.OpenFriend).
-// On Nextendo: Add to / Remove from Favorites, Remove Friend and Block, both asked first (OpenNextendoFriend).
 void OpenFriendMenu(const OverlayView &v, const FriendRow &row) {
     const FriendsTexts t = v.friends.text;
     const std::vector<FriendRow> rows = v.friends.rows;
     const std::string key = row.key, name = row.name, cancel = v.text.cancel;
-    const bool nextendo = row.kind == "nxFriend";
     Modal m;
     m.title = row.name;
-    m.body = nextendo && !row.code.empty() ? row.text + "\n" + row.code : row.text;
-    if (nextendo) {
-        const bool favorite = row.favorite;
-        m.actions.push_back({favorite ? t.unfavorite : t.favorite, Kind::Outline, true, [key, favorite] {
-                                 CloseModal(); // it moves in the list: the focus goes with it (its stop keeps its key)
-                                 Act("friendFavorite", Args({Str("key", key), std::string("\"favorite\":") + (favorite ? "false" : "true")}));
-                             }, ""});
-    }
+    m.body = row.text;
     m.actions.push_back({t.remove, Kind::Outline, true, [t, rows, key, name, cancel] {
                              Ask(t.remove_title, FormatName(t.remove_body, name), t.remove_yes, cancel, [rows, key] {
                                  FocusNextTo(rows, key);
                                  Act("friendRemove", KeyArgs(key));
                              });
                          }, ""});
-    if (nextendo)
-        m.actions.push_back({t.block, Kind::Outline, true, [t, rows, key, name, cancel] {
-                                 Ask(t.block_title, FormatName(t.block_body, name), t.block, cancel, [rows, key] {
-                                     FocusNextTo(rows, key);
-                                     Act("friendBlock", KeyArgs(key));
-                                 });
-                             }, ""});
     m.bottom = v.text.close;
     m.on_bottom = [] { CloseModal(); };
     ShowModal(std::move(m), "modal.bottom");
@@ -2100,36 +2084,24 @@ float DrawFriendRow(const OverlayView &v, const FriendRow &r, float lx0, float y
         return 22 + line + 17.5f + 6;
     }
     const std::string key = r.key;
-    if (r.kind == "friend" || r.kind == "nxFriend") {
+    if (r.kind == "friend") {
         // a CardButton (transparent, padding 16,10, margin 0,2; its ring r16 over 4 more each side): the avatar with the
-        // presence dot, the name; an MKWMP friend's state at the right (24 SemiBold), a Nextendo friend's under the name (22
-        // SemiBold) with the star of a favourite and the friend code at the right (19, TextFaint)
+        // presence dot, the name; the friend's state at the right (24 SemiBold)
         const std::string id = "fr.row:" + key;
         const float top = y + 2, h = 92, cy = top + h / 2;
         if (FocusedIn(id, kPanel)) FocusRing(lx0 - 4, top - 4, lx1 + 4, top + h + 4, 16, p.focus_fill);
         Avatar(lx0 + 16 + 36, cy, 72, r.initials, r.disc, 1, PresenceOf(r.presence));
         const uint32_t state = r.state == "playing" ? p.accent : r.state == "online" ? p.good : p.text_faint;
         const float tx = lx0 + 16 + 72 + 20;
-        float right = lx1 - 16 - 6;
-        if (r.kind == "friend") {
-            const float sw = TextW(Weight::SemiBold, 24, r.text);
-            Text(Weight::SemiBold, 24, right - sw, cy - 24 * kLine / 2, state, r.text);
-            TextFit(Weight::Regular, 30, tx, cy - 30 * kLine / 2, p.text, r.name, std::max(10.0f, right - sw - 12 - tx));
-        } else {
-            const float cw = TextW(Weight::Regular, 19, r.code);
-            if (!r.code.empty()) Text(Weight::Regular, 19, right - cw, cy - 19 * kLine / 2, p.text_faint, r.code);
-            right -= cw + 12;
-            const float block = 30 * kLine + 22 * kLine, ty = cy - block / 2;
-            const float max = std::max(10.0f, std::min(290.0f, right - tx - (r.favorite ? 34 : 0)));
-            TextFit(Weight::Regular, 30, tx, ty, p.text, r.name, max);
-            if (r.favorite) Icon("star", tx + std::min(max, TextW(Weight::Regular, 30, r.name)) + 10, ty + (30 * kLine - 24) / 2 + 2, 24, p.warn, 2.2f);
-            TextFit(Weight::SemiBold, 22, tx, ty + 30 * kLine, state, r.text, std::max(10.0f, right - tx));
-        }
+        const float right = lx1 - 16 - 6;
+        const float sw = TextW(Weight::SemiBold, 24, r.text);
+        Text(Weight::SemiBold, 24, right - sw, cy - 24 * kLine / 2, state, r.text);
+        TextFit(Weight::Regular, 30, tx, cy - 30 * kLine / 2, p.text, r.name, std::max(10.0f, right - sw - 12 - tx));
         const FriendRow copy = r;
         AddStop(id, lx0, top, lx1, top + h, kPanel, [&v, copy] { OpenFriendMenu(v, copy); });
         return h + 4;
     }
-    // a request (Accept / Decline), a request sent (Cancel), someone on Nextendo (faded; Add on a player met): margin 16,8,6,8
+    // a request (Accept / Decline), a request sent (Cancel), someone else (faded; Add on a player met): margin 16,8,6,8
     const float top = y + 8, cy = top + 36, rx0 = lx0 + 16, rx1 = lx1 - 6;
     const bool faded = r.kind != "request";
     Avatar(rx0 + 36, cy, 72, r.initials, r.disc, faded ? 0.7f : 1);

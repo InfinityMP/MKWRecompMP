@@ -1,6 +1,6 @@
 // What the game's NAT check got (issue #46). As it joins a session, Pia opens a few UDP sockets one after another and
-// sends 16-byte probes on each: a big-endian kind and twelve zero bytes. The server (rust/gateway/src/nat.rs, UDP 10025;
-// Nextendo's own hosts in that mode) answers kinds 101-103 with the sender's public port and address; kind 0 gets no
+// sends 16-byte probes on each: a big-endian kind and twelve zero bytes. The server (rust/gateway/src/nat.rs, UDP 10025)
+// answers kinds 101-103 with the sender's public port and address; kind 0 gets no
 // answer on an MKWMP server. Without answers the game gives up some 17 s later with 2318-0201.
 //
 // npln.c counts here from the game's threads: a short lock, no log, no I/O. ui/natwatch.c takes each finished check

@@ -132,13 +132,11 @@ static void job_report(void *arg) {
         ui_invalidate();
         return;
     }
-    char play_on[16] = "", server[256] = "", v[8] = "";
+    char server[256] = "", v[8] = "";
     online_core_setting_get("pin", p->pin, sizeof p->pin);
-    online_core_setting_get("play_on", play_on, sizeof play_on);
     online_core_setting_get("server", server, sizeof server);
     online_core_setting_get(MKWMP_DEBUG_SETTING, v, sizeof v);
-    if (!strcmp(play_on, "nextendo")) snprintf(p->network, sizeof p->network, "Nextendo Network");
-    else if (server[0]) snprintf(p->network, sizeof p->network, "MKWRecompMP server %s", server);
+    if (server[0]) snprintf(p->network, sizeof p->network, "MKWRecompMP server %s", server);
     snprintf(p->mod_dir, sizeof p->mod_dir, "%s", mkwmp_ui_mod_dir());
     snprintf(p->version, sizeof p->version, "%s", mkwmp_ui_version());
     snprintf(p->recomp, sizeof p->recomp, "%s", mkwmp_ui_port_version());

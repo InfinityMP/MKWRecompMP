@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting. The crash record and the logs are what let us find where the game crashed: please attach them (the last box).
-        **Never paste your PIN, a ticket or a Nextendo token** into this issue.
+        **Never paste your PIN or a ticket** into this issue.
   - type: textarea
     id: report
     attributes:

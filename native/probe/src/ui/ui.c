@@ -7,7 +7,7 @@
 #include "strings.h"
 #include "../online/account.h"   // account_migrate_retired
 #include "../online/core.h"
-#include "../online/nextendo_auth.h"   // nextendo_provider
+#include "../online/datadir.h"   // mkwmp_forget_nextendo_register
 #include "../online/servers.h"
 #include "../plat.h"
 
@@ -318,10 +318,9 @@ void mkwmp_ui_stop(void) {
 }
 
 // A server can name an Identity Provider the settings do not have yet (a mod updated from one that knew none): asked
-// once at each start, on the worker, and never while PLAY goes to the other network.
+// once at each start, on the worker.
 static void job_follow(void *arg) {
     (void)arg;
-    if (nextendo_provider() != NX_PLAY_MKWMP) return;
     servers_follow();
     account_consent_sync(0);   // behind it: a new privacy policy has to be accepted again
 }
@@ -337,6 +336,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
                            .where = ui->host == MKW_UI_HOST_GAME ? ONLINE_HOST_GAME : ONLINE_HOST_START_SCREEN,
                            .log = host_log, .setting_get = host_setting_get, .setting_set = host_setting_set,
                            .invalidate = host_invalidate};
+        mkwmp_forget_nextendo_register();   // the retired provider's files and settings, once, on the worker
         if (!online_core_start(&host)) {
             ui->log(ui->ctx, "ui: the online core has no worker thread: no pages");
         } else {

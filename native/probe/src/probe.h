@@ -21,7 +21,7 @@ void npln_address_hooks(void);
 void npln_on_online_requested(void (*fn)(void));
 // Before probe_register: engage (install the dormant overrides) even with nothing set up, when the mod can be set up in
 // the game (native mode: its pages in the runtime's overlay). At the player's first Online Play, decide() reads what
-// was set up since and sets it up (mkwmp_config_use_direct / _use_nextendo ...): 1 goes on as a start set up from the
+// was set up since and sets it up (mkwmp_config_use_direct ...): 1 goes on as a start set up from the
 // beginning would, 0 keeps the game offline (the runtime's no-network) until a later Online Play. Without a name the
 // game's nickname stays the runtime's (the player's profile).
 void npln_engage_unconfigured(int (*decide)(void));

@@ -19,7 +19,7 @@
 #include "fake_ui.h"
 
 #include "../src/online/core.h"
-#include "../src/online/nextendo_auth.h"
+#include "../src/online/datadir.h"
 #include "../src/online/nx_json.h"
 #include "../src/online/update.h"
 #include "../src/plat.h"
@@ -112,8 +112,8 @@ static const char *update_part(void) {
     *license = 0;
     return g_text;
 }
-#define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWRecompMP " version "\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp, on " \
-                            "Nextendo Network or on a community MKWRecompMP server, with friends, voice and camera.\" icon=info normal\n" \
+#define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWRecompMP " version "\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp on " \
+                            "Infinity's servers, with friends, voice and camera.\" icon=info normal\n" \
                             "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
 // The registrations hold line (want 1) or do not (want 0), now or within a moment: the home card is registered by
 // the thread that finished the check, just after the view changed.
@@ -177,8 +177,7 @@ int main(int argc, char **argv) {
     char game_exe[900];
     snprintf(game_exe, sizeof game_exe, "%s" SEP RUNTIME_EXE, g_game);
     assert(plat_write_private(game_exe, "the game", 8));
-    nextendo_auth_set_origin("http://127.0.0.1:9");   // never the real provider
-    nextendo_auth_set_data_dir(g_data);
+    mkwmp_data_dir_set(g_data);   // never the user's own files
     update_set_data_dir(g_data);
     update_set_spawn(fake_spawn);
     update_set_quit(fake_quit);

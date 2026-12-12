@@ -23,9 +23,7 @@
 #include "hacks.h"
 #include "kartrace.h"
 #include "natcheck.h"
-#include "nextendo.h"
 #include "nnssl.h"
-#include "nxfriends.h"
 #include "rosterhook.h"
 #include "probe.h"
 #include "uuid5.h"
@@ -111,10 +109,6 @@ static char g_lobby_host[128];   // authoritative lobby from the seated reply (o
 static int g_lobby_port;
 static void eager_seat(void);
 static void net_init(void);
-// The game plays on Nextendo Network, not on an MKWMP server (mkwmp.toml `backend`, read once in npln_register;
-// nextendo.h). The overrides below branch on it: account, certificate, name resolution, connect, Pia.
-static int g_nextendo;
-static int nextendo_net(void);
 static volatile int32_t g_active;   // the probe answers (see "dormant until Online")
 
 // ---- no online play with mkw-recomp's cheating hacks (hacks.h): checked when going online, then once a second
@@ -138,7 +132,7 @@ static void hacks_thread(void *arg) {
         if (g_online_now && hacks_watch()) hacks_leave();
     }
 }
-// Now online (seated, or Nextendo's session ready): watched from here on.
+// Now online (seated): watched from here on.
 static void hacks_online(void) {
     static volatile int32_t started;
     plat_xchg(&g_online_now, 1);
@@ -355,8 +349,6 @@ static void ov_friend_list_available(Cpu *c) {
 // const FriendFilter &filter): the launcher's roster, so the lobby's NPLN friends have a
 // system friend to attach to. The game reads it once after each sign-in, 10 at a time, until
 // a page comes back short (main+0x22283e8); its filter is all zero (no presence filter).
-// On Nextendo the list is the launcher's friends with an id plus the accounts the game's own server named
-// (nxfriends.h), and game 1.8.0 reads it again when it is told the list changed.
 static void ov_friend_list(Cpu *c) {
     int32_t *out_count = arg_p(c, 0);
     int offset = (int)arg_x(c, 3), count = (int)arg_x(c, 4);
@@ -429,7 +421,6 @@ static void ov_nifm_submit_wait(Cpu *c) {
         return;
     }
     roster_online();   // the lobby that comes is a new one (rosterhook.h)
-    if (g_nextendo) { crumb_state("online", "1"); hacks_online(); return; }   // no seat to take back: the token load asks for a session
     if (seat_keepalive_paused()) {
         SeatReply r;
         if (seat_acquire(&r, 10 * 60 * 1000) == SEAT_SEATED) {
@@ -461,9 +452,6 @@ static void ov_nifm_cancel(Cpu *c) {
 static void ov_nickname(Cpu *c) {
     char *out = arg_p(c, 0);
     const char *name = mkwmp_config()->name;
-    char username[64];
-    // Nextendo: the session's username (mkwmp.toml carries the same one until the session is there)
-    if (g_nextendo && nextendo_username(username, sizeof username) && username[0]) name = username;
     if (!name[0]) {   // nothing set up yet (npln_engage_unconfigured): the runtime's own name, the player's profile
         static GuestFn stock;
         if (!stock && g_rt.stock) stock = g_rt.stock("_ZN2nn7account11GetNicknameEPNS0_8NicknameERKNS0_3UidE");
@@ -506,27 +494,14 @@ static void ov_nsa_available(Cpu *c) { uint8_t *o = arg_p(c, 0); if (o) *o = 1; 
 // Each player needs its own account id: Pia's mesh join fails with 2318-0540 (result 0x647e,
 // main+0x1577c6c) when the joiner's station id equals the host's. A launcher player gets the
 // id the lobby derives for its name (the one its friends see); local tests keep FAKE_NSA_ID(+1).
-// On Nextendo the id is the session's (nextendo_account: the accountId the launcher names, the id Nextendo's servers
-// know the player by; while it names none, one from the account's pid). Before the first session (a read while the
-// game is still offline) there is neither: the id of the name stands in, and the log says so.
 static uint64_t nsa_id(void) {
     const char *name = mkwmp_config()->name;
-    uint64_t account = g_nextendo ? nextendo_account() : 0;
-    if (account) return account;
     return name[0] ? friends_account_id(name) : FAKE_NSA_ID + g_second_player;
 }
 static void ov_nsa_get_id(Cpu *c) {
     uint64_t *o = arg_p(c, 0);
     if (o) *o = nsa_id();
     static volatile int32_t announced;
-    if (g_nextendo) {
-        // Neither the id nor the name goes to the log or the crash record: a report carries both to MKWMP servers.
-        int32_t now = nextendo_pid() ? 2 : 1;
-        if (plat_xchg(&announced, now) != now)
-            mlog(now == 2 ? "account id: from the Nextendo account" : "account id: no Nextendo session yet, a placeholder");
-        ret_x(c, 0);
-        return;
-    }
     if (plat_cas(&announced, 1, 0) == 0) {
         mlog("account id %#llx", (unsigned long long)nsa_id());
         // the crash record's "uid": the user id the lobby derives from the name and prints in its room lines
@@ -549,33 +524,6 @@ static void ov_nsa_load_token(Cpu *c) {
     uint64_t *out_len = arg_p(c, 0);
     char *buf = arg_p(c, 1);
     uint64_t cap = arg_x(c, 2);
-    if (g_nextendo) {
-        // Nextendo: a new session from the launcher at each load (a token with at least 1 h left), carried in the
-        // "nnex" claim of a JWT. Without a session the game gets no token and its sign-in fails.
-        // (Dormant, nothing is asked of the launcher: the player has not opened Online Play.)
-        static char jwt[NX_TOKEN_MAX * 2];
-        static PlatLock lock = PLAT_LOCK_INIT;
-        plat_lock(&lock);
-        NxState st = g_active ? nextendo_fetch() : NX_UNAVAILABLE;
-        if (st == NX_READY) nextendo_net();
-        // This is the sign-in: the game reads its friend list once, soon after it. The launcher's roster (the
-        // Nextendo friends it has an id for; none while Nextendo tells no ids) is asked for now, as on an MKWMP seat.
-        if (g_active && nextendo_have()) friends_online(FRIENDS_WAIT_MS);
-        size_t len = g_active ? nextendo_token(jwt, sizeof jwt) : 0;
-        if (len && buf && cap >= len) {
-            memcpy(buf, jwt, len);
-            if (out_len) *out_len = len;
-            mlog("account token: %u bytes for the Nextendo session", (unsigned)len);
-        } else {
-            if (out_len) *out_len = 0;
-            mlog("account token: none (Nextendo session %s%s)", nextendo_state_name(st),
-                 len ? ", and it does not fit the game's buffer" : "");
-        }
-        memset(jwt, 0, sizeof jwt);
-        plat_unlock(&lock);
-        ret_x(c, 0);
-        return;
-    }
     // The seat ticket (mkw1.<payload>.<sig>) is the account token the lobby verifies in
     // IssuePrearrangedUserToken; local tests without a launcher keep the dummy tokens.
     static char ticket[520];
@@ -710,57 +658,12 @@ static PlatLock g_wake_lock = PLAT_LOCK_INIT;
 static int g_ready;
 static struct sockaddr_in g_server;
 
-// Nextendo mode: this machine's address on the way to `to` (no packet is sent), for nifm and Pia. As LAN mode.
-static void nextendo_local_ip(struct in_addr to) {
-    PlatSock probe = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    struct sockaddr_in route = {0}, me;
-    plat_socklen_t ml = sizeof me;
-    route.sin_family = AF_INET;
-    route.sin_port = htons(443);
-    route.sin_addr = to;
-    if (probe != PLAT_NO_SOCK && !connect(probe, (struct sockaddr *)&route, sizeof route) &&
-        !getsockname(probe, (struct sockaddr *)&me, &ml))
-        g_local_ip = me.sin_addr;
-    if (probe != PLAT_NO_SOCK) plat_sock_close(probe);
-}
-
-// Nextendo mode, with a session in hand: g_server is serverHost:443 (what a name of the console maker's domains
-// resolves to; connect goes where the game says) and the local address is the one that reaches it. Called at
-// activation and after each new session: the host is looked up again once its 10 minutes are over. 0 = no address.
-static int nextendo_net(void) {
-    uint8_t ip[4];
-    net_init();
-    if (!nextendo_host(NX_HOST_SERVER, ip)) return 0;
-    if (memcmp(&g_server.sin_addr, ip, 4)) {
-        memcpy(&g_server.sin_addr, ip, 4);
-        nextendo_local_ip(g_server.sin_addr);
-        mlog("net bridge -> Nextendo %u.%u.%u.%u:443 (local %s)", ip[0], ip[1], ip[2], ip[3], inet_ntoa(g_local_ip));
-    }
-    if (!nextendo_host(NX_HOST_NAT, ip)) mlog("net: no address for Nextendo's NAT check host (NAT checks will fail)");
-    return 1;
-}
-
 static void net_init(void) {
     if (g_ready) return;
     plat_net_init();
     for (int i = 0; i < NFD; i++) {
         g_sock[i] = PLAT_NO_SOCK;
         g_wake_peer[i] = PLAT_NO_SOCK;
-    }
-    if (g_nextendo) {
-        // No MKWMP lobby: g_server is filled by nextendo_net once there is a session. Real peers, as LAN mode: Pia
-        // binds all interfaces and sends where it says. Until the server is known the local address is the default
-        // route's (192.0.2.1 is a documentation address: nothing is sent to it).
-        g_server.sin_family = AF_INET;
-        g_server.sin_port = htons(443);
-        g_lan = 1;
-        g_local_ip.s_addr = htonl(INADDR_LOOPBACK);
-        struct in_addr any;
-        any.s_addr = inet_addr("192.0.2.1");
-        nextendo_local_ip(any);
-        g_ready = 1;
-        mlog("net bridge ready -> Nextendo Network (local %s)", inet_ntoa(g_local_ip));
-        return;
     }
     // Server from mkwmp.toml; env vars override for testing.
     const MkwmpConfig *cfg = mkwmp_config();
@@ -895,29 +798,14 @@ static void ov_sock_connect(Cpu *c) {
     if (s == PLAT_NO_SOCK) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     struct sockaddr_in target = g_server;
     const uint8_t *guest = arg_p(c, 1);
-    if (g_nextendo) {
-        // Nextendo: the address and port the game asks for, as they are. They come from sock_getaddrinfo (serverHost
-        // for the NPLN names, port 443 kept) or straight from the game session (gamesync: its host and port).
-        if (!guest || arg_x(c, 2) < 8 || guest[1] != 2 || !(guest[2] | guest[3]) ||
-            !(guest[4] | guest[5] | guest[6] | guest[7])) {
-            mlog("nnsocketConnect: no IPv4 address and port to connect to");
-            guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
-        }
-        memset(&target, 0, sizeof target);
-        target.sin_family = AF_INET;
-        memcpy(&target.sin_port, guest + 2, 2);
-        memcpy(&target.sin_addr, guest + 4, 4);
-        mlog("nnsocketConnect -> %u.%u.%u.%u:%u", guest[4], guest[5], guest[6], guest[7], (unsigned)ntohs(target.sin_port));
-    } else {
-        if (guest && arg_x(c, 2) >= 4 && guest[1] == 2) {
-            uint16_t port;
-            memcpy(&port, guest + 2, sizeof port);
-            if (port && ntohs(port) != 443) target.sin_port = port;
-        }
-        if (target.sin_port != g_server.sin_port)
-            mlog("nnsocketConnect keeps explicit port %u", (unsigned)ntohs(target.sin_port));
+    if (guest && arg_x(c, 2) >= 4 && guest[1] == 2) {
+        uint16_t port;
+        memcpy(&port, guest + 2, sizeof port);
+        if (port && ntohs(port) != 443) target.sin_port = port;
     }
-    const char *where = g_nextendo ? "as asked" : "loopback";
+    if (target.sin_port != g_server.sin_port)
+        mlog("nnsocketConnect keeps explicit port %u", (unsigned)ntohs(target.sin_port));
+    const char *where = "loopback";
     int r = connect(s, (struct sockaddr *)&target, sizeof target);
     if (r == 0) { mlog("nnsocketConnect -> connected (%s)", where); ret_x(c, 0); return; }
     int e = plat_net_error();
@@ -1136,41 +1024,12 @@ enum { TYPED_AI_RING = 64 };
 static struct { GAddrInfo ai; uint8_t sa[16]; } g_typed_ai[TYPED_AI_RING];
 static volatile int32_t g_typed_ai_next;
 
-// MKWMP_NO_CORE_AWAY=1: a blocking override keeps its guest core (debugging).
-static int no_core_away(void) {
-    static int off = -1;
-    if (off < 0) { const char *v = getenv("MKWMP_NO_CORE_AWAY"); off = v && !strcmp(v, "1"); }
-    return off;
-}
-
-// Nextendo mode: the address of a name the game asks for (nextendo.h: NAT-check names -> natHost, the other names of
-// the console maker's domains -> serverHost, an IP literal as it is, anything else -> the machine's DNS; that last
-// one is how a gamesync host named by the game session is honoured). A lookup can block: the guest core is given
-// up meanwhile, as in ov_sock_poll.
-static int nextendo_lookup(Cpu *c, const char *node, uint8_t ip[4]) {
-    NxHostClass kind = nextendo_classify(node, ip);
-    if (kind == NX_HOST_LITERAL) return 1;
-    int away = 0;
-    int guest = g_rt.guest_thread ? g_rt.guest_thread(c) : c->thread != NULL;
-    if (guest && g_rt.core_away && g_rt.core_back && !no_core_away()) away = g_rt.core_away();
-    int ok = nextendo_resolve(node, ip);
-    if (g_rt.core_back && away) g_rt.core_back(&away);
-    static volatile int32_t said;
-    if (!ok) mlog("name lookup failed: %s", node ? node : "(null)");
-    else if (plat_inc(&said) <= 40)
-        mlog("name lookup: %s -> %u.%u.%u.%u (%s)", node, ip[0], ip[1], ip[2], ip[3],
-             kind == NX_HOST_NAT ? "Nextendo NAT check" : kind == NX_HOST_SERVER ? "Nextendo server" : "DNS");
-    return ok;
-}
-
 static void sock_getaddrinfo(Cpu *c, const char *label, int cpp_layout) {
     net_init();
     dump_cstr(label, arg_p(c, 0));
     void **res = arg_p(c, 3);
     if (!res) { ret_x(c, (uint64_t)-1); return; }
     *res = NULL;
-    uint8_t nx_ip[4] = {0};
-    if (g_nextendo && !nextendo_lookup(c, arg_p(c, 0), nx_ip)) { ret_x(c, (uint64_t)-1); return; }
     GAddrInfo *ai;
     uint8_t *sa;   // console sockaddr_in: len,family,port,addr,zero[8]
     if (cpp_layout) {
@@ -1196,17 +1055,6 @@ static void sock_getaddrinfo(Cpu *c, const char *label, int cpp_layout) {
         }
     }
     memcpy(sa + 4, &g_server.sin_addr, 4);      // 127.0.0.1
-    if (g_nextendo) {
-        // The address found above, and the port the game names (443 stays 443; none given: 0, the caller sets it).
-        char *end = NULL;
-        unsigned long port = service && *service ? strtoul(service, &end, 10) : 0;
-        if (service && !strcmp(service, "https")) port = 443;
-        else if (service && !strcmp(service, "http")) port = 80;
-        else if (!end || *end || port >= 65536) port = 0;
-        uint16_t be = htons((uint16_t)port);
-        memcpy(sa + 2, &be, 2);
-        memcpy(sa + 4, nx_ip, 4);
-    }
     ai->ai_family = 2; ai->ai_socktype = 1; ai->ai_protocol = 6; ai->ai_addrlen = 16;
     if (cpp_layout) ai->ai_canonname = (char *)sa; // nn::socket::AddrInfo address at +0x18
     else ai->ai_addr = sa;
@@ -1417,8 +1265,8 @@ static int pia_log_packet(int send, unsigned bytes, uint32_t ip, uint16_t port) 
 // came mid-race, and the race-start referee timeout (0x606314c9) ended the session 27 s later.
 static int pia_errno(int err) { return err == PLAT_NET_BROKEN ? G_EINVAL : G_EAGAIN; }
 
-// The matchmaking server's own Pia port (34343 on Nextendo: a fresh socket sends it one packet as the game joins the
-// next match; the 2318-12xx errors that send players back to the menu came right after it) and every socket error
+// The matchmaking server's own Pia port (34343: a fresh socket sends it one packet as the game joins the next match;
+// the 2318-12xx errors that send players back to the menu came right after it) and every socket error
 // but "nothing to read": the first 60 of a run, with the socket's local port and the error's own number.
 static void pia_trace(int send, PlatSock s, unsigned bytes, const struct sockaddr_in *sa, int result, int err) {
     if (result >= 0 && (!sa || ntohs(sa->sin_port) != 34343)) return;
@@ -1459,14 +1307,7 @@ static void ov_pia_sendto(Cpu *c) {
     // Every peer is local in this setup: any other IPv4 peer address (e.g. one
     // advertised through Gamesync signaling) is redirected to loopback, same port.
     int is_probe = len == 16 && !buf[0] && !buf[1] && !buf[2] && (buf[3] == 0 || (buf[3] >= 101 && buf[3] <= 103));
-    if (g_nextendo) {
-        // Nextendo: every datagram goes where Pia says, NAT probes too (their addresses came from sock_getaddrinfo:
-        // natHost / serverHost). Nothing goes to an MKWMP responder.
-        if (guest && arg_x(c, 5) >= 16 && guest[1] == 2 && (guest[2] || guest[3])) {
-            memcpy(&sa.sin_port, guest + 2, sizeof sa.sin_port);
-            memcpy(&sa.sin_addr, guest + 4, 4);
-        }
-    } else if (g_lan) {
+    if (g_lan) {
         // Real peers: send where Pia says; NAT probes go to the server host.
         if (is_probe) {
             sa.sin_addr = g_server.sin_addr;
@@ -1499,10 +1340,6 @@ static void ov_pia_sendto(Cpu *c) {
                  guest && arg_x(c, 5) >= 16 ? guest[4] : 0, guest && arg_x(c, 5) >= 16 ? guest[5] : 0,
                  guest && arg_x(c, 5) >= 16 ? guest[6] : 0, guest && arg_x(c, 5) >= 16 ? guest[7] : 0);
         guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
-    }
-    if (g_nextendo && is_probe) {
-        static volatile int32_t probes;   // where the NAT check goes: the first ones say whether both hosts are reached
-        if (plat_inc(&probes) <= 8) mlog("Pia NAT probe -> %s:%u", inet_ntoa(sa.sin_addr), ntohs(sa.sin_port));
     }
     if (len != 16 && pia_log_packet(1, (unsigned)len, sa.sin_addr.s_addr, sa.sin_port)) {
         struct sockaddr_in local; plat_socklen_t ll = sizeof local;
@@ -2212,9 +2049,7 @@ static void install_profile_dispatch_trace(void) {
         return;
     }
     struct game_addrs a = *row;
-    // Nextendo: the friends its game server names go into the game's friend list (nxfriends.h; its own guards)
-    if (g_nextendo) nxfriends_install(row);
-    // Previous races: the lobby's members, for the launcher (rosterhook.h; its own guards; both backends)
+    // Previous races: the lobby's members, for the launcher (rosterhook.h; its own guards)
     roster_install(row);
     // The cheat checks of online races (achook.h; its own guards; games 1.8.0 and 1.9.0): before the kart hooks below
     ac_install(row);
@@ -2268,7 +2103,7 @@ typedef struct {
 static void ov_ssl_cert_bufsize(Cpu *c) {
     uint32_t *out = arg_p(c, 0);
     size_t ca_len;
-    lobby_ca(&ca_len);   // Nextendo without its CA file: 0 bytes, and ov_ssl_certificates fails (nothing is trusted)
+    lobby_ca(&ca_len);
     if (out) *out = (uint32_t)(sizeof(GCertificateInfo) + ca_len);
     ret_x(c, 0);
 }
@@ -2302,38 +2137,6 @@ static volatile int32_t g_active;
 
 // The runtime's own handler of an SDK name (NULL with none, or a backend without stock handlers).
 static GuestFn stock_handler(const char *name) { return g_rt.stock ? g_rt.stock(name) : NULL; }
-
-// Nextendo mode, Online Play opened: the launcher's session instead of a seat, its CA and the server's address, or the
-// game stays offline. No seat keepalive or voice: neither exists there. The friends fill starts (friends.c): the
-// launcher's roster holds the Nextendo friends it has an id for, none while Nextendo tells no ids.
-static int nextendo_online(void) {
-    if (!mkwmp_config_has_seat(mkwmp_config())) {   // the launcher, or in native mode the mod's own account (direct)
-        mlog("online requested: Nextendo needs the MKWMP launcher (none in mkwmp.toml), staying offline");
-        return 0;
-    }
-    NxState st = nextendo_fetch();
-    if (st != NX_READY) {
-        mlog("online requested: no Nextendo session (%s), staying offline (stock no-network)", nextendo_state_name(st));
-        return 0;
-    }
-    char server[128] = "", ca_file[128] = "";
-    nextendo_hosts(server, NULL, ca_file, sizeof server);
-    lobby_ca_use_file(ca_file);
-    size_t ca_len;
-    if (!lobby_ca(&ca_len)) {
-        mlog("online requested: Nextendo's certificate is not in the game folder, staying offline");
-        return 0;
-    }
-    if (!nextendo_net()) {
-        mlog("online requested: no address for %s, staying offline", server);
-        return 0;
-    }
-    friends_online(0);   // asked now, without waiting: the sign-in (ov_nsa_load_token) waits for the answer
-    mlog("online requested: Nextendo session ready, going active");
-    crumb_state("online", "1");
-    crumb_state("server", "%s:443", server);
-    return 1;
-}
 
 static void (*g_on_online_requested)(void);
 void npln_on_online_requested(void (*fn)(void)) { g_on_online_requested = fn; }
@@ -2385,18 +2188,14 @@ static void try_activate(void) {
             return;
         }
         plat_store(&g_decided, 1);
-        g_nextendo = mkwmp_config()->backend == BACKEND_NEXTENDO;
-        crumb_state("backend", "%s", g_nextendo ? "nextendo" : "mkwmp");
-        mlog("online requested: set up in the game, backend %s", g_nextendo ? "nextendo" : "mkwmp");
+        mlog("online requested: set up in the game");
     }
     if (!g_active && hacks_going_online()) {
         mlog("online requested: mkw-recomp's hacks are on, staying offline (stock no-network)");
     } else if (!g_active) {
         const MkwmpConfig *cfg = mkwmp_config();
         SeatReply r;
-        if (g_nextendo) {
-            if (nextendo_online()) plat_xchg(&g_active, 1);
-        } else if (!mkwmp_config_has_seat(cfg)) {
+        if (!mkwmp_config_has_seat(cfg)) {
             mlog("online requested: no launcher in mkwmp.toml, going active without a seat");
             voice_online(cfg->host);
             plat_xchg(&g_active, 1);
@@ -2430,7 +2229,7 @@ static int g_eager;
 static void eager_seat(void) {
     static volatile int32_t seated;
     static PlatLock lock = PLAT_LOCK_INIT;
-    if (!g_eager || seated || g_nextendo) return;   // Nextendo: no seat; ov_nsa_load_token asks for the session itself
+    if (!g_eager || seated) return;
     plat_lock(&lock);
     if (!seated && g_active && hacks_going_online()) {
         // a hack is on: no seat, and the probe goes dormant (active from boot, so the game would otherwise be online)
@@ -2670,9 +2469,7 @@ int npln_register(void) {
     if (!engage) { log_line("npln: inactive (no mkwmp.toml; set MKWMP_ENABLE=1 to force)"); return 0; }
     if (!cfg->present && g_decide) mlog("npln: engaged with nothing set up: online play is decided at Online Play");
     else plat_store(&g_decided, 1);   // set up at the start (mkwmp.toml, or the mod's settings): as before
-    g_nextendo = cfg->backend == BACKEND_NEXTENDO;
-    crumb_state("backend", "%s", g_nextendo ? "nextendo" : "mkwmp");   // the crash record's "backend=" state line
-    mlog("backend: %s", g_nextendo ? "nextendo" : "mkwmp");
+    crumb_state("backend", "%s", "mkwmp");   // the crash record's "backend=" state line
     const char *player = getenv("MKWMP_PLAYER");
     g_second_player = player ? !strcmp(player, "2") : cfg->slot == 2;
     const char *edges = getenv("MKWMP_TRACE_EDGES");
@@ -2724,8 +2521,6 @@ int npln_register(void) {
     log_line("core-mask overrides registered");
     // Ghost data needs the console's TLS service, which only the mod build answers (nnssl.h: its overrides are beyond
     // this table's 64).
-    if (g_nextendo && g_rt.host_fn_at)
-        mlog("ghost transfers: off with the winmm.dll loader (the mod answers them): ghost uploads and downloads fail");
     log_kv("npln_register: overrides", (uint64_t)n);
     return n;
 }

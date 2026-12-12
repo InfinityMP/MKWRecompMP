@@ -5,11 +5,8 @@
 #include "../online/account.h"
 #include "../online/core.h"
 #include "../online/lobby.h"
-#include "../online/nextendo_auth.h"
-#include "../online/nx_friends.h"
 #include "../online/report.h"
 #include "../plat.h"
-#include "avatar_pic.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -38,15 +35,14 @@ static int copy_text(const char *text) {
 
 // English, one table for the two pages (the menu language comes from strings.h).
 static const struct {
-    const char *title, *empty, *nextendo, *mkwmp, *players, *you, *no_name, *cheat_flag, *used_names, *report, *report_desc,
+    const char *title, *empty, *mkwmp, *players, *you, *no_name, *cheat_flag, *used_names, *report, *report_desc,
         *report_waiting, *player, *gone, *race_gone, *id, *id_desc, *id_copy_desc, *id_copied, *copy_failed, *warn, *cheat,
-        *names, *first_seen, *seen, *races, *as, *host, *host_caption, *copy, *copy_nextendo, *copy_mkwmp, *copied,
-        *copied_nextendo, *copied_mkwmp, *no_clipboard, *renamed_title, *renamed_body, *cheat_body, *cheat_low,
+        *names, *first_seen, *seen, *races, *as, *host, *host_caption, *copy, *copy_mkwmp, *copied,
+        *copied_mkwmp, *no_clipboard, *renamed_title, *renamed_body, *cheat_body, *cheat_low,
         *thunder_many, *thunder_early, *speed, *other;
 } kLobbyEn = {
     .title = K("lobby.title", "Current Lobby"),
     .empty = K("lobby.empty", "You're not in an online lobby. While you play online, the players in your lobby are listed here."),
-    .nextendo = "Nextendo Network",
     .mkwmp = K("lobby.mkwmp", "MKWRecompMP server"),
     .players = K("lobby.players", "PLAYERS" DOT "%d"),
     .you = K("lobby.you", "You"),
@@ -74,12 +70,9 @@ static const struct {
     .host = K("lobby.host", "Report to the Server's Host"),
     .host_caption = K("lobby.host_caption", "Opens Report Abuse with this player's name and Player ID filled in. You choose whether to send it."),
     .copy = K("lobby.copy", "Copy Report"),
-    .copy_nextendo = K("lobby.copy_nextendo", "Copies a text report (Player ID, names, times) to the clipboard. Send it to Nextendo staff. Nothing is sent "
-                     "automatically."),
     .copy_mkwmp = K("lobby.copy_mkwmp", "Copies a text report (Player ID, names, times) to the clipboard. Send it to the host of the server. Nothing "
                   "is sent automatically."),
     .copied = K("lobby.copied", "Report copied."),
-    .copied_nextendo = K("lobby.copied_nextendo", "Report copied. Paste it in a message to Nextendo staff."),
     .copied_mkwmp = K("lobby.copied_mkwmp", "Report copied. Paste it in a message to the host of %s."),
     .no_clipboard = K("lobby.no_clipboard", "A report to copy needs the clipboard, which this version of the game does not give the mod."),
     .renamed_title = K("lobby.renamed_title", "%s changed their name"),
@@ -116,34 +109,24 @@ void mkwmp_cheat_line(const LobbyFlag *f, char *out, size_t cap) {
 }
 
 int mkwmp_report_offered(void) {
-    NxView nx;
     OnlineSnapshot s;
-    nextendo_view(&nx);
     online_core_snapshot(&s);
-    return nx.loaded && nx.play_on == NX_PLAY_MKWMP && s.server[0];
+    return s.server[0] != 0;
 }
 
-int mkwmp_can_report_to_host(int nextendo, const char *server, const char *name, int local) {
+int mkwmp_can_report_to_host(const char *server, const char *name, int local) {
     OnlineSnapshot s;
     char host[300];
-    if (local || nextendo || !mkwmp_report_offered()) return 0;
+    if (local || !mkwmp_report_offered()) return 0;
     online_core_snapshot(&s);
     if (!s.name[0] || !s.has_pin || !s.consent || !seatapi_name_ok(name) || lobby_ci_equal(name, s.name)) return 0;
     account_server_host(s.server, host, sizeof host);
     return host[0] && lobby_ci_equal(server ? server : "", host);
 }
 
-uint32_t mkwmp_player_picture(int nextendo, const char *uid, int local) {
-    char account[17] = "";
-    if (!nextendo) return 0;
-    int64_t pid = local ? nextendo_self(account) : uid && uid[0] ? nx_friends_pid_of_account(uid) : 0;
-    return pid > 0 ? avatar_texture(pid) : 0;
-}
-
-// "Nextendo Network", or "MKWRecompMP server · mkw.example.net".
-static void network_label(int nextendo, const char *server, char *out, size_t cap) {
-    if (nextendo) snprintf(out, cap, "%s", kLobby.nextendo);
-    else if (server[0]) snprintf(out, cap, "%s" DOT "%s", kLobby.mkwmp, server);
+// "MKWRecompMP server · mkw.example.net".
+static void network_label(const char *server, char *out, size_t cap) {
+    if (server[0]) snprintf(out, cap, "%s" DOT "%s", kLobby.mkwmp, server);
     else snprintf(out, cap, "%s", kLobby.mkwmp);
 }
 
@@ -168,26 +151,23 @@ static PlatLock g_feed = PLAT_LOCK_INIT;   // one roster or flag at a time
 static LobbyView g_fed;                    // g_feed held
 static struct { char key[12]; int count; } g_flag_counts[32];
 
-static void network_now(int *nextendo, char *server, size_t cap) {
-    NxView nx;
+static void network_now(char *server, size_t cap) {
     OnlineSnapshot s;
-    nextendo_view(&nx);
     online_core_snapshot(&s);
-    *nextendo = nx.loaded ? nx.play_on == NX_PLAY_NEXTENDO : 0;
-    account_server_host(*nextendo ? NX_ORIGIN : s.server, server, cap);
+    account_server_host(s.server, server, cap);
 }
 
 void mkwmp_lobby_roster(int event, const char *key, const Roster *r) {
     LobbyRow rows[LOBBY_MEMBERS_MAX];
     LobbyOutcome o;
     char server[LOBBY_SERVER_CAP];
-    int nextendo, n = 0;
+    int n = 0;
     for (; r && event != ROSTER_EV_LEFT && n < r->count && n < LOBBY_MEMBERS_MAX; n++)
         rows[n] = (LobbyRow){.uid = r->rows[n].uid, .name = r->rows[n].name, .local = r->rows[n].local};
-    network_now(&nextendo, server, sizeof server);
+    network_now(server, sizeof server);
     plat_lock(&g_feed);
     lobby_apply(event == ROSTER_EV_LEFT ? LOBBY_EV_LEFT : event == ROSTER_EV_MATCH ? LOBBY_EV_MATCH : LOBBY_EV_CHANGE, rows, n,
-                nextendo, server, &o);
+                server, &o);
     RaceOutcome race = {0};
     if (o.match) {   // Previous Races: who raced, the last 5 races, 48 hours
         lobby_view(&g_fed);
@@ -263,7 +243,7 @@ static void build_lobby(const MkwUiBuilder *b, void *user) {
     if (!v->in_lobby) {
         b->text(b, MKW_UI_TONE_DIM, kLobby.empty);
     } else {
-        network_label(v->nextendo, v->server, line, sizeof line);
+        network_label(v->server, line, sizeof line);
         b->text(b, MKW_UI_TONE_DIM, line);
         snprintf(line, sizeof line, kLobby.players, v->n);
         b->section(b, line);
@@ -274,7 +254,7 @@ static void build_lobby(const MkwUiBuilder *b, void *user) {
             row_detail(m->local, lobby_flags_shown(m, mkwmp_lobby_debug()) > 0, m->names, m->n_names, detail, sizeof detail);
             snprintf(id, sizeof id, "lb.%s", m->id);
             const char *shown = m->name[0] ? m->name : kLobby.no_name;
-            if (ui_person_item(b, id, m->name, shown, detail, mkwmp_player_picture(v->nextendo, m->uid, m->local), MKW_UI_TONE_NORMAL, NULL, 0) == 1)
+            if (ui_person_item(b, id, m->name, shown, detail, 0, MKW_UI_TONE_NORMAL, NULL, 0) == 1)
                 open = m->id;
         }
         b->list_end(b);
@@ -298,7 +278,6 @@ static struct {
     char last_name[LOBBY_NAME_CAP];   // the name last shown, once they are gone
     int note;
     char note_server[LOBBY_SERVER_CAP];
-    int note_nextendo;
 } P;   // the runtime's UI thread
 
 void mkwmp_page_player_open_member(const char *handle) {
@@ -315,9 +294,8 @@ void mkwmp_page_player_open_race(const char *uid) {
     ui_open("player");
 }
 
-static void copy_note(int ok, int nextendo, const char *server) {
+static void copy_note(int ok, const char *server) {
     P.note = ok ? NOTE_REPORT_COPIED : NOTE_COPY_FAILED;
-    P.note_nextendo = nextendo;
     snprintf(P.note_server, sizeof P.note_server, "%s", server);
     ui_invalidate();
 }
@@ -327,8 +305,7 @@ static void note_line(const MkwUiBuilder *b) {
     if (P.note == NOTE_ID_COPIED) b->text(b, MKW_UI_TONE_OK, kLobby.id_copied);
     else if (P.note == NOTE_COPY_FAILED) b->text(b, MKW_UI_TONE_ERROR, kLobby.copy_failed);
     else if (P.note == NOTE_REPORT_COPIED) {
-        if (P.note_nextendo) snprintf(line, sizeof line, "%s", kLobby.copied_nextendo);
-        else if (P.note_server[0]) snprintf(line, sizeof line, kLobby.copied_mkwmp, P.note_server);
+        if (P.note_server[0]) snprintf(line, sizeof line, kLobby.copied_mkwmp, P.note_server);
         else snprintf(line, sizeof line, "%s", kLobby.copied);
         b->text(b, MKW_UI_TONE_OK, line);
     }
@@ -383,7 +360,7 @@ static void build_player_lobby(const MkwUiBuilder *b) {
     }
     b->list_end(b);
     if (m->local) return;   // nobody reports themselves
-    if (mkwmp_can_report_to_host(v->nextendo, v->server, m->name, m->local)) {
+    if (mkwmp_can_report_to_host(v->server, m->name, m->local)) {
         if (b->button(b, "pl.report", kLobby.host, MKW_UI_BUTTON_PRIMARY)) {
             lobby_report_brief(m, SEATAPI_REPORT_DETAILS_MAX, g_text, sizeof g_text);
             mkwmp_page_report_open(m->name, g_text);
@@ -393,10 +370,10 @@ static void build_player_lobby(const MkwUiBuilder *b) {
     }
     if (!can_copy()) {
         b->text(b, MKW_UI_TONE_DIM, kLobby.no_clipboard);
-    } else if (b->row_action(b, "pl.copy", kLobby.copy, NULL, v->nextendo ? kLobby.copy_nextendo : kLobby.copy_mkwmp)) {
+    } else if (b->row_action(b, "pl.copy", kLobby.copy, NULL, kLobby.copy_mkwmp)) {
         // the report goes to the clipboard and nowhere else: the line says who to send it to
         lobby_report_text(v, m, mkwmp_ui_version(), lobby_now_ms(), g_text, sizeof g_text);
-        copy_note(copy_text(g_text), v->nextendo, v->server);
+        copy_note(copy_text(g_text), v->server);
     }
     note_line(b);
 }
@@ -446,7 +423,7 @@ static void build_player_races(const MkwUiBuilder *b) {
         const Race *race = &l->races[H.sightings[i].race];
         const RacePlayer *as = &race->players[H.sightings[i].player];
         char id[40], network[LOBBY_SERVER_CAP + 32];
-        network_label(race->nextendo, race->server, network, sizeof network);
+        network_label(race->server, network, sizeof network);
         if (as->name[0]) snprintf(shown, sizeof shown, "\"%s\"", as->name);
         else snprintf(shown, sizeof shown, "%s", kLobby.no_name);
         snprintf(line, sizeof line, kLobby.as, network, shown);
@@ -460,7 +437,7 @@ static void build_player_races(const MkwUiBuilder *b) {
         return;
     }
     if (H.local) return;
-    if (mkwmp_can_report_to_host(newest->nextendo, newest->server, latest->name, H.local)) {
+    if (mkwmp_can_report_to_host(newest->server, latest->name, H.local)) {
         if (b->button(b, "pl.report", kLobby.host, MKW_UI_BUTTON_PRIMARY)) {
             races_report_brief(&H, SEATAPI_REPORT_DETAILS_MAX, g_text, sizeof g_text);
             mkwmp_page_report_open(latest->name, g_text);
@@ -470,9 +447,9 @@ static void build_player_races(const MkwUiBuilder *b) {
     }
     if (!can_copy()) {
         b->text(b, MKW_UI_TONE_DIM, kLobby.no_clipboard);
-    } else if (b->row_action(b, "pl.copy", kLobby.copy, NULL, newest->nextendo ? kLobby.copy_nextendo : kLobby.copy_mkwmp)) {
+    } else if (b->row_action(b, "pl.copy", kLobby.copy, NULL, kLobby.copy_mkwmp)) {
         races_report_text(l, &H, mkwmp_ui_version(), g_text, sizeof g_text);
-        copy_note(copy_text(g_text), newest->nextendo, newest->server);
+        copy_note(copy_text(g_text), newest->server);
     }
     note_line(b);
 }

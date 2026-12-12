@@ -7,7 +7,7 @@ without it). The detail is in the header of each script.
 1. Set the version in `VERSION` (and `version` in `rust/Cargo.toml`). Write the notes at the top of
    `tools/release/notes.md` and the section in `CHANGELOG.md`. The release gets only that top section (up to its first
    `---`), never the older versions below it. The notes say what this version changes: no line on how old versions
-   update and no "Nextendo is experimental" note. Commit and push.
+   update. Commit and push.
 2. `tools/release/release.ps1 -Zig <zig.exe> -DryRun`: builds the server (Linux and Windows) and the mod (with voice
    chat and the camera, for Windows and Linux), makes the two zips and signs `SHA256SUMS`; creates the draft when
    there is none. Nothing is uploaded.

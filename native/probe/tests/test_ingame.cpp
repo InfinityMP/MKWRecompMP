@@ -1147,7 +1147,7 @@ static bool Reach(const char *id, int bit, int max = 30) {
 
 static std::string Action(const char *action, const std::string &args) { return std::string("{\"action\":\"") + action + "\",\"args\":" + args + "}"; }
 
-static void TestFriendsModel(const std::string &view, const std::string &nx) {
+static void TestFriendsModel(const std::string &view) {
     OverlayView v;
     CHECK(ParseView(view.data(), view.size(), v) && v.friends.present);
     const FriendsPane &f = v.friends;
@@ -1160,14 +1160,6 @@ static void TestFriendsModel(const std::string &view, const std::string &nx) {
     CHECK(f.rows[4].disc == 0xFFC0399F && f.rows[4].initials == "K");
     CHECK(f.rows[13].kind == "sent" && f.rows[13].key == "out:Carol");
     CHECK(FormatName(f.text.remove_body, "Kai").rfind("Kai will no longer", 0) == 0 && f.text.accept == "Accept" && f.text.space == "Space");
-    OverlayView w;
-    CHECK(ParseView(nx.data(), nx.size(), w) && w.friends.present);
-    const FriendsPane &n = w.friends;
-    CHECK(n.network == "nextendo" && n.my_code == "SW-4821-9130-5567" && n.digits && n.entry_max == 24 && n.entry_rule == "Digits only");
-    CHECK(n.rows.size() == 17 && n.rows[4].kind == "nxFriend" && n.rows[4].name == "Luna" && n.rows[4].favorite && n.rows[4].code == "SW-2071-4456-9902");
-    CHECK(n.rows[4].text == "Playing MKW \xC2\xB7 Online" && n.rows[4].disc == 0xFF7B3FF2); // Nextendo's own colour, "#rrggbb"
-    CHECK(n.rows[16].kind == "person" && n.rows[16].action == "Add" && n.rows[16].key == "nxmet:1800000042");
-    CHECK(n.rows[13].kind == "person" && n.rows[13].key == "nxout:1800000031" && n.rows[13].action.empty()); // a request sent on Nextendo: no button
     // a launcher before the sidebar: none, and no Y hint
     OverlayView old;
     const std::string bare = "{\"seq\":1,\"entries\":[{\"key\":\"game\",\"title\":\"Game\"}]}";
@@ -1298,46 +1290,15 @@ static void TestFriends(const std::string &toasts, const std::string &view) {
     Settle(200);
 }
 
-static void TestFriendsNextendo(const std::string &toasts, const std::string &nx) {
-    OpenFriendsPage(toasts, nx);
+static void TestFriendsDropped(const std::string &toasts, const std::string &view) {
+    OpenFriendsPage(toasts, view);
     Press(MKW_PAD_Y);
     Settle(260);
-    CHECK(State("friends") == "true" && State("focus") == "fr.accept:nxin:1800000021" && IsStop("fr.copy"));
+    CHECK(State("friends") == "true");
     DrainActions();
-    // Copy: the player's own friend code (the launcher puts it on the clipboard and says so in the panel's line)
-    CHECK(Reach("fr.add", MKW_PAD_UP) && Reach("fr.copy", MKW_PAD_UP));
-    Press(MKW_PAD_A);
-    CHECK(Posted() == Action("friendCopyCode", "{}"));
-    // the field takes digits only (a friend code): the focus on 1
-    Press(MKW_PAD_DOWN);
-    CHECK(Reach("fr.field", MKW_PAD_LEFT));
-    Press(MKW_PAD_A);
-    CHECK(State("keyboard") == "true" && State("focus") == "kb:0:0" && !IsStop("kb:1:0") && !IsStop("kb:3:0")); // no letters, no shift
-    Key(4), Key(5), Press(MKW_PAD_L);
-    Press(MKW_PAD_A), Key(39), Key(45);
-    CHECK(State("typed") == "10");
-    Key(41);
-    // a Nextendo friend: Remove from Favorites (a favourite), Remove Friend, Block (asked first)
-    CHECK(Reach("fr.row:nx:1800000011", MKW_PAD_DOWN));
-    Press(MKW_PAD_A);
-    CHECK(State("modal") == "Luna" && IsStop("modal.action:2"));
-    Press(MKW_PAD_UP), Press(MKW_PAD_UP), Press(MKW_PAD_UP);
-    CHECK(State("focus") == "modal.action:0");
-    Press(MKW_PAD_A);
-    CHECK(State("modal") == "" && State("focus") == "fr.row:nx:1800000011" &&
-          Posted() == Action("friendFavorite", "{\"key\":\"nx:1800000011\",\"favorite\":false}"));
-    Press(MKW_PAD_A), Press(MKW_PAD_UP), Press(MKW_PAD_A);
-    CHECK(State("modal") == "Block this player?");
-    Press(MKW_PAD_UP), Press(MKW_PAD_A);
-    CHECK(Posted() == Action("friendBlock", "{\"key\":\"nx:1800000011\"}") && State("focus") == "fr.row:nx:1800000012");
-    // a player met in a race: Add (their friend code is the launcher's)
-    CHECK(Reach("fr.act:nxmet:1800000041", MKW_PAD_DOWN));
-    Press(MKW_PAD_A);
-    CHECK(Posted() == Action("friendAddMet", "{\"key\":\"nxmet:1800000041\"}") && State("focus") == "fr.act:nxmet:1800000042");
-    CHECK(!IsStop("fr.act:nxout:1800000031")); // a request sent on Nextendo has no button
     // the launcher drops the sidebar from its view (another launcher): it closes
     {
-        std::string without = nx;
+        std::string without = view;
         without.erase(without.find(",\"friends\":"), std::string::npos);
         without += "}";
         without.replace(without.find("\"seq\":1"), 7, "\"seq\":2");
@@ -1409,7 +1370,7 @@ static void TestGameEntry(const std::string &toasts, const std::string &view) {
     Settle(300);
     CHECK(State("keyboard") == "false" && g_capture == 0 && g_page_closed == 1); // the game's input back, buttons up first
 
-    // letters and digits (Nextendo's): the keyboard's sheet, typed upper case; Enter answers
+    // letters and digits: the keyboard's sheet, typed upper case; Enter answers
     done = false, result = -2;
     std::thread t2([&] { result = ingame_text_entry("Enter the group ID", 6, 6, 0, out, sizeof out); done = true; });
     CHECK(EntryUp());
@@ -1453,11 +1414,9 @@ int main(int argc, char **argv) {
     TestSettings(toasts, view);
     TestSettingsApi5(toasts, view);
     TestFault(toasts, view);
-    const std::string nx = ReadFile(data + "/ingame_view_nx.json");
-    CHECK(!nx.empty());
-    TestFriendsModel(view, nx);
+    TestFriendsModel(view);
     TestFriends(toasts, view);
-    TestFriendsNextendo(toasts, nx);
+    TestFriendsDropped(toasts, view);
     TestGameEntry(toasts, view);
     printf("test_ingame: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

@@ -11,7 +11,6 @@
 #include "page_privacy.h"
 
 #include "../online/account.h"
-#include "../online/nextendo_auth.h"
 #include "../plat.h"
 #include "page_profile.h"
 #include "page_servers.h"
@@ -23,7 +22,7 @@
 enum {
     S_NONE,
     S_NAV, S_SECTION, S_FROM, S_VERSION, S_LOADING, S_NO_SERVER, S_NO_POLICY, S_UNREACHABLE, S_RETRY, S_CUT,
-    S_NO_DOCUMENT, S_OPEN, S_OTHER_NETWORK,
+    S_NO_DOCUMENT, S_OPEN,
     S_CONSENT_SECTION, S_P1, S_P2, S_P3, S_P4, S_READ, S_READ_DESC, S_SWITCH, S_ACCEPTED, S_NOT_ACCEPTED, S_CAPTION_ON,
     S_CAPTION_OFF, S_NO_PROFILE, S_WITHDRAW_TITLE, S_WITHDRAW_BODY, S_WITHDRAW_YES, S_BUSY,
     S_COUNT
@@ -43,7 +42,6 @@ static const char *const kEn[S_COUNT] = {
     [S_CUT] = K("privacy.cut", "The policy is longer than this page can show. Read it in your browser: {host}/privacy"),
     [S_NO_DOCUMENT] = K("privacy.no_document", "This version of the game cannot show the policy here. Read it in your browser:"),
     [S_OPEN] = K("privacy.open", "Open in the Browser"),
-    [S_OTHER_NETWORK] = K("privacy.other_network", "This is the policy of MKWRecompMP servers. On Nextendo Network, Nextendo's own terms apply."),
     [S_CONSENT_SECTION] = K("privacy.consent_section", "Your Consent"),
     [S_P1] = K("privacy.p1", "MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older."),
     [S_P2] = K("privacy.p2", "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. Unused gamertags "
@@ -264,9 +262,6 @@ void page_privacy_build(const MkwUiBuilder *b, void *user) {
     mkwmp_account_where(&s, host, sizeof host);
 
     b->section(b, T(S_SECTION));
-    NxView nx;
-    nextendo_view(&nx);
-    if (nx.loaded && nx.mode) b->text(b, MKW_UI_TONE_DIM, T(S_OTHER_NETWORK));
     if (!s.account_read) {
         b->busy(b, T(S_BUSY));
         return;
@@ -345,20 +340,14 @@ int mkwmp_page_privacy_register(int order) {
     int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "privacy", UI_TITLE(kEn[S_SECTION]),
                                  .build = page_privacy_build});
     g_nav_order = order, g_nav_on = 0;
-    mkwmp_servers_set_provider_hook(mkwmp_privacy_nav_sync);
-    mkwmp_privacy_nav_sync();   // the entry is there while MKWMP servers are the provider
+    mkwmp_privacy_nav_sync();
     return ok;
 }
 
 void mkwmp_privacy_nav_sync(void) {
-    int want = nextendo_provider() == NX_PLAY_MKWMP;
-    if (want == g_nav_on) return;
-    if (want) {
-        if (!ui_nav((MkwUiNavItem){.page = "options", .id = "privacy", UI_LABEL(kEn[S_NAV]), .icon = ui_icon("shield"),
-                                   .order = g_nav_order, .build = page_privacy_build}))
-            return;
-    } else {
-        ui_remove(MKW_UI_NAV_ITEM, "options/privacy");
-    }
-    g_nav_on = want;
+    if (g_nav_on) return;
+    if (!ui_nav((MkwUiNavItem){.page = "options", .id = "privacy", UI_LABEL(kEn[S_NAV]), .icon = ui_icon("shield"),
+                               .order = g_nav_order, .build = page_privacy_build}))
+        return;
+    g_nav_on = 1;
 }

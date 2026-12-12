@@ -2,13 +2,12 @@
 // one of six reasons, optional details (500 characters; a text row holds 255 bytes, so two rows). One report waits
 // for review at a time: while one does, the page shows it and offers to withdraw it. Current Lobby and Previous Races
 // open it with the name and, as the details, the player's id and the names they used; the player reads it, chooses the
-// reason, and sends it or not. On Nextendo Network there is no such report: a player's page copies one for its staff.
+// reason, and sends it or not.
 #include "page_lobby.h"
 #include "page_profile.h"
 
 #include "../online/account.h"
 #include "../online/core.h"
-#include "../online/nextendo_auth.h"
 #include "../online/report.h"
 
 #include <stdio.h>
@@ -18,15 +17,13 @@ enum { DETAILS_ROW = 256 };   // MkwUiBuilder.row_text's largest buffer
 
 // English, one table for the page (the menu language comes from strings.h).
 static const struct {
-    const char *title, *nextendo, *gate, *checking, *cant_check, *retry, *open_title, *waiting, *one, *withdraw, *to, *name,
+    const char *title, *gate, *checking, *cant_check, *retry, *open_title, *waiting, *one, *withdraw, *to, *name,
         *name_hint, *what, *about, *details, *details_hint, *more, *more_hint, *send, *caption, *name_rule, *self, *asking;
     const char *reason[REPORT_REASONS], *kind[2];
     const char *note[3];      // REPORT_SENT, REPORT_WITHDRAWN by ReportNote
     const char *error[9];     // from REPORT_E_FIRST
 } kReportEn = {
     .title = K("report.title", "Report Abuse"),
-    .nextendo = K("report.nextendo", "On Nextendo Network a report goes to Nextendo's staff: open a player in Current Lobby or Previous Races and "
-                "use Copy Report."),
     .gate = K("report.gate", "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWRecompMP > Options > Profile)."),
     .checking = K("report.checking", "Checking..."),
     .cant_check = K("report.cant_check", "Can't check right now."),
@@ -111,19 +108,13 @@ static void note_text(const ReportView *v, char *out, size_t cap) {
 static void build_report(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
-    NxView nx;
     OnlineSnapshot s;
     ReportView v;
     char line[400], note[400], host[300];
-    nextendo_view(&nx);
     online_core_snapshot(&s);
     b->section(b, kReport.title);
-    if (!nx.loaded || !s.account_read) {
+    if (!s.account_read) {
         b->busy(b, kReport.checking);
-        return;
-    }
-    if (nx.play_on != NX_PLAY_MKWMP) {
-        b->text(b, MKW_UI_TONE_NORMAL, kReport.nextendo);
         return;
     }
     if (!s.server[0] || !s.name[0] || !s.has_pin || !s.consent) {   // registered and the policy accepted: the server may be asked

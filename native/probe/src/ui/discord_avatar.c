@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// slots (the runtime holds 64 textures for every mod: Nextendo pictures take up to 40 of them, never both at once);
+// slots (the runtime holds 64 textures for every mod);
 // the largest answer kept; a failed URL's wait; how long a picture that was shown stays put
 enum { SLOTS = 40, BODY_MAX = 64 * 1024, SIDE_MAX = 256, RETRY_MS = 60 * 1000, KEEP_MS = 3000, TIMEOUT_MS = 8000 };
 enum { S_FREE, S_WANTED, S_LOADING, S_READY, S_FAILED };

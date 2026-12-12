@@ -14,8 +14,8 @@ static int failures;
 
 static void urls(void) {
     HttpUrl u;
-    CHECK(http_url_parse("https://nextendo.network/api/oauth/token", &u));
-    CHECK(u.tls && u.port == 443 && !u.port_given && !strcmp(u.host, "nextendo.network"));
+    CHECK(http_url_parse("https://example.net/api/oauth/token", &u));
+    CHECK(u.tls && u.port == 443 && !u.port_given && !strcmp(u.host, "example.net"));
     CHECK(!strcmp(u.path, "/api/oauth/token"));
     CHECK(http_url_parse("http://192.168.1.5:8080", &u) && u.port == 8080 && u.port_given && !strcmp(u.path, "/"));
     CHECK(http_url_parse("HTTP://h.example?x=1#frag", &u) && !u.tls && !strcmp(u.path, "/?x=1"));

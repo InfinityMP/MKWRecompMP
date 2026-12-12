@@ -5,7 +5,7 @@
 // the game's process signs in again.
 //
 // Who: the account in the mod's settings (server, pin_name, pin, consent18), read by the service's own thread. Nothing
-// is asked of any server while there is no account, no consent, or PLAY goes to the other network (play_on).
+// is asked of any server while there is no account or no consent.
 //
 // Threads: one thread of its own beside the online core's worker, because it waits on the server for up to 25 s at a
 // time; an action runs on the core's worker, one at a time. Stopped and joined by the core's stop
@@ -27,7 +27,6 @@ enum {
     FRIENDSVC_OFF = 0,          // the service does not run
     FRIENDSVC_NO_ACCOUNT,       // no server, name or PIN in the settings
     FRIENDSVC_NO_CONSENT,       // an account, but the privacy policy is not accepted (consent18)
-    FRIENDSVC_OTHER_NETWORK,    // PLAY goes to Nextendo Network: no MKWMP server is contacted
     FRIENDSVC_SIGNING_IN,
     FRIENDSVC_ON,               // signed in: the list is asked for (loaded says whether one came)
     FRIENDSVC_WAITING,          // something failed: tried again later (note says what)

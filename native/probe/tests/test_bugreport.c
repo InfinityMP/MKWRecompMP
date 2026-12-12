@@ -4,7 +4,7 @@
 // (MKWMP_REPORT_DIR), never to the Desktop.
 //
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "npln\mod-core\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$s -I$s\online -I$s\updater -o scratch\test_bugreport.exe `
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$s -I$s\online -I$s\updater '-DNPLN_FORM_NETWORK="Example Network"' -o scratch\test_bugreport.exe `
 //       native\probe\tests\test_bugreport.c $s\online\bugreport.c $s\zipw.c $s\plat_files_win.c $s\plat_win.c `
 //       $s\plat_secret_win.c $s\updater\upd_zip.c -lcrypt32
 //   scratch\test_bugreport.exe
@@ -88,12 +88,12 @@ int main(void) {
     printf("redaction: the PIN, values after secret names, the account in paths\n");
 
     // ---- the link: the bug form with the versions, the platform, the zip
-    BugReportIn in = {.mod_dir = NULL, .mod_version = "1.7.3", .recomp_version = "0.1.21", .network = "Nextendo Network",
+    BugReportIn in = {.mod_dir = NULL, .mod_version = "1.7.3", .recomp_version = "0.1.21", .network = "Example Network",
                       .secrets = {"482913"}, .perf_log = 1};
     char url[2048];
     bugreport_url(&in, "mkwmp-bug-20261202-170000.zip", "2026-12-02 17:00:00", url, sizeof url);
     assert(!strncmp(url, "https://github.com/InfinityMP/MKWRecompMP/issues/new?template=bug_report.yml&labels=bug&version=MKWRecompMP%201.7.3%2C%20mkw-recomp%200.1.21", 132));
-    assert(strstr(url, "&platform=Windows%20PC") && strstr(url, "&server=Nextendo%20Network"));
+    assert(strstr(url, "&platform=Windows%20PC") && strstr(url, "&server=Example%20Network"));
     assert(strstr(url, "mkwmp-bug-20261202-170000.zip") && strstr(url, "with%20the%20performance%20log"));
     printf("link: %.100s...\n", url);
 

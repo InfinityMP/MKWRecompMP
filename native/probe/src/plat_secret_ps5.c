@@ -3,8 +3,8 @@
 //   - random bytes from the kernel's generator (kern.arandom; plat_random says why not arc4random_buf);
 //   - a secret is a plain file without the owner and mode check: the console has one user, and the title's data folder
 //     may be on an exFAT USB drive, which has no modes at all;
-//   - the browser is the console's own (the system service that opens it), for the Nextendo sign-in: its answer comes
-//     back to the mod's listener on 127.0.0.1, which on the console is the console;
+//   - the browser is the console's own (the system service that opens it): a page that answers comes back to the
+//     mod's listener on 127.0.0.1, which on the console is the console;
 //   - the data folder is the mod's own (<home>/data/<app>/): no XDG or HOME on the console.
 #include "plat.h"
 #include "log.h"

@@ -154,7 +154,7 @@ static size_t headers(uint8_t *f, uint32_t stream, const char *const *kv, int pa
     return n;
 }
 
-// Nextendo refusing the game's version (issue #36): flagged once, whether the call was seen or not
+// A server refusing the game's version (issue #36): flagged once, whether the call was seen or not
 static void version_refused(void) {
     grpctrace_reset();
     g_count = 0;
