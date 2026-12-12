@@ -11,6 +11,7 @@
 #include "ui.h"
 
 #include "../online/core.h"
+#include "page_account.h"
 #include "page_about.h"
 #include "page_anticheat.h"
 #include "page_community.h"
@@ -70,6 +71,7 @@ int mkwmp_ui_pages_register(void) {
         ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, UI_LABEL(kOptions[i].label),
                               .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
                               .user = user_of(&kOptions[i])});
+    mkwmp_account_register(5);        // options/account: the Infinity Account overlay (npln infinity/)
     page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
     mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider

@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -133,7 +134,7 @@ def manifest(version, mbedtls):
         "init": "mkw_plugin_init",
         "ui_init": "mkw_ui_init",   # the mod's pages, drawn by the host's runtime (mkw_ui.h, the "ui" extension)
         "sources": common,
-        "include": ["src", "src/online", "src/ui"] + [rel(i) for i in INCLUDES],
+        "include": ["src", "src/online"] + [rel(i) for i in INCLUDES],
         "defines": ["MKWMP_BUILTIN=1", "NPLN_BUILTIN=1", f'MKWMP_VERSION="{version}"']
                    + [d.removeprefix("-D") for d in product_defines(**PRODUCT)],
         "cflags": ["-Wno-unused-parameter"],
@@ -168,7 +169,7 @@ def check(zig, m):
         third_party = "mbedtls-" in f
         cmd = [zig, "cc", "-target", "x86_64-freebsd", "-c"] + (
             [x for x in flags if x not in ("-Wextra", "-Werror")] if third_party else flags
-        ) + ["-o", str(obj / (pathlib.Path(f).stem + ".o")), f]
+        ) + ["-o", str(obj / (re.sub(r"[^A-Za-z0-9]+", "_", rel(f)) + ".o")), f]
         r = subprocess.run(cmd, env=env, capture_output=True, text=True)
         if r.returncode:
             bad += 1
@@ -192,7 +193,7 @@ def check(zig, m):
                       " { (void)r, (void)h, (void)a, (void)t, (void)n, (void)f; return -1; }\n"
                       "int sceNetResolverDestroy(int r) { (void)r; return 0; }\n")
     r = subprocess.run([zig, "cc", "-target", "x86_64-freebsd", "-no-pie", "-o", str(obj / "linked"), str(main_c)]
-                       + [str(obj / (pathlib.Path(f).stem + ".o")) for f in files] + ["-lpthread"],
+                       + [str(obj / (re.sub(r"[^A-Za-z0-9]+", "_", rel(f)) + ".o")) for f in files] + ["-lpthread"],
                        env=env, capture_output=True, text=True)
     if r.returncode:
         print(r.stderr.strip())
