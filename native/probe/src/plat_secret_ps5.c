@@ -162,6 +162,24 @@ int plat_clipboard_get(char *out, size_t cap) {
     return 0;   // as plat_clipboard_set: the Paste buttons find nothing
 }
 
+// No shared account store on the console (npln online/store.c): no config folder, no lock, no stamp. The store is then
+// a no-op and the mod's settings hold the account as before.
+int plat_config_dir(char *out, size_t cap, const char *app) {
+    (void)app;
+    if (out && cap) out[0] = 0;
+    return 0;
+}
+int plat_lock_file(const char *path) {
+    (void)path;
+    return -1;
+}
+int plat_file_stamp(const char *path, uint64_t *ms, uint64_t *size) {
+    (void)path;
+    if (ms) *ms = 0;
+    if (size) *size = 0;
+    return 0;
+}
+
 int plat_user_data_dir(char *out, size_t cap, const char *app) {
     char home[PATH_CAP];
     if (!plat_home_path(home, sizeof home, "")) return 0;

@@ -68,7 +68,7 @@ VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
 # the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c) and Options > Profile
-NATIVE_UI = NATIVE_UI + ["online/account.c", "ui/page_profile.c", "ui/discord_link.c"]
+NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "ui/page_profile.c", "ui/discord_link.c"]
 # M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c) and Options > Servers
 NATIVE_UI = NATIVE_UI + ["online/servers.c", "ui/page_servers.c"]
 # what those sources call outside themselves, for the host tests that link them alone (the library has all of it):
@@ -171,10 +171,12 @@ def run(cmd, env=None):
 def test_env(folder, **more):
     """The environment of a test of the mod: no proxy for the loopback, and MKWMP_DATA_DIR in `folder` (a temporary
     one), so nothing a test starts (the other network's service, the saved races) reads or writes the user's own data
-    folder (%LOCALAPPDATA%\\mkwmp, ~/.local/share/mkwmp)."""
+    folder (%LOCALAPPDATA%\\mkwmp, ~/.local/share/mkwmp). APPDATA and XDG_CONFIG_HOME too: the shared account store
+    (npln online/store.c, %APPDATA%\\Infinity, ~/.config/infinity) of every test is a temporary one, never the player's."""
     import os
+    config = str(pathlib.Path(folder) / "env-config")
     return dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
-                MKWMP_DATA_DIR=str(pathlib.Path(folder) / "env-data"), **more)
+                MKWMP_DATA_DIR=str(pathlib.Path(folder) / "env-data"), APPDATA=config, XDG_CONFIG_HOME=config, **more)
 
 
 def ingame_objects(zig, target, out_dir):
@@ -332,7 +334,7 @@ def test_welcome(zig, windows, target, out_dir):
                     sys.exit("build_plugin.py: a fake server did not start")
             work = pathlib.Path(tmp) / "work"
             work.mkdir()
-            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_DATA_DIR=str(work / "env-data"))
+            env = test_env(work)
             cmd = [str(exe), f"http://127.0.0.1:{ports[0].read_text()}", f"http://127.0.0.1:{ports[1].read_text()}", str(work)]
             print("+", " ".join(cmd), flush=True)
             r = subprocess.run(cmd, env=env)
@@ -391,7 +393,7 @@ def test_friends_online(zig, windows, target, out_dir):
                     sys.exit("build_plugin.py: tests/fake_seat.py did not start")
                 work = pathlib.Path(tmp) / "work"
                 work.mkdir()
-                env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_DATA_DIR=str(work / "env-data"))
+                env = test_env(work)
                 cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}", str(work)]
                 print("+", " ".join(cmd), flush=True)
                 r = subprocess.run(cmd, env=env)
@@ -474,7 +476,7 @@ def test_servers(zig, windows, target, out_dir):
 
 
 NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
-                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c", "ui/qrcodegen.c", "ui/canvas.c", "online/account.c",
+                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c", "ui/qrcodegen.c", "ui/canvas.c", "online/account.c", "online/store.c",
                  "ui/page_profile.c", "ui/discord_link.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
 
 
@@ -504,7 +506,7 @@ def test_nx_account(zig, windows, target, out_dir):
             work = pathlib.Path(tmp) / "work"
             work.mkdir()
             # no proxy for the loopback, and no data folder of the user's: the test names its own
-            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_DATA_DIR=str(work / "env-data"))
+            env = test_env(work)
             cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}", str(work)]
             print("+", " ".join(cmd), flush=True)
             r = subprocess.run(cmd, env=env)

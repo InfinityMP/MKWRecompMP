@@ -188,7 +188,8 @@ static void test_core(void) {
     assert(wait_state(account_read));
     online_core_snapshot(&s);
     assert(s.running && s.where == ONLINE_HOST_GAME && !strcmp(s.name, "Luz") && !s.has_pin && !s.consent && s.reloads == 1);
-    assert(plat_load(&g_host.gets) == 7 && plat_load(&g_host.invalidations) >= 1);
+    // 7 for the account; the shared account store's first look (npln store.c, on the worker right after) may read more
+    assert(plat_load(&g_host.gets) >= 7 && plat_load(&g_host.invalidations) >= 1);
     // jobs run in the order they were queued, off the caller's thread
     assert(online_core_post(job_letter, "a") && online_core_post(job_letter, "b") && online_core_post(job_letter, "c"));
     assert(wait_state(ordered));
@@ -200,15 +201,16 @@ static void test_core(void) {
     assert(s.rev > rev && s.running);
     for (int i = 0; i < 5000 && plat_load(&g_host.invalidations) == inv; i++) plat_sleep_ms(1);
     assert(plat_load(&g_host.invalidations) > inv);
+    int32_t logs = plat_load(&g_host.logs);   // the shared account store may have said a line of its own already
     online_core_log("%s %d", "a line", 1);
-    assert(plat_load(&g_host.logs) == 1);
+    assert(plat_load(&g_host.logs) == logs + 1);
     online_core_stop();
     online_core_snapshot(&s);
     assert(!s.running && !s.where && online_core_threads() == 0 && !online_core_post(job_letter, "x"));
-    inv = plat_load(&g_host.invalidations);
+    inv = plat_load(&g_host.invalidations), logs = plat_load(&g_host.logs);
     online_core_edit(edit_server, "late");   // a stopped core tells no host
     online_core_log("not logged");
-    assert(plat_load(&g_host.invalidations) == inv && plat_load(&g_host.logs) == 1);
+    assert(plat_load(&g_host.invalidations) == inv && plat_load(&g_host.logs) == logs);
 
     // 100 starts and stops (the start screen's process stays in memory for the whole game: nothing may stay behind)
     for (int i = 0; i < 100; i++) {
