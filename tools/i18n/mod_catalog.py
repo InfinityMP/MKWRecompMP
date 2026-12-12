@@ -59,6 +59,8 @@ SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "onlin
 # the shared mod core's sources with texts (the submodule npln/), and the names build.py's PRODUCT gives them
 MODCORE = os.path.join(ROOT, "npln", "mod-core", "src", "online")
 MODCORE_FILES = ["bugreport.c", "update.c"]
+# the Infinity Account overlay (npln infinity/): every .c there, translated here until NPLN has a catalog of its own
+INFINITY = os.path.join(ROOT, "npln", "mod-core", "src", "infinity")
 PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWRecompMP", "REPO": "InfinityMP/MKWRecompMP"}
 
 # the runtime's limits for a catalog (mkw_ui.h)
@@ -147,8 +149,8 @@ LITERAL = r'"(?:[^"\\\n]|\\.)*"'
 NAMES = "|".join(["DOT", "STAR", *PRODUCT])
 RUN = r"(?:%s|%s)(?:\s*(?:%s|%s))*" % (LITERAL, NAMES, LITERAL, NAMES)
 # K("key", "text" ...) and TR("key", "text" ...): the text is a run of adjacent literals and DOT / STAR
-USE = re.compile(r'\b(K|TR)\(\s*"([^"\\\n]*)"\s*,\s*(%s)\s*\)' % RUN)
-ANY_USE = re.compile(r"(?<!#define )\b(?:K|TR)\(")
+USE = re.compile(r'\b(K|TR|INF_TR)\(\s*"([^"\\\n]*)"\s*,\s*(%s)\s*\)' % RUN)
+ANY_USE = re.compile(r"(?<!#define )\b(?:K|TR|INF_TR)\(")
 
 
 def run_text(run, macros):
@@ -165,7 +167,10 @@ def source_files():
         for name in sorted(os.listdir(d)):
             if name.endswith(".c"):
                 files.append(os.path.join(d, name))
-    return files + [os.path.join(MODCORE, name) for name in MODCORE_FILES]
+    files += [os.path.join(MODCORE, name) for name in MODCORE_FILES]
+    if os.path.isdir(INFINITY):
+        files += [os.path.join(INFINITY, n) for n in sorted(os.listdir(INFINITY)) if n.endswith(".c")]
+    return files
 
 
 def read_macros():
