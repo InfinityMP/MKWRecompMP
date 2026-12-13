@@ -60,6 +60,21 @@ fn own_player_static(name: &str, writer: &str, ussid: u32) -> Option<bool> {
     Some(id == writer || id.parse::<u32>().is_ok_and(|n| n == ussid))
 }
 
+/// Is `name` this member's own referee request or report (`@@RefereeRequest/<n>/...`, `@@RefereeReport/<id>/User/<n>`)?
+/// `None`: neither. A finish order is only ever reported by the seat it is named after.
+fn own_referee_doc(name: &str, ussid: u32) -> Option<bool> {
+    let n = if let Some(rest) = name.strip_prefix(referee::REQUEST) {
+        rest.split('/').next()?
+    } else {
+        let rest = name.strip_prefix(referee::REPORT)?;
+        match rest.split('/').collect::<Vec<_>>()[..] {
+            [_, "User", n] => n,
+            _ => return Some(false),
+        }
+    };
+    Some(n.parse::<u32>().is_ok_and(|n| n == ussid))
+}
+
 /// MKW's rules, with every player's VR.
 #[derive(Debug)]
 pub struct WorldRules {
@@ -119,8 +134,9 @@ impl GameRules for WorldRules {
 
     /// 15 s after a race's verdict, in every mode (rooms too): a member who appears during the vote or the loading of
     /// the next race can raise `0x8b738f76` / `0x11173fe5` on the others. 15 s is well inside the ~127 s from a verdict
-    /// to the next race and the 30 s vote timer; later searches wait for the next race's end in the same lobby. A
-    /// server's `rejoin_window_secs` wins.
+    /// to the next race and the 30 s vote timer; later searches wait in the same lobby until the next race starts, and
+    /// join it then (during a race a newcomer is seated at once: the game tells it a race is on). A server's
+    /// `rejoin_window_secs` wins.
     fn rejoin_window_secs(&self, _mode: &str) -> Option<f64> {
         Some(15.0)
     }
@@ -161,10 +177,16 @@ impl GameRules for WorldRules {
     /// `PlayerStatic/<n>` carries the name others see: only the member it is named after may write it, so nobody puts a
     /// name or a station id on another seat.
     ///
+    /// The referee's requests and reports likewise: each seat writes only its own (VR comes from the reports' majority).
+    ///
     /// Every write names its writer and member number: that is how the referee learns which user a result's ussid is.
     fn may_write(&self, name: &str, writer: &str, ussid: u32) -> bool {
         self.vr.note_member(ussid, writer);
-        own_player_static(name, writer, ussid).unwrap_or(true)
+        let own = own_player_static(name, writer, ussid).or_else(|| own_referee_doc(name, ussid)).unwrap_or(true);
+        if !own && name.starts_with("docs/@@Referee") {
+            eprintln!("referee: {writer} (ussid {ussid}) wrote another seat's {name}: refused");
+        }
+        own
     }
 
     fn name_field(&self, name: &str, writer: &str, ussid: u32) -> Option<&'static str> {
@@ -333,7 +355,13 @@ mod tests {
             .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(2))));
         for (u, user) in [(1, "ua"), (2, "ub")] {
             assert!(rules.may_write(&format!("docs/@@RefereeRequest/{u}/Request/k"), user, u));
+            assert!(rules.may_write(&format!("docs/@@RefereeReport/x/User/{u}"), user, u));
         }
+        // nobody writes another seat's request or report
+        assert!(!rules.may_write("docs/@@RefereeRequest/2/Request/k", "ua", 1));
+        assert!(!rules.may_write("docs/@@RefereeReport/x/User/2", "ua", 1));
+        assert!(!rules.may_write("docs/@@RefereeReport/x/Other/1", "ua", 1));
+        assert!(rules.may_write("docs/@@RefereeResultCache/x", "ua", 1), "other names: as before");
         let id = s.on_write("docs/@@RefereeRequest/1/Request/k", &request, &[1, 2], 0.0)[0].name.rsplit('/').next().unwrap().to_owned();
         let order = Fields::new().with("result", Value::List(vec![Value::Int(0), Value::Int(1)]));
         s.on_write(&format!("docs/@@RefereeReport/{id}/User/1"), &order, &[1, 2], 1.0);
