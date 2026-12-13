@@ -5,7 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [[bin]]
-# Released as `server` (Linux) and `server.exe` (Windows), in mkwmp-server-<v>.zip.
+# Released as `server` (Linux x86-64), `server-aarch64` (Linux aarch64) and `server.exe` (Windows) in
+# mkwmp-server-<v>.zip, and as the image ghcr.io/infinitymp/mkwrecompmp-server (deploy/docker).
 name = "server"
 path = "src/main.rs"
 

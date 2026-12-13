@@ -8,8 +8,9 @@ native/probe/build_plugin.py --package makes it) and the three servers release.s
 
   mkwmp-mod-<version>.zip               the MKWMP mod for mkw-recomp, byte for byte the working file, checked:
     mkwmp/mod.json, mkwmp/plugin/...    everything under mkwmp/ (extracted into mkw-recomp's mods/ folder: the
-                                        player's guide is docs/MKW-RECOMP.md), mod.json naming <version>. It is also
-                                        what the mod's own updater downloads.
+                                        player's guide is docs/MKW-RECOMP.md), mod.json naming <version>, with
+    mkwmp/LICENSE, NOTICE.md, licenses/ the licenses (build_plugin.py --package). It is also what the mod's own
+                                        updater downloads.
 
   mkwmp-server-<version>.zip            the server, flat (no top folder):
     server                              Linux x86-64, static (mode 755)
@@ -18,6 +19,7 @@ native/probe/build_plugin.py --package makes it) and the three servers release.s
     LICENSE, NOTICE.md, licenses/, README.txt
 
 With SHA256SUMS and SHA256SUMS.sig (sign_sums.py over these two zips) they are the whole release: nothing loose.
+The same server is also the image ghcr.io/infinitymp/mkwrecompmp-server (.github/workflows/server-image.yml).
 """
 
 import io
@@ -29,6 +31,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = "mkwmp-mod-build.zip"
+MOD_LICENSES = ("mkwmp/LICENSE", "mkwmp/NOTICE.md")
 SERVERS = {
     "server": (b"\x7fELF", 0x003E, "Linux x86_64 executable"),
     "server-aarch64": (b"\x7fELF", 0x00B7, "Linux aarch64 executable"),
@@ -94,6 +97,8 @@ def mod_zip(version, folder):
             sys.exit(f"{WORK} is not the mod's package (mkwmp/mod.json, everything under mkwmp/)")
         if not any(n.startswith("mkwmp/plugin/") for n in names):
             sys.exit(f"{WORK} has no mkwmp/plugin/: no plugin library was packaged")
+        if not set(MOD_LICENSES) <= set(names) or not any(n.startswith("mkwmp/licenses/") for n in names):
+            sys.exit(f"{WORK} has no mkwmp/LICENSE, NOTICE.md and licenses/: build_plugin.py --package puts them in")
         said = json.loads(zf.read("mkwmp/mod.json")).get("version")
         if said != version:
             sys.exit(f"{WORK}: mod.json says version {said!r}, not {version}")

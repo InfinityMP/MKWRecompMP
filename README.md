@@ -106,19 +106,36 @@ Up to version 2.0.2 the mod was called **MKWMP**: an older version shows under t
 The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWRecompMP on mkw-recomp](docs/MKW-RECOMP.md)**.
 
 > [!TIP]
-> The MKWMP launcher is retired: its interface was merged into mkw-recomp 0.1.21. Releases from 1.7.0 ship only the mod and the server.
+> The MKWMP launcher is retired: its interface was merged into mkw-recomp 0.1.21. Releases from 1.7.0 ship only the mod and the server (the server also as a Docker image).
 
 ## Host your own server
 
 <p align="center"><img src="assets/site/art/banner-server-3x1.webp" alt="" width="90%"></p>
 
-The whole server is one program, **`server`** (`server-aarch64` on Linux aarch64, `server.exe` on Windows), in the release's `mkwmp-server-<version>.zip`. It runs the seats, the game lobby and its own gamertags and friends, and it sets itself up on the first run. A server can also use [Infinity's accounts](docs/HOSTING.md#5-accounts-from-an-identity-provider-optional) instead of its own.
+The whole server is one program, **`server`**, published with every release in `mkwmp-server-<version>.zip` (`server` for Linux x86-64, `server-aarch64` for Linux aarch64, `server.exe` for Windows) and as the Docker image `ghcr.io/infinitymp/mkwrecompmp-server`. It runs the seats, the game lobby and its own gamertags and friends, and it sets itself up on the first run. A server can also use [Infinity's accounts](docs/HOSTING.md#4-accounts-from-an-identity-provider-optional) instead of its own.
+
+On any Linux machine with Docker (a cloud VM for about US$5 a month, a home server, a NAS):
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/.env.example
+nano .env               # MKWMP_PUBLIC_IP, and MKWMP_ANNOUNCE=true for a public server
+docker compose up -d
+```
+
+| Server | In `.env` | Players |
+| --- | --- | --- |
+| **Private** (the default) | `MKWMP_ANNOUNCE=false` | add `http://<MKWMP_PUBLIC_IP>:7000` in the mod |
+| **Public** | `MKWMP_ANNOUNCE=true`, `MKWMP_REGION`, a public `MKWMP_PUBLIC_IP` | find it in everyone's mod, in the public server list |
+
+HTTPS is one more setting, `MKWMP_DOMAIN`, and `docker compose --profile https up -d`. Docker Desktop on Windows and macOS can't host the server; there, run the release's `server.exe` (or `server`) as `server host` ([your own PC](docs/HOSTING.md#2-on-your-pc-without-docker-server-host)).
+
+Without Docker:
 
 | Where | How | Good for |
 | --- | --- | --- |
-| **A cloud VM** (Vultr, Ubuntu 24.04, about US$5 a month) | `curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh \| sudo bash` | a public server for dozens of players, listed in everyone's mod; optional HTTPS with `--domain` |
+| **A cloud VM** (Ubuntu 22.04+ or Debian 12+, x86-64 or aarch64) | `curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh \| sudo bash` | a public server under systemd; optional HTTPS with `--domain` |
 | **Your own PC** (Windows or Linux) | unzip `mkwmp-server-<version>.zip`, run `server.exe` (or `./server` / `./server-aarch64`) | friends and LAN parties |
-| **Docker Compose** (any Linux host) | `cp .env.example .env` (set `MKWMP_PUBLIC_IP`), then `docker compose up -d --build` | your own VM or home server |
 
 The cloud script checks the download against the release's signed checksums, installs two systemd services (`mkwmp-seat` and `mkwmp-lobby`), opens the firewall, writes a privacy policy template for you to edit, and lists the server in the public directory (`--no-announce` keeps it out).
 
@@ -136,21 +153,22 @@ The cloud script checks the download against the release's signed checksums, ins
 <summary><b>Day-to-day admin</b></summary>
 
 ```sh
-server host --public-ip 203.0.113.7 --name "Friday kart" --capacity 12   # change settings (they're saved)
-server admin list            --config mkwmp-data/server.toml             # gamertags
-server admin register <name> --config mkwmp-data/server.toml             # reserve a name and get its PIN
-server admin reset-pin <name> --config mkwmp-data/server.toml            # forgotten PIN: a new one (old PINs can't be recovered)
-server admin reports         --config mkwmp-data/server.toml             # voice and camera abuse reports
-server admin bans            --config mkwmp-data/server.toml             # bans (name spoofing); `unban <name|ip>` lifts one
+docker compose up -d                                                          # after editing .env: settings applied
+docker compose exec server server admin list            --config /data/server.toml   # gamertags
+docker compose exec server server admin register <name> --config /data/server.toml   # reserve a name and get its PIN
+docker compose exec server server admin reset-pin <name> --config /data/server.toml  # forgotten PIN: a new one (old PINs can't be recovered)
+docker compose exec server server admin reports         --config /data/server.toml   # voice and camera abuse reports
+docker compose exec server server admin bans            --config /data/server.toml   # bans (name spoofing); `unban <name|ip>` lifts one
 ```
 
+- On your own PC the same commands are `server admin <...> --config mkwmp-data/server.toml`, and `server host --public-ip 203.0.113.7 --name "Friday kart" --capacity 12` changes the settings (they're saved).
 - The **gamertag** commands (`list`, `register`, `reset-pin`) and `reports` are for a server with its own accounts. With an Identity Provider's, the provider handles those; bans stay with your server.
 - **Back up** `mkwmp-data` while the server is stopped, and keep it private: it holds your server's keys.
-- **Update** by replacing the program with the newer release and starting it again (or re-run the cloud script).
-- For an internet-facing server, put HTTPS in front of port 7000 (the script's `--domain`, the Docker `https` profile, or your own proxy): over plain `http://`, PINs cross the network unencrypted.
+- **Update** with `docker compose pull && docker compose up -d` (on your own PC, replace the program with the newer release and start it again; with the cloud script, re-run it).
+- For an internet-facing server, put HTTPS in front of port 7000 (`MKWMP_DOMAIN` with the Docker `https` profile, the script's `--domain`, or your own proxy): over plain `http://`, PINs cross the network unencrypted.
 </details>
 
-Everything else, including running the two parts separately under systemd and troubleshooting, is in **[docs/HOSTING.md](docs/HOSTING.md)**.
+Everything else, including moving a server the cloud setup script installed to Docker, running the two parts separately under systemd and troubleshooting, is in **[docs/HOSTING.md](docs/HOSTING.md)**.
 
 ## How it works
 
@@ -181,7 +199,7 @@ Everything else, including running the two parts separately under systemd and tr
 
 ## Build it yourself
 
-Everything builds from this repository. Releases are built by hand from the same sources and signed; no release is built by CI ([tools/release/README.md](tools/release/README.md)).
+Everything builds from this repository. Releases are built by hand from the same sources and signed; CI builds only the server image, when a release is published ([tools/release/README.md](tools/release/README.md)).
 
 | Part | Needs |
 | --- | --- |
@@ -224,8 +242,11 @@ cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target aarch
 # or via the helper script (builds into rust/target/release-assets/<tag>/server/):
 tools/release/release.sh server aarch64
 
-# or the Docker image:
-docker compose build
+# server.exe for Windows, from macOS or Linux:
+cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-pc-windows-gnu
+
+# or the Docker image (MKWMP_VERSION=dev in .env runs it with compose.yaml):
+docker build -f deploy/docker/Dockerfile -t ghcr.io/infinitymp/mkwrecompmp-server:dev .
 ```
 
 **Tests**
@@ -246,7 +267,7 @@ cargo test --manifest-path npln/rust/Cargo.toml --workspace    # the engine
 | [`rust/rules`](rust/rules) | MKW's rules for the server: game versions, the referee, friend rooms, groups |
 | `npln/` | the shared engine (git submodule): accounts and friends, seats and the queue, the lobby, its transport, the server directory, and the protocol definitions |
 | [`config/`](config) | example server configuration |
-| `compose.yaml`, [`deploy/`](deploy) | Docker Compose stack, Dockerfile, Caddy, systemd units, the cloud setup script |
+| `compose.yaml`, [`deploy/`](deploy) | the server image (Dockerfile, entrypoint), its Compose stack with Caddy, systemd units, the cloud setup script |
 | [`assets/`](assets) | MKWRecompMP's art: logos, banners, illustrations, icons, fonts and screenshots |
 | [`tools/`](tools) | release scripts, mkw-recomp checks, the mod's translations |
 | [`docs/`](docs) | guides and API contracts (below) |
@@ -257,7 +278,7 @@ cargo test --manifest-path npln/rust/Cargo.toml --workspace    # the engine
 | Guide | |
 | --- | --- |
 | [MKW-RECOMP.md](docs/MKW-RECOMP.md) | installing the mod in mkw-recomp, and moving over from the old launcher |
-| [HOSTING.md](docs/HOSTING.md) | every way to run a server: cloud VM, your PC, Docker, systemd by hand |
+| [HOSTING.md](docs/HOSTING.md) | every way to run a server: Docker on a cloud VM or any Linux machine, the cloud setup script, your PC, systemd by hand |
 | [LEGAL.md](docs/LEGAL.md) | interoperability notes: what MKWRecompMP contains and doesn't do |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each release |
 
