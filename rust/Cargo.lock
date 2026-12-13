@@ -759,7 +759,6 @@ dependencies = [
  "ed25519-dalek",
  "product",
  "rand 0.8.8",
- "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1002,7 +1001,6 @@ dependencies = [
  "ticket",
  "time",
  "tokio",
- "toml",
  "tracing-subscriber",
 ]
 
@@ -1911,7 +1909,6 @@ version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "185d8ab0dfbb35cf1399a6344d8484209c088f75f8f68230da55d48d95d43e3d"
 dependencies = [
- "indexmap",
  "serde",
  "serde_spanned",
  "toml_datetime",
