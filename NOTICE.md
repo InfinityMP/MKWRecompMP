@@ -4,7 +4,8 @@ mkwmp is free software under the **GNU General Public License, version 3 or late
 the same as ForzaInfinity, whose voice chat it reuses. Copyright (C) 2026 Alexandre and
 contributors.
 
-Every release zip ships this file and `LICENSE` next to the binaries.
+Every release zip ships this file and `LICENSE` next to the binaries, and the server image has them in
+`/usr/share/doc/mkwmp/`.
 
 ## Code from ForzaInfinity
 

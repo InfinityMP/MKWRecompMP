@@ -22,6 +22,8 @@ RUN apt-get update \
  && install -d -o mkwmp -g mkwmp /data
 COPY --from=build /usr/local/bin/server /usr/local/bin/server
 COPY --chmod=755 deploy/docker/entrypoint.sh /usr/local/bin/mkwmp-entrypoint
+COPY LICENSE NOTICE.md /usr/share/doc/mkwmp/
+COPY tools/release/licenses/ /usr/share/doc/mkwmp/licenses/
 WORKDIR /data
 VOLUME /data
 # First start creates keys, certificate, config and registry in /data;

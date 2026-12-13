@@ -1,8 +1,11 @@
-# Only rust/ and npln/ go into the server image.
+# Only what the server image needs: rust/, npln/, deploy/docker/ and the licenses.
 *
 !rust/
 !npln/
 !deploy/docker/
+!LICENSE
+!NOTICE.md
+!tools/release/licenses/
 rust/target/
 npln/rust/target/
 npln/mod-core/
