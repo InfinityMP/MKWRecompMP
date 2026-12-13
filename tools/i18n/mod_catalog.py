@@ -59,6 +59,9 @@ SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "onlin
 # the shared mod core's sources with texts (the submodule npln/), and the names build.py's PRODUCT gives them
 MODCORE = os.path.join(ROOT, "npln", "mod-core", "src", "online")
 MODCORE_FILES = ["bugreport.c", "update.c"]
+# the Infinity Account overlay (npln infinity/): every .c there; their texts come from NPLN's own catalog
+NPLN_I18N = os.path.join(ROOT, "npln", "mod-core", "i18n")
+INFINITY = os.path.join(ROOT, "npln", "mod-core", "src", "infinity")
 PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWRecompMP", "REPO": "InfinityMP/MKWRecompMP"}
 
 # the runtime's limits for a catalog (mkw_ui.h)
@@ -147,8 +150,8 @@ LITERAL = r'"(?:[^"\\\n]|\\.)*"'
 NAMES = "|".join(["DOT", "STAR", *PRODUCT])
 RUN = r"(?:%s|%s)(?:\s*(?:%s|%s))*" % (LITERAL, NAMES, LITERAL, NAMES)
 # K("key", "text" ...) and TR("key", "text" ...): the text is a run of adjacent literals and DOT / STAR
-USE = re.compile(r'\b(K|TR)\(\s*"([^"\\\n]*)"\s*,\s*(%s)\s*\)' % RUN)
-ANY_USE = re.compile(r"(?<!#define )\b(?:K|TR)\(")
+USE = re.compile(r'\b(K|TR|INF_TR)\(\s*"([^"\\\n]*)"\s*,\s*(%s)\s*\)' % RUN)
+ANY_USE = re.compile(r"(?<!#define )\b(?:K|TR|INF_TR)\(")
 
 
 def run_text(run, macros):
@@ -165,7 +168,10 @@ def source_files():
         for name in sorted(os.listdir(d)):
             if name.endswith(".c"):
                 files.append(os.path.join(d, name))
-    return files + [os.path.join(MODCORE, name) for name in MODCORE_FILES]
+    files += [os.path.join(MODCORE, name) for name in MODCORE_FILES]
+    if os.path.isdir(INFINITY):
+        files += [os.path.join(INFINITY, n) for n in sorted(os.listdir(INFINITY)) if n.endswith(".c")]
+    return files
 
 
 def read_macros():
@@ -230,8 +236,16 @@ def read_map():
 
 
 def read_ours(lang):
+    """Ours: NPLN's shared catalog (npln/mod-core/i18n/<runtime code>.json, the Infinity overlay's texts) under
+    i18n/src/<lang>.json, which wins on a clash."""
+    out = {}
+    shared = os.path.join(NPLN_I18N, code_of(lang) + ".json")
+    if os.path.exists(shared):
+        out.update(read_json(shared))
     path = os.path.join(OURS, lang + ".json")
-    return read_json(path) if os.path.exists(path) else {}
+    if os.path.exists(path):
+        out.update(read_json(path))
+    return out
 
 
 def entry_of(value):

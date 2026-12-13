@@ -27,7 +27,7 @@ from modcore import product_defines  # noqa: E402
 # src/updater/updater.c's kKeys has the same release key
 # game: the id at Beholder and the Identity Provider; id stays for the accounts, the folders and the release files
 PRODUCT = dict(id="mkwmp", game="mkwrecompmp", name="MKWRecompMP", repo="InfinityMP/MKWRecompMP", env="MKWMP", runtime="mkw-recomp",
-               runtime_key_prefix="MKW_", form_network="Nextendo Network",
+               runtime_key_prefix="MKW_",
                default_server="http://216.238.102.237:7000",   # the official server, on a plain address since 2026-12-06
                retired_server="https://mkw.anarqz.dev",        # its old address, whose name no longer resolves
                release_key="release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw")
@@ -43,7 +43,7 @@ def source(name):
 
 BUILD = HERE / "build"
 DEFAULT_ZIG = r"C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"
-SOURCES = ["dllmain.c", "modmode.c", "coff.c", "probe.c", "log.c", "crash.c", "breadcrumbs.c", "config.c", "notify.c", "launcher.c", "seat.c", "uuid5.c", "friends.c", "lobby_ca.c", "nextendo.c", "voice.c", "guesthook.c", "hacks.c", "gameaddrs.c", "kartrace.c", "nxfriends.c", "roster.c", "rosterhook.c", "anticheat.c", "achook.c", "grpctrace.c", "grpchook.c", "natcheck.c",
+SOURCES = ["dllmain.c", "modmode.c", "coff.c", "probe.c", "log.c", "crash.c", "breadcrumbs.c", "config.c", "notify.c", "launcher.c", "seat.c", "uuid5.c", "friends.c", "lobby_ca.c", "voice.c", "guesthook.c", "hacks.c", "gameaddrs.c", "kartrace.c", "roster.c", "rosterhook.c", "anticheat.c", "achook.c", "grpctrace.c", "grpchook.c", "natcheck.c",
            "npln.c", "plat_win.c", "plat_net_win.c"]
 DEF = SRC / "winmm.def"
 HOST_DLL = BUILD / "winmm_host.dll"

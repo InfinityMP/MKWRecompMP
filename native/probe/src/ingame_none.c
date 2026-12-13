@@ -19,3 +19,5 @@ int ingame_toast(const char *kind, const char *title, const char *body) {
     (void)kind, (void)title, (void)body;
     return 0;
 }
+void ingame_set_guest(int (*draw)(const struct MkwOverlay *o)) { (void)draw; }
+int ingame_guest_show(void) { return 0; }

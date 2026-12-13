@@ -44,6 +44,7 @@ static char g_text[8192];
 static const char kRegistered[] =
     "page options sidebar \"MKWRecompMP\"\n"
     "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"
+    "nav options/account \"Account\" icon=user order=5\n"
     "nav options/profile \"Profile\" icon=user order=10\n"
     "nav options/servers \"Servers\" icon=globe order=20\n"
     "nav options/privacy \"Privacy\" icon=shield order=30\n"
@@ -54,7 +55,6 @@ static const char kRegistered[] =
     "nav options/support \"Support\" icon=file order=67\n"
     "nav options/about \"About\" icon=info order=70\n"
     "page hidden-servers content \"Hidden servers\"\n"
-    "page blocked content \"Blocked Players\"\n"
     "page privacy content \"Privacy Policy\"\n"
     "page whatsnew-notes content \"What's New\"\n"
     "page online sidebar \"Online\"\n"
@@ -65,6 +65,7 @@ static const char kRegistered[] =
     "nav online/races \"Previous Races\" icon=flag order=40\n"
     "nav online/voice \"Voice\" icon=mic order=50\n"
     "page community content \"MKWRecompMP on Discord\" drawer icon=friends\n"
+    "page discord-link content \"Link your Discord account\" drawer icon=friends\n"
     "page friends content \"Friends\" drawer icon=friends\n"
     "page player content \"Player\"\n"
     "page race content \"Race\"\n"
@@ -72,10 +73,10 @@ static const char kRegistered[] =
     "page welcome content \"Welcome to MKWRecompMP\"\n"
     "page camera-test content \"Camera test\"\n"
     "tab online \"Online\" icon=globe page=online order=0\n"
-    "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
+    "home online-setup card \"Set up online play\" \"Pick a server and register a gamertag. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
     "home friends-y shortcut \"Friends\" icon=friends page=friends order=0 button=y\n";
-enum { N_REGISTERED = 33 };
+enum { N_REGISTERED = 34 };
 
 // Waits (at most 5 s) until the core's state says so.
 static int wait_state(int (*done)(const OnlineSnapshot *s)) {
@@ -188,7 +189,8 @@ static void test_core(void) {
     assert(wait_state(account_read));
     online_core_snapshot(&s);
     assert(s.running && s.where == ONLINE_HOST_GAME && !strcmp(s.name, "Luz") && !s.has_pin && !s.consent && s.reloads == 1);
-    assert(plat_load(&g_host.gets) == 7 && plat_load(&g_host.invalidations) >= 1);
+    // 7 for the account; the shared account store's first look (npln store.c, on the worker right after) may read more
+    assert(plat_load(&g_host.gets) >= 7 && plat_load(&g_host.invalidations) >= 1);
     // jobs run in the order they were queued, off the caller's thread
     assert(online_core_post(job_letter, "a") && online_core_post(job_letter, "b") && online_core_post(job_letter, "c"));
     assert(wait_state(ordered));
@@ -200,15 +202,16 @@ static void test_core(void) {
     assert(s.rev > rev && s.running);
     for (int i = 0; i < 5000 && plat_load(&g_host.invalidations) == inv; i++) plat_sleep_ms(1);
     assert(plat_load(&g_host.invalidations) > inv);
+    int32_t logs = plat_load(&g_host.logs);   // the shared account store may have said a line of its own already
     online_core_log("%s %d", "a line", 1);
-    assert(plat_load(&g_host.logs) == 1);
+    assert(plat_load(&g_host.logs) == logs + 1);
     online_core_stop();
     online_core_snapshot(&s);
     assert(!s.running && !s.where && online_core_threads() == 0 && !online_core_post(job_letter, "x"));
-    inv = plat_load(&g_host.invalidations);
+    inv = plat_load(&g_host.invalidations), logs = plat_load(&g_host.logs);
     online_core_edit(edit_server, "late");   // a stopped core tells no host
     online_core_log("not logged");
-    assert(plat_load(&g_host.invalidations) == inv && plat_load(&g_host.logs) == 1);
+    assert(plat_load(&g_host.invalidations) == inv && plat_load(&g_host.logs) == logs);
 
     // 100 starts and stops (the start screen's process stays in memory for the whole game: nothing may stay behind)
     for (int i = 0; i < 100; i++) {
@@ -280,23 +283,15 @@ static void test_ui(uint32_t host) {
     // tests/test_page_online.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1 &&
            !strncmp(g_text, "section \"Notifications\"\n", 24));
-    // MKWMP is the default provider: options/servers starts with the choice. Nextendo's rows (M8, tests/test_nx_account.c
-    // builds them against a fake provider) come with the provider "Nextendo": here only that they build, and that with
-    // nobody signed in they contact nothing
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 &&
-           !strncmp(g_text, "section \"Choose your provider\"\n", 31) &&
-           strstr(g_text, "row_choice srv.provider \"Provider\" 0 [Infinity|Nextendo]\n"));
+    // Infinity is the only provider (Nextendo removed in 2.0.7): options/servers shows no choice, and a play_on=nextendo
+    // left by an older version still plays on Infinity, with Privacy
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && !strstr(g_text, "srv.provider") &&
+           !strstr(g_text, "Choose your provider"));
     fake_ui_setting("play_on", "nextendo");
-    for (int i = 0; i < 500 && (fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text), strstr(g_text, "busy")); i++)
-        plat_sleep_ms(10);   // its service reads the settings first
-    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 1 [Infinity|Nextendo]") && strstr(g_text, "section \"Nextendo Network\"\n") &&
-           strstr(g_text, "text warn \"No Nextendo account linked.\"\n") && !strstr(g_text, "nx.signin") &&
-           !fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
-    // the account is Options > Profile's while the provider is Nextendo
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 3 && strstr(g_text, "section \"Nextendo Network\"\n") &&
-           strstr(g_text, "button nx.signin \"Link Nextendo account\" primary\n"));
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && !strstr(g_text, "Nextendo") &&
+           fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 1 && !strstr(g_text, "nx.signin"));
     fake_ui_setting("play_on", "mkwmp");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Status\"\n", 17));
     // the page is a drawer here (the runtime took the Y shortcut): its header has the title, the content does not; the
     // overlay's entry keeps its section
@@ -332,8 +327,8 @@ static void test_ui(uint32_t host) {
     assert(wait_state(account_read));
     snprintf(want, sizeof want,
              "section \"About\"\n"
-             "card about.mod \"MKWRecompMP 1.7.0-test\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community "
-             "MKWRecompMP server, with friends, voice and camera.\" icon=info normal\n"
+             "card about.mod \"MKWRecompMP 1.7.0-test\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp on Infinity's servers, "
+             "with friends, voice and camera.\" icon=info normal\n"
              "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
              "button upd.check \"Check now\" normal\n"
              "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"
@@ -394,7 +389,7 @@ static void test_ui(uint32_t host) {
     // on_close: the worker is gone and so is every registration, taken away by the mod itself before it returns
     int logs = fake_ui_log_count();
     assert(fake_ui_close() == 1);
-    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "33 registration(s) removed"));
+    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "34 registration(s) removed"));
     assert(fake_ui_count(MKW_UI_ANY) == 0 && !mkwmp_ui_running() && !online_core_running() && online_core_threads() == 0);
     assert(!ui_toast(MKW_UI_TONE_INFO, NULL, "late", NULL) && !ui_page((MkwUiPage){.layout = 2, .id = "late"}));
     assert(fake_ui_close() == 0);   // the runtime forgot the callback: nothing is called twice
@@ -576,7 +571,7 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(strstr(g_text, "row_action about.account \"Account in this profile\" \"Luz\"\n"));
     // Play or Quit: on_close leaves nothing; the mod enabled again: mkw_ui_init again
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
-    assert(strstr(fake_ui_last_log(), "33 registration(s) removed"));
+    assert(strstr(fake_ui_last_log(), "34 registration(s) removed"));
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && fake_ui_count(MKW_UI_ANY) == N_REGISTERED);
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
     printf("library: mkw_ui_init without a plugin API registers %d, on_close removes them, twice\n", N_REGISTERED);

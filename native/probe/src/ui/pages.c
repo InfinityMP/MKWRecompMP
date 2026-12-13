@@ -11,6 +11,7 @@
 #include "ui.h"
 
 #include "../online/core.h"
+#include "page_account.h"
 #include "page_about.h"
 #include "page_anticheat.h"
 #include "page_community.h"
@@ -19,7 +20,6 @@
 #include "page_online.h"
 #include "page_privacy.h"
 #include "page_profile.h"
-#include "page_nextendo.h"
 #include "page_welcome.h"
 #include "page_whatsnew.h"
 #include "page_servers.h"
@@ -71,9 +71,9 @@ int mkwmp_ui_pages_register(void) {
         ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, UI_LABEL(kOptions[i].label),
                               .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
                               .user = user_of(&kOptions[i])});
+    mkwmp_account_register(5);        // options/account: the Infinity Account overlay (npln infinity/)
     page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
-    mkwmp_page_nextendo_register(60);  // M8: adds "blocked" (the Nextendo content is on the "servers" entry, as a provider)
     mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider
     mkwmp_page_anticheat_register(55); // options/anticheat: the real-time cheat checks' switch
     mkwmp_page_whatsnew_register(65);  // options/whatsnew: the changelog, a card per release, and "whatsnew-notes"

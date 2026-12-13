@@ -84,7 +84,7 @@ int main(int argc, char **argv) {
             ranges += r180->trace_ranges[i][1] != 0;
         }
         CHECK(ranges == 6);   // three 1.0.0 ranges have no 1.8.0 counterpart (two merged, one unresolved, one gone)
-        // the friend manager (nxfriends.c): not on 1.0.0
+        // the friend manager (its addresses kept): not on 1.0.0
         CHECK(!r100->fr_tick && !r100->fr_vtables[0] && !game_guard_friends(r100) && !game_guard_friends(NULL));
         CHECK(r180->fr_tick == 0x70005faef0ull && r180->fr_users_copy == 0x70012f4c10ull && r180->fr_slot_tick == 11);
         CHECK(r180->fr_vtables[0] && r180->fr_vtables[1] && r180->fr_vtables[2] && r180->fr_guard[0].at);

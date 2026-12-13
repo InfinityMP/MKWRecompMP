@@ -4,7 +4,6 @@
 #include "friendsvc.h"
 
 #include "core.h"
-#include "nextendo_auth.h"   // nextendo_play_on: which network PLAY goes to (pure)
 
 #include "../plat.h"
 
@@ -63,6 +62,7 @@ FriendsNote friendsvc_note_of(int action, const SeatApiResult *r, int accepted) 
         {"PRIVACY_REQUIRED", FRIENDS_E_PRIVACY},    {"PIN_WRONG", FRIENDS_E_PIN_WRONG},
         {"PROFILE_NOT_FOUND", FRIENDS_E_NOT_REGISTERED}, {"NAME_REGISTERED", FRIENDS_E_NOT_REGISTERED},
         {"BANNED", FRIENDS_E_BANNED},               {"PRESENCE_NOT_FOUND", FRIENDS_E_UNREACHABLE},
+        {"DISCORD_REQUIRED", FRIENDS_E_DISCORD_REQUIRED},
     };
     if (r->status == 429) return FRIENDS_E_RATE_LIMITED;
     for (size_t i = 0; i < sizeof kCodes / sizeof kCodes[0]; i++)
@@ -106,6 +106,12 @@ void friendsvc_counts(int *online, int *requests) {
     plat_unlock_shared(&g_lock);
 }
 
+void friendsvc_my_avatar(char *out, size_t cap) {
+    plat_lock_shared(&g_lock);
+    snprintf(out, cap, "%s", g_view.loaded ? g_view.list.my_avatar_url : "");
+    plat_unlock_shared(&g_lock);
+}
+
 int friendsvc_total(void) {
     plat_lock_shared(&g_lock);
     int n = g_view.loaded ? g_view.list.nfriends : 0;
@@ -141,17 +147,12 @@ static void note_set(FriendsNote note, const SeatApiResult *r, const char *name,
 
 // ---- the account in the settings
 static void ident_read(Ident *id) {
-    char server[256] = "", name[64] = "", pin[16] = "", consent[8] = "", play_on[16] = "";
+    char server[256] = "", name[64] = "", pin[16] = "", consent[8] = "";
     online_core_setting_get("server", server, sizeof server);
     online_core_setting_get("pin_name", name, sizeof name);
     online_core_setting_get("pin", pin, sizeof pin);
     online_core_setting_get("consent18", consent, sizeof consent);
-    online_core_setting_get("play_on", play_on, sizeof play_on);
     memset(id, 0, sizeof *id);
-    if (nextendo_play_on(play_on, server, pin) != NX_PLAY_MKWMP) {
-        id->why = FRIENDSVC_OTHER_NETWORK;
-        return;
-    }
     if (!online_core_accounts(id->base, sizeof id->base) || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         id->base[0] = 0;
         id->why = FRIENDSVC_NO_ACCOUNT;
@@ -298,6 +299,7 @@ static uint64_t seconds_from(uint64_t now, int seconds) { return now + (uint64_t
 // A sign-in or a list that failed: the note, and when it is tried again.
 static uint64_t failed(const SeatApiResult *r, int *fails) {
     FriendsNote note = friendsvc_note_of(0, r, 0);
+    if (note == FRIENDS_E_DISCORD_REQUIRED) online_core_discord_required();   // the page "discord-link"
     int wait;
     if (note == FRIENDS_E_RATE_LIMITED) wait = r->retry_after > 900 ? 900 : r->retry_after > 0 ? r->retry_after : 60;
     else if (note == FRIENDS_E_UNREACHABLE) {

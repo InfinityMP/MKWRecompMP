@@ -7,7 +7,7 @@
 
 #include "../online/account.h"
 #include "../online/core.h"
-#include "../online/nextendo_auth.h"
+#include "discord_link.h"
 #include "page_community.h"
 #include "page_welcome.h"
 #include "../plat.h"
@@ -17,21 +17,16 @@
 
 // English, one table for the page (the menu language comes from strings.h).
 static const struct {
-    const char *status, *reading, *nx_title, *nx_signed_in, *nx_signed_out, *nx_no_mkwmp, *nx_can, *no_server, *no_server_text,
+    const char *status, *reading, *no_server, *no_server_text,
         *no_account, *no_consent, *gamertag, *seat_none, *seat_none_start, *seat_none_game, *seat_idle, *seated, *seated_text,
         *seated_room, *queued, *queued_text, *refused, *unavailable, *unavailable_text, *hacks, *toast_queue, *toast_queue_text,
         *toast_seated, *toast_seated_text, *toast_offline, *in_game;
-    const char *refusal[6];
+    const char *refusal[6];   // DISCORD_REQUIRED: mkwmp_discord_link_text (page_community.c)
     const char *coming;
     const char *lobby, *lobby_text, *races, *races_text, *voice, *voice_text;
 } kOnlineEn = {
     .status = K("online.status", "Status"),
     .reading = K("online.reading", "Reading..."),
-    .nx_title = "Nextendo Network",
-    .nx_signed_in = K("online.nx_signed_in", "Signed in as %s"),
-    .nx_signed_out = K("online.nx_signed_out", "Not linked. Link a Nextendo account from Mods > MKWRecompMP > Options > Profile."),
-    .nx_no_mkwmp = K("online.nx_no_mkwmp", "Online play goes to Nextendo Network. No MKWRecompMP server is contacted."),
-    .nx_can = K("online.nx_can", "This account can go online."),
     .no_server = K("online.no_server", "No server chosen"),
     .no_server_text = K("online.no_server_text", "You play offline. Choose a server in Mods > MKWRecompMP > Options > Servers."),
     .no_account = K("online.no_account", "No gamertag yet. Register one in Mods > MKWRecompMP > Options > Profile."),
@@ -86,6 +81,7 @@ static const char *refusal_text(const SeatdSeat *s) {
     static const char *const kCodes[6] = {"PIN_WRONG", "PROFILE_NOT_FOUND", "NAME_TAKEN", "NAME_REGISTERED", "PRIVACY_REQUIRED", "BANNED"};
     for (int i = 0; i < 6; i++)
         if (!strcmp(s->code, kCodes[i])) return kOnline.refusal[i];
+    if (!strcmp(s->code, "DISCORD_REQUIRED")) return mkwmp_discord_link_text();
     return s->message[0] ? s->message : s->code;
 }
 
@@ -112,6 +108,7 @@ void mkwmp_online_seat(const SeatdSeat *seat) {
     case SEATD_SEAT_REFUSED:
         if (moved || strcmp(was.code, now.code)) ui_toast(MKW_UI_TONE_ERROR, "seat", kOnline.refused, refusal_text(&now));
         if (!strcmp(now.code, "PRIVACY_REQUIRED")) account_consent_sync(1);   // the pages ask for it again
+        if (!strcmp(now.code, "DISCORD_REQUIRED")) online_core_discord_required();   // the page "discord-link"
         break;
     case SEATD_SEAT_UNAVAILABLE:
         if (moved) ui_toast(MKW_UI_TONE_WARN, "seat", kOnline.toast_offline, kOnline.unavailable_text);
@@ -170,31 +167,16 @@ static void build_status(const MkwUiBuilder *b, void *user) {
     seat = S.seat, at = S.at;
     memcpy(hacks, S.hacks, sizeof hacks);
     plat_unlock_shared(&g_lock);
-    NxView nx;
-    nextendo_view(&nx);
     OnlineSnapshot s;
     online_core_snapshot(&s);
 
     b->section(b, kOnline.status);
-    if (!nx.loaded || !s.account_read) {
+    if (!s.account_read) {
         b->busy(b, kOnline.reading);
         return;
     }
     MkwUiIcon globe = ui_icon("globe"), shield = ui_icon("shield");
-    if (nx.play_on == NX_PLAY_NEXTENDO) {
-        if (nx.linked) {
-            snprintf(line, sizeof line, kOnline.nx_signed_in, nx.username);
-            uint32_t tone = nx.standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
-                          : nx.standing == NX_STANDING_PROBLEM ? MKW_UI_TONE_ERROR
-                          : nx.standing == NX_STANDING_REFUSED ? MKW_UI_TONE_WARN : MKW_UI_TONE_NORMAL;
-            b->card(b, "on.network", kOnline.nx_title, line, &globe, tone);
-            if (nx.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, kOnline.nx_can);
-            else if (nx.standing != NX_STANDING_NONE && nx.standing_text[0]) b->text(b, tone, nx.standing_text);
-        } else {
-            b->card(b, "on.network", kOnline.nx_title, kOnline.nx_signed_out, &globe, MKW_UI_TONE_WARN);
-        }
-        b->text(b, MKW_UI_TONE_DIM, kOnline.nx_no_mkwmp);
-    } else if (!s.server[0]) {
+    if (!s.server[0]) {
         b->card(b, "on.network", kOnline.no_server, kOnline.no_server_text, &globe, MKW_UI_TONE_WARN);
     } else {
         char host[200];
@@ -237,13 +219,12 @@ int mkwmp_page_online_register(int order) {
 }
 
 // ---- the player's Online Play in the game
-void mkwmp_online_play_clicked(int online, const char *name, int nextendo) {
+void mkwmp_online_play_clicked(int online, const char *name) {
     if (!mkwmp_ui_running()) return;
     if (online) {
         online_core_mark_online();   // the game signed in with this setup: fixed for this run
         char title[200];
-        snprintf(title, sizeof title, TR("online.playing_as", "Playing as %s on %s"), name && name[0] ? name : "?",
-                 nextendo ? "Nextendo" : "Infinity");
+        snprintf(title, sizeof title, TR("online.playing_as", "Playing as %s on %s"), name && name[0] ? name : "?", "Infinity");
         ui_toast(MKW_UI_TONE_INFO, "playing-as", title, "");
         mkwmp_community_invite_once();   // the first time: the Discord invitation (ui/page_community.c)
         return;
@@ -253,8 +234,7 @@ void mkwmp_online_play_clicked(int online, const char *name, int nextendo) {
         return;
     }
     ui_toast(MKW_UI_TONE_WARN, "setup-needed", TR("online.setup_first", "Set up online play first"),
-             TR("online.setup_first_text", "Choose Infinity servers or Nextendo Network and your account here, then pick "
-                                           "Online Play again."));
+             TR("online.setup_first_text", "Choose your server and your account here, then pick Online Play again."));
     // the overlay opens on the tab Online (ui/pages.c registers it with the page "online"), the setup over it
     ui_open("online");
     ui_open("welcome");

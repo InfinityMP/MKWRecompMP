@@ -56,6 +56,8 @@ std::atomic<bool> g_captured{false}; // the page has the input (overlay_capture)
 std::atomic<bool> g_settings{false}; // plugin API 6: the runtime's settings tabs are panes of the page
 // (the runtime's menu keys are redirected by overlay.c: its callback opens this page, else the launcher's window)
 std::atomic<uint64_t> g_toggled_at{0};
+std::atomic<int (*)(const MkwOverlay *)> g_guest{nullptr}; // ingame_set_guest: the Account overlay
+int g_guest_flags = -1;                                      // the present thread's: the capture the guest has (-1: none)
 uint64_t (*g_clock)() = nullptr;     // the tests' clock
 
 ToastStack *g_stack = new ToastStack;
@@ -396,6 +398,16 @@ void Hide() {
 
 void Draw(const MkwOverlay *o, void *) {
     if (!o || g_faulted.load()) return;
+    if (int (*guest)(const MkwOverlay *) = g_guest.load()) {   // the Account overlay first: while it is open, the frame is its
+        const int want = guest(o);
+        if (want >= 0) {
+            if (want != g_guest_flags && API_HAS(g_api, overlay_capture)) g_api->overlay_capture(Draw, want);
+            g_guest_flags = want;
+            return;
+        }
+        if (g_guest_flags >= 0 && API_HAS(g_api, overlay_capture) && !g_captured.load()) g_api->overlay_capture(Draw, 0);
+        g_guest_flags = -1;
+    }
     const uint64_t now = NowMs();
     int tier = g_tier.load();
     if (tier == INGAME_EXACT && (!ExactOverlay(o) || g_font_failed.load())) {
@@ -720,6 +732,14 @@ void SetClock(uint64_t (*now)()) { g_clock = now; }
 
 // ================================================================ ../ingame.h
 using namespace mkwmp::ov;
+
+void ingame_set_guest(int (*draw)(const MkwOverlay *o)) { g_guest = draw; }
+
+int ingame_guest_show(void) {
+    if (!g_api || g_faulted.load() || g_tier.load() == INGAME_NONE) return 0;
+    Show(1);
+    return 1;
+}
 
 int ingame_install(const IngameHost *host) {
     if (!host || !host->api) return INGAME_NONE;

@@ -61,8 +61,7 @@ int lobby_flags_shown(const LobbyMember *m, int debug);  // the HIGH ones, and w
 typedef struct LobbyView {
     uint32_t rev;               // counts the changes
     int in_lobby;               // the game told a roster and has not left online since
-    int nextendo;               // on Nextendo Network (else on an MKWMP server)
-    char server[LOBBY_SERVER_CAP];   // "nextendo.network" / "mkw.example.net"; "" when not known
+    char server[LOBBY_SERVER_CAP];   // "mkw.example.net"; "" when not known
     int n;
     LobbyMember members[LOBBY_MEMBERS_MAX];   // this console's player first, then the others in the game's order
 } LobbyView;
@@ -83,7 +82,7 @@ typedef struct LobbyOutcome {
 // One roster from the game. LEFT has no rows. A row without an id, with control characters in it or with one over
 // 1024 bytes is dropped; a name loses what could not be shown (lobby_shown) and is cut to 64 bytes; rows after the
 // 32nd are ignored. out may be NULL.
-void lobby_apply(int event, const LobbyRow *rows, int n, int nextendo, const char *server, LobbyOutcome *out);
+void lobby_apply(int event, const LobbyRow *rows, int n, const char *server, LobbyOutcome *out);
 // The game ended, or the player left online: the lobby and every name of the session are forgotten. 1 when there
 // was one.
 int lobby_end(void);
@@ -121,8 +120,8 @@ void lobby_time_iso(int64_t ms, char out[28]);           // "2026-11-27T12:00:00
 // "2026-11-27T12:00:00[.fff][Z|+hh:mm]" (a blank for the T, no zone: UTC). 1 parsed.
 int lobby_time_parse(const char *text, int64_t *ms);
 
-// "Nextendo Network (nextendo.network)" / "MKWRecompMP server mkw.example.net": a report's own wording.
-void lobby_network_text(int nextendo, const char *server, char *out, size_t cap);
+// "MKWRecompMP server mkw.example.net": a report's own wording.
+void lobby_network_text(const char *server, char *out, size_t cap);
 // The text a player copies to report someone of their lobby: the id, every name seen under it in this online session
 // with when it was first seen, the HIGH flags, the network, the mod's version. Plain English (whoever reviews it reads
 // it), times in UTC. Made only when the player asks, and goes nowhere but the clipboard. Returns the length (cut at

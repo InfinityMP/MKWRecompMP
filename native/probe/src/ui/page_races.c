@@ -13,7 +13,7 @@
 
 // English, one table for the two pages (the menu language comes from strings.h).
 static const struct {
-    const char *title, *caption, *reading, *empty, *nextendo, *mkwmp, *row, *renamed, *clear, *clear_again, *clear_desc,
+    const char *title, *caption, *reading, *empty, *mkwmp, *row, *renamed, *clear, *clear_again, *clear_desc,
         *cleared, *race, *gone, *players, *you, *no_name, *used_names, *key;
 } kRacesEn = {
     .title = K("races.title", "Previous Races"),
@@ -21,7 +21,6 @@ static const struct {
                "you choose whether to copy a report."),
     .reading = K("races.reading", "Reading..."),
     .empty = K("races.empty", "No online races in the last 48 hours. The players of your next online races will be listed here."),
-    .nextendo = "Nextendo Network",
     .mkwmp = K("races.mkwmp", "MKWRecompMP server"),
     .row = K("races.row", "Players: %d"),
     .renamed = K("races.renamed", "Name changes: %d"),
@@ -86,8 +85,7 @@ const RaceList *mkwmp_races_shown(int opened) {
 }
 
 static void network_label(const Race *r, char *out, size_t cap) {
-    if (r->nextendo) snprintf(out, cap, "%s", kRaces.nextendo);
-    else if (r->server[0]) snprintf(out, cap, "%s" DOT "%s", kRaces.mkwmp, r->server);
+    if (r->server[0]) snprintf(out, cap, "%s" DOT "%s", kRaces.mkwmp, r->server);
     else snprintf(out, cap, "%s", kRaces.mkwmp);
 }
 
@@ -187,7 +185,7 @@ static void build_race(const MkwUiBuilder *b, void *user) {
             lobby_cut_chars(detail, 0x7fffffff);
         }
         snprintf(id, sizeof id, "rc.p%d", i);
-        if (ui_person_item(b, id, p->name, p->name[0] ? p->name : kRaces.no_name, detail, mkwmp_player_picture(r->nextendo, p->uid, p->local), MKW_UI_TONE_NORMAL, NULL, 0) == 1)
+        if (ui_person_item(b, id, p->name, p->name[0] ? p->name : kRaces.no_name, detail, 0, MKW_UI_TONE_NORMAL, NULL, 0) == 1)
             open = i;
     }
     b->list_end(b);

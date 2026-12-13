@@ -5,9 +5,8 @@
 #ifndef MKWMP_UI_NATWATCH_H
 #define MKWMP_UI_NATWATCH_H
 
-// toasts: the runtime draws the mod's toasts (native mode), else the log alone. nextendo: whether the game plays on
-// Nextendo Network now, whose check goes to other hosts and ports (asked at each failure). Once; later calls do
-// nothing. 0: not started.
-int natwatch_start(int toasts, int (*nextendo)(void));
+// toasts: the runtime draws the mod's toasts (native mode), else the log alone. Once; later calls do nothing. 0: not
+// started.
+int natwatch_start(int toasts);
 
 #endif

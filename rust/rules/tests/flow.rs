@@ -24,7 +24,7 @@ const ISSUE: &str = "/nn.npln.gamesync.v1.Gamesync/IssueToken";
 /// The lobby as MKWMP's server runs it.
 fn new_core(cfg: CoreConfig, policy: Policy, clock: Arc<dyn Fn() -> f64 + Send + Sync>) -> Core {
     product::install(mkwmp_rules::PRODUCT);
-    Core::with_rules_and_clock(cfg, policy, Arc::new(mkwmp_rules::WorldRules), clock)
+    Core::with_rules_and_clock(cfg, policy, Arc::new(mkwmp_rules::WorldRules::default()), clock)
 }
 
 struct World {
@@ -736,18 +736,58 @@ fn game_versions_never_meet() {
         assert_eq!(w.unary(e.conn, path, Some(&e.token), b""), Ok(Vec::new()), "{path}");
     }
 
-    // Rating documents: 1.8.0 callers get the extra keys, 1.0.0 callers exactly what they always got.
-    let bulk = Msg::new().bytes(2, "docs/Rating/x").into_bytes();
-    let rating = |p: &Player| {
-        let r = w.unary(p.conn, "/nn.npln.ugcstore.v1.Ugcstore/BulkGetDocuments", Some(&p.token), &bulk).unwrap();
-        let doc = wire::bytes_field(&r, 1).unwrap().unwrap();
-        Fields::decode(wire::bytes_field(doc, 2).unwrap().unwrap()).unwrap()
-    };
-    let old = rating(&ps[0]);
+    // Rating documents: 1.8.0 callers get the extra keys, known 1.0.0 callers exactly what they always got.
+    let old = bulk_get(&w, &ps[0], "docs/Rating/x");
     assert_eq!(old, Fields::new().with("Rating", Value::Double(1500.0)));
-    let new = rating(&ps[1]);
+    let new = bulk_get(&w, &ps[1], "docs/Rating/x");
     assert_eq!(new.get("RatingCoefficient"), Some(&Value::Double(1.0)));
     assert!(new.contains("RaceCount") && new.contains("RatingDisplay") && new.contains("DriverId") && new.contains("StickerId"));
+    // Someone who has not searched yet (the online menu's first read, or any read after a restart) is no 1.0.0.
+    let fia = sign_in(&w, &dev_ticket("fia"));
+    assert_eq!(bulk_get(&w, &fia, "docs/Rating/x"), new);
+}
+
+/// The one document a BulkGetDocuments of `name` answers.
+fn bulk_get(w: &World, p: &Player, name: &str) -> Fields {
+    let r = w.unary(p.conn, "/nn.npln.ugcstore.v1.Ugcstore/BulkGetDocuments", Some(&p.token), &Msg::new().bytes(2, name).into_bytes()).unwrap();
+    let doc = wire::bytes_field(&r, 1).unwrap().unwrap();
+    Fields::decode(wire::bytes_field(doc, 2).unwrap().unwrap()).unwrap()
+}
+
+fn profile(scope: &str, uid: &str) -> String {
+    format!("@@drppr_ga_scopes/{scope}/@@drppr_ga_users/{uid}/@@drppr_ga_profiles/Data")
+}
+
+#[test]
+fn a_public_race_changes_vr_and_every_profile_shows_it() {
+    let w = World::new(Policy::default());
+    let (mut a, b, [ua, ub], _) = pair(&w, "Normal24");
+    // Before: both at a new player's rating, read by anyone, before any ticket of the reader.
+    let fresh = sign_in(&w, &dev_ticket("Cid"));
+    assert_eq!(bulk_get(&w, &fresh, &profile("normal", &a.uid)).get("RatingDisplay"), Some(&Value::Int(4500)));
+    // A race the game rates (rating_enabled), A first.
+    let request = Fields::new()
+        .with("users", Value::List(vec![Value::Int(ua), Value::Int(ub)]))
+        .with("ussid_map", Value::Map(Fields::new().with("0", Value::Int(ua)).with("1", Value::Int(ub))))
+        .with("mode", Value::str("normal"))
+        .with("rating_enabled", Value::Bool(true))
+        .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(2))));
+    send_frame(&w, &mut a, Msg::new().bytes(1, "userSessions/current").msg(3, &listen(5, true, "docs/@@RefereeResult")));
+    write(&w, &a, &format!("docs/@@RefereeRequest/{ua}/Request/r1"), request.clone(), None);
+    write(&w, &b, &format!("docs/@@RefereeRequest/{ub}/Request/r1"), request, None);
+    let id = changes(&pushes(&mut a))[0].2.rsplit('/').next().unwrap().to_owned();
+    finish_race(&w, &[(&a, ua), (&b, ub)], &id);
+    let last = changes(&pushes(&mut a)).into_iter().last().unwrap();
+    assert_eq!(last.3.get("status"), Some(&Value::Int(1)));
+    let ratings = last.3.get("ratings").and_then(Value::entries).unwrap().clone();
+    let (ra, rb) = (ratings.get(&ua.to_string()).cloned(), ratings.get(&ub.to_string()).cloned());
+    assert_eq!((ra.clone(), rb.clone()), (Some(Value::Double(1516.0)), Some(Value::Double(1484.0))));
+    // Every profile read now shows it: the player's own, another player's, a reader that never searched.
+    let pa = bulk_get(&w, &b, &profile("normal", &a.uid));
+    assert_eq!((pa.get("Rating"), pa.get("RatingDisplay"), pa.get("RaceCount")), (ra.as_ref(), Some(&Value::Int(4548)), Some(&Value::Int(1))));
+    assert_eq!(bulk_get(&w, &fresh, &profile("normal", &b.uid)).get("RatingDisplay"), Some(&Value::Int(4452)));
+    // Other scopes are untouched.
+    assert_eq!(bulk_get(&w, &fresh, &profile("battle", &a.uid)).get("Rating"), Some(&Value::Double(1500.0)));
 }
 
 #[test]

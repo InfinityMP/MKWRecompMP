@@ -7,14 +7,8 @@
 
 #include <stddef.h>
 
-// Whose servers the game plays on (`backend = "nextendo"`; absent or anything else: an MKWMP server).
-// docs/contracts/NEXTENDO_API.md.
-typedef enum { BACKEND_MKWMP = 0, BACKEND_NEXTENDO } MkwmpBackend;
-
 typedef struct {
     int present;             // a config file was found and parsed
-    int backend;             // MkwmpBackend. Nextendo: no server / ticket / voice (voice_port is 0, ticket empty)
-    char nextendo_ca[96];    // Nextendo's CA, a file beside mkwmp.toml (PEM); default "nextendo-ca.pem"
     char host[128];          // lobby host: IP literal or hostname (default 127.0.0.1)
     int port;                // lobby port (default 8900)
     char name[64];           // player username (may be empty)
@@ -47,14 +41,8 @@ int mkwmp_config_path(char *out, size_t cap, const char *name);
 // (the probe engages), direct, and named name; the launcher's local API is answered by seatd.c. A mkwmp.toml with a
 // `launcher` key still wins (the MKWMP launcher runs: it holds the seat).
 void mkwmp_config_use_direct(const char *name);
-// The plugin build without a launcher, on Nextendo Network with the account the mod's own pages hold (native mode):
-// the config is then present, direct (the launcher's local API is answered in the process: the session by
-// nextendo.c's source, the friends by online/nx_friends.c), named name, and its backend is Nextendo whatever a
-// mkwmp.toml says, with no server, ticket or voice. A mkwmp.toml with a `launcher` key still wins.
-void mkwmp_config_use_nextendo(const char *name);
-// Undoes mkwmp_config_use_direct and mkwmp_config_use_nextendo, and the backend the first read kept: the player changed
-// the network or the account in the game before it went online (a console has no start screen), and the next
-// mkwmp_config_use_* sets it up anew. What mkwmp.toml says (and mkwmp_config_ignore_launcher) stays.
+// Undoes mkwmp_config_use_direct: the player changed the server or the account in the game before it went online (a
+// console has no start screen), and the next mkwmp_config_use_direct sets it up anew. What mkwmp.toml says (and mkwmp_config_ignore_launcher) stays.
 void mkwmp_config_forget_account(void);
 // The mod, when the launcher a leftover mkwmp.toml names is not running: forget that launcher (and the file).
 void mkwmp_config_ignore_launcher(void);
@@ -63,11 +51,7 @@ void mkwmp_config_set_voice_port(int port);
 // A seat service answers /local/v1/... : the launcher, or the plugin itself (direct).
 int mkwmp_config_has_seat(const MkwmpConfig *c);
 
-// Re-read mkwmp.toml (e.g. the launcher restarted with a new token). Returns the same cache. The backend stays the
-// one the process started with: the game cannot change networks while it runs.
+// Re-read mkwmp.toml (e.g. the launcher restarted with a new token). Returns the same cache.
 const MkwmpConfig *mkwmp_config_reload(void);
-
-// The session plays on Nextendo Network (mkwmp_config()->backend, for readers who want the question).
-int mkwmp_config_nextendo(void);
 
 #endif

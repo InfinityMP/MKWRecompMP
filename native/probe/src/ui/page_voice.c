@@ -7,7 +7,6 @@
 #include "../camlib.h"
 #include "../online/core.h"
 #include "../online/friendsvc.h"
-#include "../online/nextendo_auth.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
 #include "canvas.h"
@@ -473,9 +472,6 @@ static void build_room(const MkwUiBuilder *b, void *user) {
         refresh_names();
         OnlineSnapshot snap;
         online_core_snapshot(&snap);
-        NxView nx;
-        nextendo_view(&nx);
-        const int nextendo = nx.loaded && nx.play_on == NX_PLAY_NEXTENDO;
         b->list_begin(b, "voice.peers", kText.nobody);
         for (int i = 0; i < room.n; i++) {
             const VoicePeer *p = &room.peer[i];
@@ -490,7 +486,7 @@ static void build_room(const MkwUiBuilder *b, void *user) {
                                  : muted ? kText.muted : p->talking ? kText.talking : "";
             if (!p->self) actions[n_actions++] = muted ? kText.unmute : kText.mute;
             snprintf(id, sizeof id, "vp.%llu", (unsigned long long)p->account);
-            if (ui_person_item(b, id, p->self ? snap.name : name, title, detail, p->self ? mkwmp_player_picture(nextendo, "", 1) : 0,
+            if (ui_person_item(b, id, p->self ? snap.name : name, title, detail, 0,
                                p->talking ? MKW_UI_TONE_OK : MKW_UI_TONE_NORMAL, actions, n_actions) == 2 && !p->self)
                 voicedev_mute(p->account, strcmp(name, kText.player) ? name : "", !muted);   // a name the list does not know is not kept
         }

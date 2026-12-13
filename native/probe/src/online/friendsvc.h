@@ -5,7 +5,7 @@
 // the game's process signs in again.
 //
 // Who: the account in the mod's settings (server, pin_name, pin, consent18), read by the service's own thread. Nothing
-// is asked of any server while there is no account, no consent, or PLAY goes to the other network (play_on).
+// is asked of any server while there is no account or no consent.
 //
 // Threads: one thread of its own beside the online core's worker, because it waits on the server for up to 25 s at a
 // time; an action runs on the core's worker, one at a time. Stopped and joined by the core's stop
@@ -27,7 +27,6 @@ enum {
     FRIENDSVC_OFF = 0,          // the service does not run
     FRIENDSVC_NO_ACCOUNT,       // no server, name or PIN in the settings
     FRIENDSVC_NO_CONSENT,       // an account, but the privacy policy is not accepted (consent18)
-    FRIENDSVC_OTHER_NETWORK,    // PLAY goes to Nextendo Network: no MKWMP server is contacted
     FRIENDSVC_SIGNING_IN,
     FRIENDSVC_ON,               // signed in: the list is asked for (loaded says whether one came)
     FRIENDSVC_WAITING,          // something failed: tried again later (note says what)
@@ -56,7 +55,8 @@ typedef enum FriendsNote {
     FRIENDS_E_PIN_WRONG,        // the saved PIN is not the name's (sign-in)
     FRIENDS_E_NOT_REGISTERED,   // the name is not on this server (sign-in; a purged profile could not be restored)
     FRIENDS_E_BANNED,
-    FRIENDS_E_REFUSED,          // another refusal: note_detail has the server's own words
+    FRIENDS_E_DISCORD_REQUIRED, // DISCORD_REQUIRED: the gamertag is not tied to a Discord account yet (sign-in)
+    FRIENDS_E_REFUSED,         // another refusal: note_detail has the server's own words
 } FriendsNote;
 static inline int friends_note_failed(int note) { return note >= FRIENDS_E_FIRST; }
 
@@ -83,7 +83,9 @@ typedef struct FriendsvcView {
 void friendsvc_view(FriendsvcView *out);                // any thread; waits for nothing but a copy (some 21 KB: keep it off small stacks)
 uint32_t friendsvc_rev(void);
 void friendsvc_counts(int *online, int *requests);      // for a badge
-int friendsvc_total(void);                               // the friends in the list (0 before it is loaded)
+int friendsvc_total(void);
+// The signed-in player's own Discord avatar URL from the last list ("" when not tied, or no list yet). Any thread.
+void friendsvc_my_avatar(char *out, size_t cap);                               // the friends in the list (0 before it is loaded)
 // What the player asks for: 1 queued on the core's worker; 0 when another action runs or the core does not. How it
 // ended is the view's note.
 int friendsvc_act(int action, const char *name);

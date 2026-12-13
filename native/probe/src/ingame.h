@@ -24,6 +24,7 @@ extern "C" {
 
 struct MkwPluginApi;
 struct MkwPad;
+struct MkwOverlay;
 
 enum { INGAME_NONE = 0, INGAME_BASIC = 1, INGAME_EXACT = 2 };
 
@@ -66,6 +67,14 @@ int ingame_text_entry(const char *title, int min_len, int max_len, int digits_on
 // A toast of the mod's own (kind "info", "warning", "error"), drawn with the launcher's ones in the same card; any
 // thread. 1: it will show; 0: no in-game toasts on this runtime now (the caller has logged it).
 int ingame_toast(const char *kind, const char *title, const char *body);
+
+// Another drawing that shares the mod's one overlay entry (overlay_set takes one drawing per plugin): the Infinity
+// Account overlay (ui/account.c). Each frame draw(o) runs first, on the present thread; it returns -1 while it has
+// nothing open, else the overlay_capture flags it wants (MKW_CAPTURE_*), and the frame is then its alone. Before
+// ingame_install or after it, any thread.
+void ingame_set_guest(int (*draw)(const struct MkwOverlay *o));
+// The drawing on now, for the guest (any thread). 0: this runtime has no overlay drawing, or it faulted.
+int ingame_guest_show(void);
 
 #ifdef __cplusplus
 }

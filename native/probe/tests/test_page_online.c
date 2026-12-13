@@ -4,7 +4,7 @@
 //
 //   python native/probe/build_plugin.py --test-ui        (also part of --test on Linux)
 //
-//   - Status in the start screen: each network with nothing set up, no server, no gamertag, no consent, ready;
+//   - Status in the start screen: a play_on=nextendo left by 2.0.6 or older, no server, no gamertag, no consent, ready;
 //   - Status in the game, a snapshot per seat state: none, in line (the toast replaced in place as the line moves),
 //     seated (with and without a room), refused (the server's code in the page's words), not reachable, given back;
 //   - the hacks card, there and gone;
@@ -16,7 +16,7 @@
 
 #include "../src/online/core.h"
 #include "../src/online/friendsvc.h"
-#include "../src/online/nextendo_auth.h"
+#include "../src/online/datadir.h"
 #include "../src/plat.h"
 #include "../src/ui/page_online.h"
 #include "../src/ui/ui.h"
@@ -37,7 +37,7 @@ static char g_host[64];
     } while (0)
 
 static int build(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 0, g_text, sizeof g_text); }
-static void ready(void) {   // the settings read by the core and by the other network's service
+static void ready(void) {   // the settings read by the core
     for (uint64_t until = plat_ms() + 20000; plat_ms() < until; plat_sleep_ms(2)) {
         build();
         if (!strstr(g_text, "busy \"Reading...\"")) return;
@@ -64,22 +64,24 @@ int main(int argc, char **argv) {
     }
     const char *server = argv[1];
     snprintf(g_host, sizeof g_host, "%s", server + 7);
-    nextendo_auth_set_origin("http://127.0.0.1:9");   // never the real provider
-    nextendo_auth_set_data_dir(argv[2]);
+    mkwmp_data_dir_set(argv[2]);   // never the user's own files
     friendsvc_set_pace(20, 100);
     char want[4096];
 
-    // ---- the start screen. PLAY goes to Nextendo Network (chosen: unset means MKWMP), nobody is signed in
+    // ---- the start screen. A player who chose the retired Nextendo provider (2.0.6 or older): Infinity, no server yet
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
     fake_ui_setting("play_on", "nextendo");
+    fake_ui_setting("nx_pid", "1800000001");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     assert(fake_ui_has(MKW_UI_TAB, "online") && fake_ui_has(MKW_UI_NAV_ITEM, "online/status") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/friends") && fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice"));
     ready();
-    expect_status("card on.network \"Nextendo Network\" \"Not linked. Link a Nextendo account from Mods > MKWRecompMP > Options > Profile.\" icon=globe warn\n"
-                  "text dim \"Online play goes to Nextendo Network. No MKWRecompMP server is contacted.\"\n");
-    // a seat told while the game goes to the other network is not shown; the hacks card is
+    expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Servers.\" icon=globe warn\n");
+    // the one-time cleanup on the core's worker: the provider's settings go, play_on is Infinity's
+    for (int i = 0; i < 5000 && !fake_ui_setting_is("play_on", "mkwmp"); i++) plat_sleep_ms(2);
+    assert(fake_ui_setting_is("play_on", "mkwmp") && fake_ui_setting_is("nx_pid", ""));
+    // the hacks card
     mkwmp_online_hacks("Turbo is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks, then choose Online Play again.");
     build();
     assert(strstr(g_text, "card on.hacks \"Online play is off\" \"Turbo is on: online play is off while mkw-recomp's hacks are on. Turn it "
@@ -123,7 +125,7 @@ int main(int argc, char **argv) {
     mkwmp_online_seat(NULL);
     assert(!strstr(g_text, "cannot change them while it runs"));
     assert(fake_ui_close() == 1);
-    printf("status (start screen): each network with nothing set up, no server, no gamertag, no consent, ready\n");
+    printf("status (start screen): a Nextendo player moved to Infinity, no server, no gamertag, no consent, ready\n");
 
     // ---- the game: a snapshot per seat state
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);

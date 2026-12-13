@@ -78,12 +78,10 @@ void swkbd_write_answer(uint64_t *str, int utf8, const char *text) {
     u[n] = 0;
 }
 
-int swkbd_digits_only(const SwkbdCode *r, int nextendo, int force) {
-    if (force == 1) return 1;
+int swkbd_digits_only(const SwkbdCode *r, int force) {
     if (force == 2) return r->numeric;
-    // the game asks for its Room ID as a download code (letters and digits) whatever the server: an MKWMP server's are six
-    // digits (the number pad), Nextendo's have letters ("2AL01P": the keyboard)
-    return r->numeric || !nextendo;
+    // the game asks for its Room ID as a download code (letters and digits): an MKWMP server's are six digits (the pad)
+    return 1;
 }
 
 // Result ShowKeyboard(String *out, const ShowKeyboardArg &arg); String = {pointer, byte size}
@@ -99,7 +97,7 @@ static void ov_show_keyboard(Cpu *c) {
         g_stock(c);
         return;
     }
-    const int digits = swkbd_digits_only(&req, mkwmp_config_nextendo(), g_force);
+    const int digits = swkbd_digits_only(&req, g_force);
     char text[80];
     int away = g_rt.core_away ? g_rt.core_away() : 0;   // the other guest threads run on while the player types
     const int r = ingame_text_entry(req.prompt, req.min, req.max, digits, text, sizeof text);
@@ -147,8 +145,8 @@ static void read_answer(const uint64_t *str, int utf8, char *out, size_t cap) {
 
 // Native mode ("ui" extension): mkw-recomp's native overlay draws the game's entry with its UI kit (our on-screen
 // keyboard, kit_layers.cpp), but opens it as the number pad for every code of at most 12 characters (swkbd_sdl.c
-// wants_keypad: the download-code bit). For a code on Nextendo, whose Room IDs have letters, the bit is cleared for
-// this one call so the kit opens its keyboard with letters; the answer is then made a code (A-Z 0-9, upper case).
+// wants_keypad: the download-code bit). With MKWMP_CODE_KEYS=letters the bit is cleared for this one call so the kit
+// opens its keyboard with letters; the answer is then made a code (A-Z 0-9, upper case).
 static void ov_relay_keyboard(Cpu *c) {
     if (!probe_online()) {   // offline: the game's own keyboard (Room IDs are typed online)
         g_stock(c);
@@ -157,7 +155,7 @@ static void ov_relay_keyboard(Cpu *c) {
     uint64_t *str = (uint64_t *)(uintptr_t)c->x[0];
     uint8_t *arg = (uint8_t *)(uintptr_t)c->x[1];
     SwkbdCode req;
-    if (!str || !arg || !swkbd_read_request(arg, &req) || swkbd_digits_only(&req, mkwmp_config_nextendo(), g_force)) {
+    if (!str || !arg || !swkbd_read_request(arg, &req) || swkbd_digits_only(&req, g_force)) {
         g_stock(c);
         return;
     }
@@ -207,12 +205,12 @@ int swkbd_install(void) {
         g_rt.override(kShowKeyboard, ov_relay_keyboard);
         mkwmp_log("keyboard: the game's codes (Room ID) on mkw-recomp's own entry: the number pad%s",
                   g_force == 2 ? ", the keyboard with letters for a code (MKWMP_CODE_KEYS=letters)"
-                  : " on MKWRecompMP servers, the keyboard with letters on Nextendo");
+                  : "");
         return 1;
     }
     g_rt.override(kShowKeyboard, ov_show_keyboard);
     mkwmp_log("keyboard: the game's codes (Room ID) are typed on the overlay: the number pad%s",
               g_force == 1 ? " (MKWMP_CODE_KEYS=digits)" : g_force == 2 ? ", letters only for a code (MKWMP_CODE_KEYS=letters)"
-              : " on MKWRecompMP servers, the keyboard with letters on Nextendo");
+              : "");
     return 1;
 }

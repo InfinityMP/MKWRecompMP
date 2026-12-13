@@ -6,7 +6,7 @@
 //   python native/probe/build_plugin.py --test-ui        (also part of --test on Linux)
 //
 //   - the lobby: a port of the launcher's CurrentLobby tests (who is in it now, a rename within the session, "left",
-//     another network, the caps of a roster, the cheat checks' flags once per rule and race, the report's text);
+//     another server, the caps of a roster, the cheat checks' flags once per rule and race, the report's text);
 //   - the saved races: a port of the launcher's RaceHistory tests with an injected clock (a race per match, only the
 //     last 5, gone at 48 hours on write, at start and on read, a file that is not one, what is wrong in a file, a
 //     file the launcher wrote (v2), a file that cannot be written, the folder used before);
@@ -20,7 +20,7 @@
 #include "../src/online/core.h"
 #include "../src/online/friendsvc.h"
 #include "../src/online/lobby.h"
-#include "../src/online/nextendo_auth.h"
+#include "../src/online/datadir.h"
 #include "../src/online/races.h"
 #include "../src/online/report.h"
 #include "../src/plat.h"
@@ -83,15 +83,15 @@ static RacePlayerHistory H;
 
 #define APPLY(event, net, ...) \
     apply_((event), net, (LobbyRow[]){__VA_ARGS__}, (int)(sizeof((LobbyRow[]){__VA_ARGS__}) / sizeof(LobbyRow)))
-static LobbyOutcome apply_(int event, int nextendo, const char *server, const LobbyRow *rows, int n) {
+static LobbyOutcome apply_(int event, const char *server, const LobbyRow *rows, int n) {
     LobbyOutcome o;
-    lobby_apply(event, rows, n, nextendo, server, &o);
+    lobby_apply(event, rows, n, server, &o);
     return o;
 }
-#define NX 1, "nextendo.network"
-#define MK 0, "mkw.example.net"
-#define MK_CASE 0, "MKW.example.NET"
-static LobbyOutcome left(int nextendo, const char *server) { return apply_(LOBBY_EV_LEFT, nextendo, server, NULL, 0); }
+#define NX "other.example.net"
+#define MK "mkw.example.net"
+#define MK_CASE "MKW.example.NET"
+static LobbyOutcome left(const char *server) { return apply_(LOBBY_EV_LEFT, server, NULL, 0); }
 static const LobbyMember *member(const char *id) { return lobby_member(id, &M) ? &M : NULL; }
 
 // ---- text, ids, times
@@ -140,7 +140,7 @@ static void test_lobby(void) {
     LobbyOutcome first = APPLY(LOBBY_EV_CHANGE, NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
     assert(first.changed && first.started && !first.ended && !first.match && first.members == 2);
     lobby_view(&LV);
-    assert(LV.in_lobby && LV.nextendo && !strcmp(LV.server, "nextendo.network") && LV.n == 2);
+    assert(LV.in_lobby && !strcmp(LV.server, "other.example.net") && LV.n == 2);
     assert(!strcmp(LV.members[0].id, "p1") && !strcmp(LV.members[0].uid, Ana) && !strcmp(LV.members[0].name, "Ana") &&
            LV.members[0].local && !lobby_renamed(&LV.members[0]));
     assert(!strcmp(LV.members[1].id, "p2") && !strcmp(LV.members[1].uid, Cheat) && !strcmp(LV.members[1].name, "Turbo") &&
@@ -203,7 +203,7 @@ static void test_lobby(void) {
     assert(!APPLY(LOBBY_EV_CHANGE, MK_CASE, {Ana, "Ana", 1}, {Cheat, "xX_Drift_Xx", 0}).changed);
     LobbyOutcome moved = APPLY(LOBBY_EV_CHANGE, NX, {Ana, "Ana", 1}, {Cheat, "Other", 0});
     lobby_view(&LV);
-    assert(moved.started && moved.ended && moved.n_renames == 0 && LV.nextendo && !lobby_renamed(member("p2")));
+    assert(moved.started && moved.ended && moved.n_renames == 0 && !strcmp(LV.server, NX) && !lobby_renamed(member("p2")));
     assert(lobby_end() && !lobby_end());
     lobby_view(&LV);
     assert(LV.n == 0 && !LV.in_lobby);
@@ -281,7 +281,7 @@ static void test_lobby_report(void) {
     snprintf(want, sizeof want, "Player ID: %s\n", Cheat);
     HAS(want);
     HAS("Name shown now: \"xX_Drift_Xx\"\n");
-    HAS("Network: Nextendo Network (nextendo.network)\n");
+    HAS("Network: MKWRecompMP server other.example.net\n");
     HAS("Mod: MKWRecompMP 1.7.0\n");
     HAS("in this online session (2):\n- \"Turbo\": first seen 2026-11-27 12:00:00 UTC\n- \"xX_Drift_Xx\": first seen 2026-11-27 12:02:00 UTC\n");
     assert(!strstr(g_text, Ana));   // nobody else is in it
@@ -290,7 +290,7 @@ static void test_lobby_report(void) {
     EXPECT_TEXT(g_text, want);
     assert(lobby_report_brief(&M, 20, g_text, sizeof g_text) == 20);
     char network[300];
-    lobby_network_text(0, "mkw.example.net", network, sizeof network);
+    lobby_network_text("mkw.example.net", network, sizeof network);
     assert(!strcmp(network, "MKWRecompMP server mkw.example.net"));
     lobby_end();
     g_now -= 2 * MIN;
@@ -357,7 +357,7 @@ static void test_race_per_match(void) {
     assert(read_races(&dropped) == 2 && dropped == 0 && RL.n == 2 && RL.loaded);
     assert(!strcmp(RL.races[0].key, "7_2_0_12_ab") && !strcmp(RL.races[1].key, "7_1_0_12_ab"));   // newest first
     assert(RL.races[0].time == t0 + 9 * MIN && RL.races[1].time == t0 + 3 * MIN);
-    for (int i = 0; i < 2; i++) assert(RL.races[i].nextendo && !strcmp(RL.races[i].server, "nextendo.network"));
+    for (int i = 0; i < 2; i++) assert(!strcmp(RL.races[i].server, "other.example.net"));
     // this console's player first; the same id, two names in that session: flagged, with when each was first seen
     const Race *newest = &RL.races[0];
     assert(newest->n == 2 && !strcmp(newest->players[0].uid, Ana) && newest->players[0].local &&
@@ -381,12 +381,12 @@ static void test_race_per_match(void) {
     assert(races_player(&RL, Cheat, &H));
     races_report_text(&RL, &H, "1.7.0", g_text, sizeof g_text);
     char want[400];
-    snprintf(want, sizeof want, "Player ID: %s\nNetwork: Nextendo Network (nextendo.network)\nMod: MKWRecompMP 1.7.0\n", Cheat);
+    snprintf(want, sizeof want, "Player ID: %s\nNetwork: MKWRecompMP server other.example.net\nMod: MKWRecompMP 1.7.0\n", Cheat);
     HAS(want);
     HAS("Names shown under this Player ID (2):\n- \"Turbo\": first seen 2026-11-27 12:00:00 UTC, last seen 2026-11-27 12:03:00 UTC\n"
         "- \"xX_Drift_Xx\": first seen 2026-11-27 12:08:00 UTC, last seen 2026-11-27 12:09:00 UTC\n");
-    HAS("Races where this Player ID was seen (2):\n- 2026-11-27 12:09:00 UTC, Nextendo Network (nextendo.network), as \"xX_Drift_Xx\" "
-        "(match key 7_2_0_12_ab)\n- 2026-11-27 12:03:00 UTC, Nextendo Network (nextendo.network), as \"Turbo\" (match key 7_1_0_12_ab)\n");
+    HAS("Races where this Player ID was seen (2):\n- 2026-11-27 12:09:00 UTC, MKWRecompMP server other.example.net, as \"xX_Drift_Xx\" "
+        "(match key 7_2_0_12_ab)\n- 2026-11-27 12:03:00 UTC, MKWRecompMP server other.example.net, as \"Turbo\" (match key 7_1_0_12_ab)\n");
     assert(!strstr(g_text, Ana) && !strstr(g_text, "Rin"));
     snprintf(want, sizeof want, "Player ID %s. Names used: Turbo, xX_Drift_Xx", Cheat);
     races_report_brief(&H, 500, g_text, sizeof g_text);
@@ -421,12 +421,12 @@ static void test_last_5(void) {
     MATCH("", MK, {Ana, "Ana", 1});
     assert(read_races(NULL) == 5 && !RL.races[0].key[0] && !RL.races[1].key[0] && !strcmp(RL.races[2].key, "k6") &&
            !strcmp(RL.races[4].key, "k4"));
-    assert(!RL.races[0].nextendo && !strcmp(RL.races[0].server, "mkw.example.net"));
+    assert(!strcmp(RL.races[0].server, "mkw.example.net"));
     assert(strcmp(RL.races[0].id, RL.races[1].id));    // the same millisecond: two ids
     // the same key on another network is another race
     MATCH("k6", MK, {Ana, "Ana", 1});
-    assert(read_races(NULL) == 5 && !strcmp(RL.races[0].key, "k6") && !RL.races[0].nextendo && !strcmp(RL.races[3].key, "k6") &&
-           RL.races[3].nextendo);
+    assert(read_races(NULL) == 5 && !strcmp(RL.races[0].key, "k6") && !strcmp(RL.races[0].server, MK) && !strcmp(RL.races[3].key, "k6") &&
+           !strcmp(RL.races[3].server, NX));
     printf("races: only the last 5 are kept\n");
 }
 
@@ -487,7 +487,7 @@ static void test_wrong_in_file(void) {
     // a file someone edited: a good race with odd players, and races that are not ones (or no longer)
     int n = snprintf(text, sizeof text,
         "{\"v\":2,\"races\":[\n"
-        " {\"id\":\"r100\",\"time\":\"%s\",\"network\":\"nextendo\",\"server\":\"nextendo.network\",\"key\":\"k\",\n"
+        " {\"id\":\"r100\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"k\",\n"
         "  \"players\":[{\"uid\":\"u2\",\"name\":\"Bo\"},\n"
         "   {\"uid\":\"u1\",\"name\":\"A\\u202E\",\"local\":true,\"names\":[{\"name\":\"A\"},{\"name\":7},{\"name\":\"B\",\"first\":\"x\"},{\"name\":\"A\"}]},\n"
         "   {\"uid\":\"u1\",\"name\":\"dup\"},{\"uid\":5},{\"uid\":\"a\\u0000b\",\"name\":\"control\"},{\"name\":\"no uid\"},\"text\"]},\n"
@@ -497,12 +497,13 @@ static void test_wrong_in_file(void) {
         " {\"id\":\"r100\",\"time\":\"%s\",\"players\":[{\"uid\":\"u9\"}]},\n"
         " {\"id\":\"r103\",\"time\":\"%s\",\"players\":[{\"uid\":\"u1\"}]},\n"
         " {\"id\":\"r104\",\"time\":\"%s\",\"players\":[{\"uid\":\"u1\"}]},\n"
-        " 7]}\n", t1, t0, t0, t0, t3, t2);
+        " {\"id\":\"r105\",\"time\":\"%s\",\"network\":\"nextendo\",\"players\":[{\"uid\":\"u1\"}]},\n"
+        " 7]}\n", t1, t0, t0, t0, t3, t2, t0);
     write_file(text, (size_t)n);
     int dropped;
-    assert(read_races(&dropped) == 1 && dropped == 7);
+    assert(read_races(&dropped) == 1 && dropped == 8);   // r105: a race on the retired Nextendo provider
     const Race *race = &RL.races[0];
-    assert(!strcmp(race->id, "r100") && race->nextendo && !strcmp(race->server, "nextendo.network") && !strcmp(race->key, "k") &&
+    assert(!strcmp(race->id, "r100") && !strcmp(race->server, "other.example.net") && !strcmp(race->key, "k") &&
            race->time == g_now - 1 * HOUR);
     // this console's player first; a name loses what cannot be shown; the name shown is always one of the names
     assert(race->n == 2 && !strcmp(race->players[0].uid, "u1") && !strcmp(race->players[0].name, "A") && race->players[0].local &&
@@ -532,7 +533,7 @@ static void test_launcher_file(void) {
     int dropped;
     assert(read_races(&dropped) == 1 && dropped == 0 && file_there(g_file));
     const Race *race = &RL.races[0];
-    assert(!strcmp(race->id, "r1795780000000") && race->time == 1795780000000ll && !race->nextendo &&
+    assert(!strcmp(race->id, "r1795780000000") && race->time == 1795780000000ll &&
            !strcmp(race->server, "mkw.example.net") && !strcmp(race->key, "7_1_0_12_ab") && race->n == 2);
     assert(!strcmp(race->players[0].uid, Ana) && race->players[0].local && race->players[0].names[0].first == race->time - 400000);
     assert(!strcmp(race->players[1].name, "J\xC3\xB6rg \"x\"") && race->players[1].n_names == 2 && race_renamed(race) == 1);
@@ -576,9 +577,9 @@ static void test_start(void) {
     snprintf(old_file, sizeof old_file, "%s" SEP RACES_FILE, old);
     lobby_time_iso(g_now - 72 * HOUR, t3), lobby_time_iso(g_now - 1 * HOUR, t1), lobby_time_iso(g_now - 2 * HOUR, tn);
     int n = snprintf(text, sizeof text,
-        "{\"v\":2,\"races\":[{\"id\":\"r3\",\"time\":\"%s\",\"network\":\"nextendo\",\"server\":\"nextendo.network\",\"key\":\"old\",\"players\":[{\"uid\":\"u1\"}]},"
-        "{\"id\":\"r2\",\"time\":\"%s\",\"network\":\"nextendo\",\"server\":\"nextendo.network\",\"key\":\"before\",\"players\":[{\"uid\":\"u1\",\"name\":\"Uno\",\"local\":true}]},"
-        "{\"id\":\"r1\",\"time\":\"%s\",\"network\":\"nextendo\",\"server\":\"nextendo.network\",\"key\":\"n2\",\"players\":[{\"uid\":\"u1\"}]}]}",
+        "{\"v\":2,\"races\":[{\"id\":\"r3\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"old\",\"players\":[{\"uid\":\"u1\"}]},"
+        "{\"id\":\"r2\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"before\",\"players\":[{\"uid\":\"u1\",\"name\":\"Uno\",\"local\":true}]},"
+        "{\"id\":\"r1\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"n2\",\"players\":[{\"uid\":\"u1\"}]}]}",
         t3, t1, tn);
     assert(plat_mkdirs(old) && plat_write_private(old_file, text, (size_t)n));
     races_set_folder(g_folder, old);
@@ -621,10 +622,10 @@ static void test_private(void) {
     // the mod's files with the user's data folder as the one used before
     char dir[900], old[900], env[900];
     races_set_folder(NULL, NULL);
-    nextendo_auth_set_data_dir(NULL);
+    mkwmp_data_dir_set(NULL);
     assert(plat_getenv("MKWMP_DATA_DIR", env, sizeof env) && env[0]);   // never the user's own folder in a test
     assert(races_folder(dir, sizeof dir, old, sizeof old) && !strncmp(dir, env, strlen(env)) && strstr(dir, RACES_FOLDER) && !old[0]);
-    nextendo_auth_set_data_dir(g_root);
+    mkwmp_data_dir_set(g_root);
     printf("races: its paths are private; the file is under MKWMP_DATA_DIR when that is set\n");
 }
 
@@ -633,11 +634,6 @@ static int build(uint32_t kind, const char *id, int opened) { return fake_ui_bui
 #define LOBBY(opened) build(MKW_UI_NAV_ITEM, "online/lobby", (opened))
 #define RACES(opened) build(MKW_UI_NAV_ITEM, "online/races", (opened))
 #define PAGE(id, opened) build(MKW_UI_PAGE, (id), (opened))
-static int nx_loaded(void) {
-    NxView v;
-    nextendo_view(&v);
-    return v.loaded;
-}
 static int account_read(void) {
     OnlineSnapshot s;
     online_core_snapshot(&s);
@@ -674,13 +670,12 @@ static void test_pages(void) {
     lobby_set_clock(NULL), races_set_clock(NULL);      // the pages run on the system's clock
     races_set_folder(g_folder, NULL);
 
-    // ---- PLAY goes to the other network (chosen: unset means MKWMP): the lobby's entry says so, nothing to report to
+    // ---- the default server, no gamertag: the lobby's entry names the server, nothing to report to
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
-    fake_ui_setting("play_on", "nextendo");
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
     assert(fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") && fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_PAGE, "player") &&
            fake_ui_has(MKW_UI_PAGE, "race") && fake_ui_has(MKW_UI_PAGE, "report") && fake_ui_refusals() == 0);
-    WAIT(nx_loaded() && account_read());
+    WAIT(account_read());
     assert(LOBBY(1) == 2);
     EXPECT_TEXT(g_text, "section \"Current Lobby\"\n"
                         "text dim \"You're not in an online lobby. While you play online, the players in your lobby are listed here.\"\n");
@@ -691,18 +686,19 @@ static void test_pages(void) {
                         "list_begin rc.list \"No online races in the last 48 hours. The players of your next online races will be listed here.\"\n"
                         "list_end\n");
     PAGE("report", 1);
-    HAS("text normal \"On Nextendo Network a report goes to Nextendo's staff");
+    HAS("text warn \"Register your gamertag and accept the server's privacy policy to report a player");
     PAGE("player", 1);
     HAS("section \"Player\"\n");
     PAGE("race", 1);
     HAS("text warn \"This race is no longer saved on this device. Only the last 5 races are kept, for 48 hours.\"\n");
-    // a lobby there: named as that network's, and nobody can be reported to a server's host
+    // a lobby there: named as the server's, and nobody can be reported to its host without a gamertag
     ROSTER(ROSTER_EV_CHANGE, "", {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
     LOBBY(0);
-    HAS("text dim \"Nextendo Network\"\nsection \"PLAYERS" DOT "2\"\n");
+    HAS("text dim \"MKWRecompMP server" DOT);
+    HAS("\"\nsection \"PLAYERS" DOT "2\"\n");
     assert(!strstr(g_text, "lb.report"));
     lobby_view(&LV);
-    assert(LV.nextendo && !strcmp(LV.server, "nextendo.network") && !mkwmp_can_report_to_host(LV.nextendo, LV.server, "Turbo", 0));
+    assert(LV.server[0] && !mkwmp_can_report_to_host(LV.server, "Turbo", 0));
     fake_ui_press("lb.p2");
     LOBBY(0);
     assert(!strcmp(fake_ui_opened(), "player"));
@@ -738,7 +734,7 @@ static void test_pages(void) {
         assert(plat_http("POST", url, NULL, "{\"accept\":[\"Luz\"]}", out, sizeof out, 5000).status == 204);
     }
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
-    WAIT(nx_loaded() && account_read());
+    WAIT(account_read());
     char base[256], token[160];
     WAIT(friendsvc_presence(base, sizeof base, token, sizeof token));
     assert(LOBBY(1) == 3);
@@ -791,11 +787,10 @@ static void test_pages(void) {
     // Report to the Server's Host: a name the server can know, someone else, met on this very server
     HAS("button pl.report \"Report to the Server's Host\" primary\n");
     lobby_view(&LV);
-    assert(!LV.nextendo && !strcmp(LV.server, host));
-    assert(mkwmp_can_report_to_host(0, host, "Rafa", 0) && !mkwmp_can_report_to_host(0, host, "Rafa", 1) &&
-           !mkwmp_can_report_to_host(1, host, "Rafa", 0) && !mkwmp_can_report_to_host(0, "other.example", "Rafa", 0) &&
-           !mkwmp_can_report_to_host(0, host, "luz", 0) && !mkwmp_can_report_to_host(0, host, "no name", 0) &&
-           !mkwmp_can_report_to_host(0, host, "", 0));
+    assert(!strcmp(LV.server, host));
+    assert(mkwmp_can_report_to_host(host, "Rafa", 0) && !mkwmp_can_report_to_host(host, "Rafa", 1) &&
+           !mkwmp_can_report_to_host("other.example", "Rafa", 0) && !mkwmp_can_report_to_host(host, "luz", 0) &&
+           !mkwmp_can_report_to_host(host, "no name", 0) && !mkwmp_can_report_to_host(host, "", 0));
     // this console's own player: no report of any kind
     fake_ui_press("lb.p2");
     LOBBY(0);
@@ -887,7 +882,7 @@ static void test_pages(void) {
     assert(file_there(g_file));
     static RaceList shown;
     races_cached(&shown);
-    assert(shown.n == 1 && !strcmp(shown.races[0].key, "7_1_0_12_ab") && !shown.races[0].nextendo && !strcmp(shown.races[0].server, host));
+    assert(shown.n == 1 && !strcmp(shown.races[0].key, "7_1_0_12_ab") && !strcmp(shown.races[0].server, host));
     char item[64], at[28];
     lobby_time_text(shown.races[0].time, at);
     snprintf(item, sizeof item, "rc.%s", shown.races[0].id);
@@ -966,8 +961,7 @@ int main(int argc, char **argv) {
     }
     g_server = argv[1];
     snprintf(g_root, sizeof g_root, "%s", argv[2]);
-    nextendo_auth_set_origin("http://127.0.0.1:9");   // never the real provider
-    nextendo_auth_set_data_dir(argv[2]);
+    mkwmp_data_dir_set(argv[2]);   // never the user's own files
     friendsvc_set_pace(20, 100);
     assert(lobby_time_parse("2026-11-27T12:00:00Z", &g_now));
     lobby_set_clock(test_clock);

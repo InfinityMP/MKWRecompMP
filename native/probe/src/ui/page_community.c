@@ -3,6 +3,7 @@
 #include "page_community.h"
 
 #include "canvas.h"
+#include "discord_link.h"
 #include "stb_image.h"
 
 #include "../online/core.h"
@@ -27,6 +28,7 @@ static const struct {
 };
 MKWMP_STR_TABLE(kCommunity, kCommunityEn)
 #define kCommunity (*kCommunity_get_())
+#define kLink (*mkwmp_discord_link_texts())
 
 enum { FILE_MAX = 2 << 20, SIDE_MAX = 2048, BANNER_H = 230, BANNER_POPUP_H = 150 };
 enum { DUE_UNKNOWN, DUE_YES, DUE_NO };
@@ -257,6 +259,27 @@ static void build(const MkwUiBuilder *b, void *user) {
     b->text(b, MKW_UI_TONE_DIM, "discord.gg/8G8DEZ9Ukr");
 }
 
+// The page "discord-link": the banner, why, Join (the server, where #my-account is) and Not now.
+static void build_link(const MkwUiBuilder *b, void *user) {
+    (void)user;
+    if (!ui_builder_ok(b)) return;
+    if (b->opened || !plat_load(&g_loading)) load_pictures();
+    b->canvas(b, "dl.banner", 0, ui_has_popup() ? BANNER_POPUP_H : BANNER_H, draw_banner, NULL);
+    b->spacer(b, 4);
+    b->section(b, kLink.heading);
+    b->text(b, MKW_UI_TONE_NORMAL, kLink.text);
+    b->spacer(b, 4);
+    b->text(b, MKW_UI_TONE_WARN, kLink.expiry);
+    b->spacer(b, 12);
+    if (b->button(b, "dl.join", kCommunity.join, MKW_UI_BUTTON_PRIMARY)) {
+        ui_open_url(MKWMP_COMMUNITY_URL);
+        drawer_done(b);
+    }
+    if (b->button(b, "dl.later", kCommunity.later, MKW_UI_BUTTON_NORMAL)) drawer_done(b);
+    b->spacer(b, 8);
+    b->text(b, MKW_UI_TONE_DIM, "discord.gg/8G8DEZ9Ukr");
+}
+
 // ---- Infinity: the first entry of the sidebars of Mods > MKWMP > Options and of the overlay's tab Online, never the one
 // the page opens on. A runtime with MkwUiApi.popup also reads MkwUiPage.start_entry, which pages.c sets (Profile,
 // Status): the entry is never hidden there. Before it, a runtime opens a sidebar page on its first entry that is not
@@ -289,6 +312,8 @@ static void register_entries(uint32_t logo) {
     MkwUiIcon icon = logo ? (MkwUiIcon){.kind = MKW_UI_ICON_TEXTURE, .texture = logo} : ui_icon("friends");
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "community", UI_TITLE(kCommunityEn.title), .build = build,
                         .user = (void *)1, .present = MKW_UI_PRESENT_DRAWER, .icon = icon});
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "discord-link", UI_TITLE(mkwmp_discord_link_en.title), .build = build_link,
+                        .present = MKW_UI_PRESENT_DRAWER, .icon = icon});
     for (int i = 0; i < SPOTS; i++) register_nav(&g_spots[i], plat_load(&g_spots[i].hidden));
 }
 
@@ -312,12 +337,13 @@ void mkwmp_community_online_build(const MkwUiBuilder *b, void *user) {
 enum { OPEN_AFTER_MS = 400 };
 static void (*g_menu_open)(int);
 static uint64_t g_open_at;
+static const char *volatile g_open_page = "community";   // the drawer the watcher opens over the tab Online
 
 void mkwmp_community_set_menu_open(void (*menu_open)(int open)) { g_menu_open = menu_open; }
 
 static void open_pages(void) {
     ui_open("online");   // the overlay's tab Online, the invitation over it
-    ui_open("community");
+    ui_open(__atomic_load_n(&g_open_page, __ATOMIC_SEQ_CST));
 }
 
 static void watch(void *arg) {
@@ -328,7 +354,7 @@ static void watch(void *arg) {
         uint64_t open_at = __atomic_load_n(&g_open_at, __ATOMIC_SEQ_CST);
         if (open_at && plat_ms() >= open_at && __atomic_compare_exchange_n(&g_open_at, &open_at, 0, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
             open_pages();
-            online_core_log("community: the Discord invitation opened over the game");   // here: never on the game's thread
+            online_core_log("community: %s opened over the game", __atomic_load_n(&g_open_page, __ATOMIC_SEQ_CST));   // never on the game's thread
         }
         for (int i = 0; i < SPOTS; i++) {
             NavSpot *s = &g_spots[i];
@@ -355,26 +381,52 @@ static void start_watcher(void) {
     online_core_on_stop(stop_watcher);
 }
 
+// page_id as a popup (a runtime with popups: over the game too, its overlay comes and goes with it), else as a drawer:
+// in the game over the runtime's menu, which the watcher opens the pages over once it is up.
+static void show_page(const char *page_id) {
+    if (ui_popup(page_id)) return;
+    __atomic_store_n(&g_open_page, page_id, __ATOMIC_SEQ_CST);
+    void (*menu_open)(int) = g_menu_open;
+    if (menu_open && mkwmp_ui_host() == MKW_UI_HOST_GAME && g_watcher) {
+        menu_open(1);   // the runtime's menu over the game, as F1; the watcher asks for the pages once it is up
+        __atomic_store_n(&g_open_at, plat_ms() + OPEN_AFTER_MS, __ATOMIC_SEQ_CST);
+    } else if (!strcmp(page_id, "community")) {
+        open_pages();
+    } else {
+        ui_open(page_id);   // the start screen: over the page the player is on
+    }
+}
+
 int mkwmp_community_invite_once(void) {
     int32_t due = DUE_YES;
     if (!__atomic_compare_exchange_n(&g_due, &due, DUE_NO, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) return 0;
     online_core_post(job_seen, NULL);   // the setting is written on the worker, never on the caller's thread
     load_pictures();
-    if (ui_popup("community")) return 1;   // a runtime with popups: over the game too, its overlay comes and goes with it
-    void (*menu_open)(int) = g_menu_open;
-    if (menu_open && mkwmp_ui_host() == MKW_UI_HOST_GAME && g_watcher) {
-        menu_open(1);   // the runtime's menu over the game, as F1; the watcher asks for the pages once it is up
-        __atomic_store_n(&g_open_at, plat_ms() + OPEN_AFTER_MS, __ATOMIC_SEQ_CST);
-    } else {
-        open_pages();
-    }
+    show_page("community");
     return 1;
 }
+
+// DISCORD_REQUIRED (online_core_on_discord_required): any thread, returns at once. The account's pages, the friends
+// service (every minute while refused) and the seat all say it: the page shows at most once every LINK_EVERY_MS.
+enum { LINK_EVERY_MS = 5 * 60 * 1000 };
+static uint64_t g_link_at;
+static int32_t g_link_shown;
+static void discord_required(void) {
+    uint64_t now = plat_ms(), at = __atomic_load_n(&g_link_at, __ATOMIC_SEQ_CST);
+    if (plat_load(&g_link_shown) && now - at < LINK_EVERY_MS) return;
+    if (!__atomic_compare_exchange_n(&g_link_at, &at, now, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) return;
+    plat_store(&g_link_shown, 1);
+    load_pictures();
+    show_page("discord-link");
+}
+
+int mkwmp_discord_link_shown(void) { return plat_load(&g_link_shown); }
 
 int mkwmp_page_community_register(void) {
     for (int i = 0; i < SPOTS; i++) plat_store(&g_spots[i].hidden, 1);
     register_entries(plat_load(&g_logo));
     start_watcher();
+    online_core_on_discord_required(discord_required);
     online_core_post(job_read, NULL);
     load_pictures();   // the logo is the sidebar entry's icon: read once, on the worker
     return 1;

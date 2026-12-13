@@ -15,10 +15,9 @@
 
 #include "../online/account.h"
 #include "../online/core.h"
-#include "../online/nextendo_auth.h"
 #include "../online/servers.h"
 #include "../online/voicedev.h"
-#include "page_nextendo.h"
+#include "discord_link.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -39,7 +38,7 @@ enum {
     S_CONSENT_WITHDRAWN,
     S_E_NAME_RULE, S_E_PIN_RULE, S_E_NO_SERVER, S_E_NO_ACCOUNT, S_E_IN_GAME, S_E_BUSY, S_E_NAME_TAKEN,
     S_E_NAME_RESERVED, S_E_EXPIRED_TAKEN, S_E_PIN_WRONG, S_E_NOT_REGISTERED, S_E_BANNED, S_E_RATE_LIMITED,
-    S_E_NAME_IN_USE, S_E_PRIVACY_REQUIRED, S_E_PRIVACY_VERSION, S_E_SIGNED_OUT, S_E_UNREACHABLE, S_E_BAD_ANSWER,
+    S_E_NAME_IN_USE, S_E_PRIVACY_REQUIRED, S_E_PRIVACY_VERSION, S_E_DISCORD_REQUIRED, S_E_SIGNED_OUT, S_E_UNREACHABLE, S_E_BAD_ANSWER,
     S_E_SERVER, S_E_REFUSED, S_E_NOT_SAVED, S_E_PIN_NOT_SAVED, S_E_CONSENT_NOT_STORED,
     S_COUNT
 };
@@ -129,7 +128,13 @@ static const char *const kEn[S_COUNT] = {
     [S_E_CONSENT_NOT_STORED] = K("profile.e_consent_not_stored", "The server could not store your answer: try again."),
 };
 
-static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
+static uint32_t (*volatile g_own_picture)(void);
+void page_profile_set_own_picture(uint32_t (*fn)(void)) { g_own_picture = fn; }
+
+static const char *T(int id) {
+    if (id == S_E_DISCORD_REQUIRED) return mkwmp_discord_link_text();   // the page "discord-link"'s line (page_community.c)
+    return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : "";
+}
 
 static int result_string(int result, int op) {
     switch (result) {
@@ -158,6 +163,7 @@ static int result_string(int result, int op) {
     case ACCOUNT_E_NAME_IN_USE: return S_E_NAME_IN_USE;
     case ACCOUNT_E_PRIVACY_REQUIRED: return S_E_PRIVACY_REQUIRED;
     case ACCOUNT_E_PRIVACY_VERSION: return S_E_PRIVACY_VERSION;
+    case ACCOUNT_E_DISCORD_REQUIRED: return S_E_DISCORD_REQUIRED;
     case ACCOUNT_E_SIGNED_OUT: return S_E_SIGNED_OUT;
     case ACCOUNT_E_UNREACHABLE: return S_E_UNREACHABLE;
     case ACCOUNT_E_BAD_ANSWER: return S_E_BAD_ANSWER;
@@ -256,11 +262,6 @@ static void sent(int queued) { F.local = queued ? 0 : S_E_BUSY; }
 void page_profile_build(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
-    // the provider decides the content: the Nextendo account, or the gamertag and PIN of the MKWMP servers
-    if (nextendo_provider() == NX_PLAY_NEXTENDO) {
-        mkwmp_nextendo_content(b);
-        return;
-    }
     OnlineSnapshot s;
     online_core_snapshot(&s);
     const OnlineAccount *a = &s.acct;
@@ -303,7 +304,9 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
 
     if (has_account && !F.editing) {
         fill(text, sizeof text, T(a->checked ? S_CARD_ON : S_CARD_UNCHECKED), s.name, host, 0, "");
-        MkwUiIcon icon = ui_icon("user");
+        uint32_t (*own)(void) = g_own_picture;
+        uint32_t picture = own ? own() : 0;   // the Discord avatar of a gamertag tied to one (Infinity)
+        MkwUiIcon icon = picture ? (MkwUiIcon){.kind = MKW_UI_ICON_AVATAR, .texture = picture, .name = s.name} : ui_icon("user");
         b->card(b, "profile.card", s.name, text, &icon, a->checked ? MKW_UI_TONE_OK : MKW_UI_TONE_NORMAL);
         // exactly one message line
         if (F.local) b->text(b, MKW_UI_TONE_ERROR, T(F.local));

@@ -8,7 +8,7 @@ The MKWMP launcher's interface was merged into **[mkw-recomp](https://github.com
 from version **1.6.5** on, it no longer starts the game. It only shows how to move over.
 
 Online play now comes as a **mod**: you install mkw-recomp, drop the MKWRecompMP mod into its `mods` folder, and play.
-Everything the launcher did (profile, servers, friends, lobby, voice chat, Nextendo Network) is in the mod's own pages,
+Everything the launcher did (profile, servers, friends, lobby, voice chat) is in the mod's own pages,
 inside mkw-recomp.
 
 ## 1. Before you switch: write down your gamertag and PIN
@@ -22,9 +22,6 @@ the mod registers them again, unless someone else took the gamertag in the meant
 
 Open the MKWMP launcher one last time. Its popup has **Show my gamertag and PIN**: write both down (and the server, if
 you did not play on the default one). The same card shows where your game folder is.
-
-If you played on **Nextendo Network** only, there is nothing to write down: you link your Nextendo account again in
-the mod.
 
 ## 2. Get mkw-recomp 0.1.21 or newer
 
@@ -93,13 +90,10 @@ The mod's pages live in mkw-recomp's **new** interface, which is off by default 
 2. Open **Mods** and make sure **MKWRecompMP** is on. mkw-recomp marks it as a mod with a native plugin (a program of its
    own): it is MKWRecompMP's, the same code the launcher shipped. Restart the game if mkw-recomp asks.
 3. The mod's welcome takes you through the rest, once:
-   - **Network**: **Infinity** is the default: MKWRecompMP's servers, with a gamertag and a PIN. To play on **Nextendo
-     Network** instead, choose it and link your Nextendo account, and you are done. On Infinity, go on with:
+   - **Server**: **Infinity**, MKWRecompMP's servers, with a gamertag and a PIN;
    - **Profile**: choose **I already have a PIN for this gamertag** and enter the gamertag and PIN you wrote down
      (or **Paste** them, on Windows; new players register a gamertag and get their PIN here);
    - **Privacy**: confirm you are 18 or older and accept the privacy policy, as in the launcher.
-
-   You can switch between Infinity and Nextendo Network at any time in **Options › Servers**.
 
 Everything is under **Mods › MKWRecompMP › Options** afterwards: Profile, Servers, Privacy, Voice & Camera, Notifications,
 Anti-cheat, About. Friends are on the home screen (the dock, and **Y**).

@@ -65,7 +65,7 @@ struct game_addrs {
     uint64_t cam_ret0;
     uint32_t cam_ret0_words[2];
     uint16_t g_flags4, cam_setup_bit;
-    // nxfriends.c: the friends the game's server names, read from the game's friend manager (Nextendo mode). 0
+    // The game's friend manager (its addresses kept; the mod that read it, for the retired Nextendo provider, is gone). 0
     // fr_tick: off for the build.
     //   fr_vtables: the manager's class and its two subclasses; all three hold the same four functions in slots
     //     fr_slot_changed ("the console's friend list has a friend the manager has not", fr_changed), fr_slot_tick

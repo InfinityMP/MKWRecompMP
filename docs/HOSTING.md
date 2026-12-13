@@ -112,7 +112,7 @@ Players then use `https://mkw.example.net`. The game's own ports (8905, 8906 and
 ### 1.6 Updates, backups, logs
 
 - **Update:** run the script again (no options needed: it remembers them in `/var/lib/mkwmp/deploy.env`). It installs the latest release and keeps gamertags, friends and keys. Restarting the lobby doesn't end running games.
-- **Backup:** `/var/lib/mkwmp` is everything. `registry.db` holds gamertags, PIN hashes and friends; `keys/` is your server's identity (the ticket key, the lobby's certificate, the directory key). For a consistent copy: `systemctl stop mkwmp-seat && tar czf mkwmp-backup.tgz -C /var/lib mkwmp && systemctl start mkwmp-seat`. Keep backups private, and delete old ones: they hold your players' data. Vultr also offers automatic VM backups.
+- **Backup:** `/var/lib/mkwmp` is everything. `registry.db` holds gamertags, PIN hashes and friends; `vr.db` (the lobby's) every player's VR; `keys/` is your server's identity (the ticket key, the lobby's certificate, the directory key). For a consistent copy: `systemctl stop mkwmp-seat && tar czf mkwmp-backup.tgz -C /var/lib mkwmp && systemctl start mkwmp-seat`. Keep backups private, and delete old ones: they hold your players' data. Vultr also offers automatic VM backups.
 - **Logs:** `journalctl -u mkwmp-seat -u mkwmp-lobby -f` (kept 7 days).
 - **Admin** (gamertags, reports): `sudo -u mkwmp /opt/mkwmp/bin/server admin list --config /var/lib/mkwmp/server.toml`, and the other `admin` commands in section 3.
 
@@ -138,7 +138,8 @@ Download `mkwmp-server-<version>.zip` from the [latest release](https://github.c
    - `keys/`: the ticket signing key, the lobby's tokens, and the lobby's TLS certificate (self-signed, for the host names the game asks for);
    - `host.toml`: your settings;
    - `server.toml`: the config written from them;
-   - `registry.db`: gamertags, PIN hashes, friends and voice-chat and camera reports.
+   - `registry.db`: gamertags, PIN hashes, friends and voice-chat and camera reports;
+   - `vr.db`: every player's VR, per gamertag and mode (written by the lobby; the shipped `mkwmp-lobby-rs.service` sets `MKWMP_VR_DB=/var/lib/mkwmp/vr.db`, its only writable place under `ProtectSystem=strict`; without it, `server lobby <config>` keeps it next to its config. If the file cannot be opened the lobby logs `ERROR vr store: memory only` and the VR is lost at the next restart).
 3. It runs the seat server and the lobby together until you close it. Later runs reuse `host.toml`; flags change it:
 
        server.exe host --public-ip 203.0.113.7 --name "Friday kart" --capacity 12     (Linux: ./server host ...)

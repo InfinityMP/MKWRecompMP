@@ -1,14 +1,13 @@
 // The first-run welcome, the privacy page and the home card (work package M3 of docs/native-ui/PHASE3-MOD-ONLINE.md:
-// ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension (fake_ui.h), a fake seat server
-// (tests/fake_seat.py) and a fake Nextendo provider (tests/fake_nextendo.py), both on 127.0.0.1. Runs on the host,
-// Windows or Linux, with no runtime and no game, every file under a temporary folder:
+// ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension (fake_ui.h) and a fake seat server
+// (tests/fake_seat.py) on 127.0.0.1. Runs on the host, Windows or Linux, with no runtime and no game, every file under a
+// temporary folder:
 //
-//   python native/probe/build_plugin.py --test-ui        (starts both fakes and runs   test_welcome SEAT NEXTENDO FOLDER)
+//   python native/probe/build_plugin.py --test-ui        (starts the fake and runs   test_welcome SEAT FOLDER)
 //
-//   - first run on MKWMP servers, from "nothing" to "ready": the network, a server by its address, a gamertag whose
+//   - first run on MKWMP servers, from "nothing" to "ready": a server by its address, a gamertag whose
 //     PIN is shown once, the policy read from the server (as a document), the consent, and the welcome step and the
 //     home card following the state (the step DONE and the card hidden at the end);
-//   - first run on Nextendo Network: the sign-in (waiting, cancelled, done) to "ready";
 //   - the player who leaves: the step is never REQUIRED, nothing is changed, the card stays WARN;
 //   - withdrawing the consent (the question, Cancel, the answer) takes the step back; so does a server that has no
 //     consent from this player for its policy; a policy the server does not publish, a runtime without documents;
@@ -20,9 +19,6 @@
 
 #include "../src/online/account.h"
 #include "../src/online/core.h"
-#include "../src/online/nextendo_auth.h"
-#include "../src/online/nx_avatars.h"
-#include "../src/online/nx_json.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
 #include "../src/ui/page_privacy.h"
@@ -37,7 +33,7 @@
 #define DEAD "http://127.0.0.1:9"   // nothing listens there: no beholder, no server
 
 static char g_text[32768];
-static char g_seat[128], g_nextendo[128], g_dir[600];
+static char g_seat[128], g_dir[600];
 
 #define EXPECT_HAS(line)                                                                         \
     do {                                                                                         \
@@ -137,37 +133,6 @@ static void begin(void) {
     assert(snap().account_read);
 }
 
-// ---- the Nextendo side of the test: the "browser"
-static char g_opened[1000];
-static int32_t g_opens;
-static int browser(const char *url) {
-    snprintf(g_opened, sizeof g_opened, "%s", url);
-    plat_inc(&g_opens);
-    return 1;
-}
-static int no_browser(const char *url) {
-    snprintf(g_opened, sizeof g_opened, "%s", url);
-    plat_inc(&g_opens);
-    return 0;
-}
-static char g_body[65536];
-static int get(const char *url) {
-    PlatHttpRequest q = {.method = "GET", .url = url, .timeout_ms = 5000, .no_redirect = 1};
-    return plat_http_ex(&q, g_body, sizeof g_body).status;
-}
-static int browser_goes(const char *how) {
-    char url[1100], back[1100];
-    snprintf(url, sizeof url, "%s&fake=%s", g_opened, how);
-    assert(get(url) == 200 && nxj_str(nxj_get(nxj_value(g_body), "redirect"), back, sizeof back));
-    assert(!strncmp(back, "http://127.0.0.1:", 17));
-    return get(back);
-}
-static NxView view(void) {
-    NxView v;
-    nextendo_view(&v);
-    return v;
-}
-
 // ---- the first run on an MKWMP server, to "ready"
 static void test_mkwmp_first_run(void) {
     char doc[4096];
@@ -179,33 +144,18 @@ static void test_mkwmp_first_run(void) {
     assert(fake_ui_has(MKW_UI_PAGE, "welcome") && fake_ui_has(MKW_UI_PAGE, "privacy") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     assert(!strcmp(card_line(),
-                   "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works "
+                   "home online-setup card \"Set up online play\" \"Pick a server and register a gamertag. Offline play works "
                    "without it.\" icon=globe page=welcome order=-10 tone=warn"));
     assert(fake_ui_count(MKW_UI_HOME_ITEM) >= 1);
 
-    // the network: nothing chosen is MKWMP servers (the default provider); Nextendo is one press away, and back
+    // one provider (Infinity): no choice of network, the server first
     welcome(1);
     EXPECT_HAS("section \"Welcome to MKWRecompMP\"\n");
-    EXPECT_HAS("section \"1. Where do you play online?\"\n");
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [Infinity|Nextendo Network]\n");
-    EXPECT_HAS("section \"2. Pick a server\"\n");
+    EXPECT_NOT("wl.network");
+    EXPECT_NOT("Nextendo");
+    EXPECT_HAS("section \"Pick a server\"\n");
     assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
-    fake_ui_value_int("wl.network", 1);
-    welcome(0);
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Infinity|Nextendo Network]\n");
-    WAIT(setting_is("play_on", "nextendo"));
-    welcome(0);
-    EXPECT_HAS("section \"2. Your Nextendo account\"\n");
-    assert(!fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));   // Privacy is there only while MKWMP is the provider
-    fake_ui_value_int("wl.network", 0);
-    welcome(0);
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [Infinity|Nextendo Network]\n");   // at once, before the settings say so
-    WAIT(setting_is("play_on", "mkwmp"));
-    welcome(0);
-    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
-    EXPECT_HAS("section \"2. Pick a server\"\n");
-    EXPECT_NOT("Nextendo account");
-    EXPECT_NOT("section \"3. Your gamertag\"\n");   // after the server
+    EXPECT_NOT("section \"Your gamertag\"\n");   // after the server
 
     // the server: the beholder is not there, so by its address
     WAIT((welcome(0), strstr(g_text, "list_begin wl.servers \"No server is listed. Type the address of one below.\"\n")));
@@ -221,8 +171,8 @@ static void test_mkwmp_first_run(void) {
     char want[512];
     snprintf(want, sizeof want, "card wl.server \"%s\" \"You play on %s. More servers are in Options > Servers.\" icon=globe ok\n", host, host);
     EXPECT_HAS(want);
-    EXPECT_HAS("section \"3. Your gamertag\"\n");
-    EXPECT_NOT("section \"4. Before you play online\"\n");   // the consent waits for the gamertag
+    EXPECT_HAS("section \"Your gamertag\"\n");
+    EXPECT_NOT("section \"Before you play online\"\n");   // the consent waits for the gamertag
     assert(!step_done());
 
     // the gamertag: a name that is no name, then a free one
@@ -246,7 +196,7 @@ static void test_mkwmp_first_run(void) {
     snprintf(want, sizeof want, "row_action wl.pin \"PIN\" \"%s\"\n", pin);
     EXPECT_HAS(want);                                           // shown once, now
     EXPECT_HAS("button wl.pin_ok \"I Wrote It Down\" primary\n");
-    EXPECT_NOT("section \"4. Before you play online\"\n");      // not before it was written down
+    EXPECT_NOT("section \"Before you play online\"\n");      // not before it was written down
     assert(!step_done());
     press("wl.pin_ok");
     welcome(0);
@@ -255,7 +205,7 @@ static void test_mkwmp_first_run(void) {
     EXPECT_NOT("wl.pin_ok");
 
     // the consent: the text, the policy, the switch
-    EXPECT_HAS("section \"4. Before you play online\"\n");
+    EXPECT_HAS("section \"Before you play online\"\n");
     EXPECT_HAS("text normal \"MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older.\"\n");
     EXPECT_HAS("The server keeps your gamertag, a hash of your PIN, your friends and any report you file.");
     EXPECT_HAS("Voice chat works only in private rooms");
@@ -353,71 +303,6 @@ static void test_mkwmp_first_run(void) {
     printf("welcome: first run on an MKWRecompMP server to ready; privacy page; withdraw; the server's answer wins\n");
 }
 
-// ---- the first run on Nextendo Network
-static void test_nextendo_first_run(void) {
-    nextendo_auth_set_origin(g_nextendo);
-    nextendo_auth_set_data_dir(in_dir("nx-data"));
-    nextendo_auth_set_browser(no_browser);
-    nx_avatars_enable(0);
-    start(MKW_UI_HOST_LAUNCHER, "nextendo");
-    begin();
-    WAIT(view().loaded);
-    assert(!step_done() && !(step_flags() & MKW_UI_WELCOME_REQUIRED));
-    welcome(1);
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Infinity|Nextendo Network]\n");
-    EXPECT_HAS("section \"2. Your Nextendo account\"\n");
-    EXPECT_HAS("text normal \"Link your Nextendo account to race online on Nextendo Network.\"\n");
-    EXPECT_HAS("MKWRecompMP's privacy policy does not apply there");
-    EXPECT_HAS("button wl.nx_signin \"Link Nextendo account\" primary\n");
-    EXPECT_HAS("row_action wl.nx_create \"Create a Nextendo Account\"\n");
-    EXPECT_NOT("section \"2. Pick a server\"");
-    EXPECT_NOT("wl.consent");   // MKWMP's consent is not asked for Nextendo
-    EXPECT_HAS("button wl.later \"Not Now\" normal\n");
-
-    // a sign-in where no browser opens: the address is on the page; cancelled
-    press("wl.nx_signin");
-    WAIT(view().linking && view().link_url[0]);
-    welcome(0);
-    EXPECT_HAS("busy \"Waiting for the browser\"\n");
-    EXPECT_HAS("text normal \"No browser could be opened from here. Open this address in a browser on this device:\"\n");
-    EXPECT_HAS("button wl.nx_cancel \"Cancel\" normal\n");
-    EXPECT_NOT("wl.nx_signin");
-    press("wl.nx_cancel");
-    WAIT(!view().linking);
-    welcome(0);
-    EXPECT_HAS("button wl.nx_signin");
-    assert(!step_done());
-
-    // the real one
-    nextendo_auth_set_browser(browser);
-    int32_t opens = (int32_t)plat_load(&g_opens);
-    press("wl.nx_signin");
-    WAIT(view().linking && plat_load(&g_opens) == opens + 1 && view().browser_opened);
-    welcome(0);
-    EXPECT_HAS("text normal \"Finish linking on the page that opened in your browser.");
-    assert(browser_goes("json") == 200);
-    WAIT(view().linked && !view().linking);
-    WAIT(step_done());
-    WAIT(card_hidden());
-    welcome(0);
-    EXPECT_HAS("card wl.nx_account \"bia\" \"Friend code SW-1111-2222-3333\" icon=user");
-    EXPECT_HAS("card wl.ready \"You are ready to race online.\"");
-    EXPECT_HAS("button wl.done \"Done\" primary\n");
-    EXPECT_NOT("wl.later");
-    assert(mkwmp_welcome_ready() && setting_is("play_on", "nextendo") && setting_none("pin"));
-    // back to MKWMP servers: nothing of it is set up, so the step goes back
-    fake_ui_value_int("wl.network", 0);
-    welcome(0);
-    WAIT(setting_is("play_on", "mkwmp"));
-    WAIT(!step_done());
-    WAIT(!card_hidden());
-    welcome(0);
-    EXPECT_HAS("section \"2. Pick a server\"\n");
-    printf("welcome: first run on Nextendo Network (no browser, cancelled, signed in), back to MKWRecompMP servers\n");
-    nextendo_auth_set_browser(no_browser);
-    mkwmp_ui_stop();
-}
-
 // ---- the player who does not set anything up
 static void test_skip(void) {
     start(MKW_UI_HOST_LAUNCHER, NULL);
@@ -436,11 +321,6 @@ static void test_skip(void) {
     // the card opens the page again
     char page[64];
     assert(fake_ui_activate(MKW_UI_HOME_ITEM, "online-setup", page, sizeof page) && !strcmp(page, "welcome"));
-    // Back out of a half-made choice: MKWMP servers picked, nothing else: still nothing required, nothing saved but the network
-    fake_ui_value_int("wl.network", 0);
-    welcome(0);
-    WAIT(setting_is("play_on", "mkwmp"));
-    assert(setting_none("server") && setting_none("pin") && !step_done());
     mkwmp_ui_stop();
     printf("welcome: leaving at any point keeps the step open, never required, the card WARN\n");
 }
@@ -471,11 +351,10 @@ static void test_set_up_before(void) {
     begin();
     assert(fake_ui_has(MKW_UI_PAGE, "welcome") && fake_ui_has(MKW_UI_PAGE, "privacy"));
     welcome(1);
-    EXPECT_HAS("wl.network");
+    EXPECT_NOT("Online play started with this setup");
     online_core_mark_online();
     welcome(0);
     EXPECT_HAS("text dim \"Online play started with this setup: start the game again to change it.\"\n");
-    EXPECT_NOT("wl.network");
     privacy(1);   // the privacy page is read there too; the consent cannot change while the game runs
     EXPECT_HAS("section \"Privacy Policy\"\n");
     WAIT((privacy(0), strstr(g_text, "document privacy\n")));
@@ -537,20 +416,17 @@ static void test_set_up_before(void) {
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    if (argc != 4 || strncmp(argv[1], "http://127.0.0.1:", 17) || strncmp(argv[2], "http://127.0.0.1:", 17)) {
-        fprintf(stderr, "usage: test_welcome http://127.0.0.1:SEAT http://127.0.0.1:NEXTENDO FOLDER   "
-                        "(tests/fake_seat.py and tests/fake_nextendo.py; build_plugin.py --test-ui starts them)\n");
+    if (argc != 3 || strncmp(argv[1], "http://127.0.0.1:", 17)) {
+        fprintf(stderr, "usage: test_welcome http://127.0.0.1:SEAT FOLDER   (tests/fake_seat.py; build_plugin.py --test-ui starts it)\n");
         return 2;
     }
     snprintf(g_seat, sizeof g_seat, "%s", argv[1]);
-    snprintf(g_nextendo, sizeof g_nextendo, "%s", argv[2]);
-    snprintf(g_dir, sizeof g_dir, "%s", argv[3]);
+    snprintf(g_dir, sizeof g_dir, "%s", argv[2]);
     char home[800];
     snprintf(home, sizeof home, "%s", in_dir("home"));
     assert(plat_mkdirs(home) && plat_mkdirs(in_dir("mod")));
     plat_set_home(home);
     test_mkwmp_first_run();
-    test_nextendo_first_run();
     test_skip();
     test_set_up_before();
     printf("test_welcome: OK\n");

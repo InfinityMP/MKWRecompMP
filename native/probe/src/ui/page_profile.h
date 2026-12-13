@@ -5,6 +5,7 @@
 #include "ui.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 struct OnlineSnapshot;
 
@@ -20,6 +21,8 @@ void page_profile_build(const MkwUiBuilder *b, void *user);
 // server's own words) are still in it: the page fills them in. Pure.
 const char *page_profile_result_text(int result, int op);
 // The same line filled in, into out. Pure.
+// The player's own picture for the card (page_friends.c: their Discord avatar on Infinity), 0: the person icon. UI thread.
+void page_profile_set_own_picture(uint32_t (*fn)(void));
 void page_profile_result_line(int result, int op, const char *name, const char *server, int retry_after,
                               const char *detail, char *out, size_t cap);
 

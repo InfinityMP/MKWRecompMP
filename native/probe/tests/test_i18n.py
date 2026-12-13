@@ -28,7 +28,7 @@ import mod_catalog as m  # noqa: E402
 LOCALES = ["en", "de", "es", "fr", "it", "nl", "pl", "pt-BR", "pt-PT", "tr", "ru", "ja", "ko", "zh-Hans", "zh-Hant"]  # Core/Locales.cs
 NAMES = ["MKWRecompMP", "mkw-recomp", "MKW"]
 # what a mod text keeps as it is, whatever the language
-MOD_NAMES = NAMES + ["Nextendo", "nextendo.network", "mkwmp-voice", "mkwmp-camera", "Discord", "PIN", "SW-1234-5678-9012"]
+MOD_NAMES = NAMES + ["mkwmp-voice", "mkwmp-camera", "Discord", "PIN", "#my-account", "Infinity"]
 # never spelled, in any script: the console maker's name and the game's full name
 NEVER = ["nintendo", "mario kart", "任天堂", "マリオカート", "ニンテンドー",
          "닌텐도", "마리오", "нинтендо", "марио",
@@ -176,7 +176,7 @@ class ModCatalogs(unittest.TestCase):
                 ours = {k for k, o in origin.items() if o == "ours"}
                 self.assertEqual(ours, set(m.read_ours(lang)))          # src/<lang>.json is exactly what is ours
                 self.assertGreater(len(ours), 300)
-                self.assertGreater(len(origin) - len(ours), 300)
+                self.assertGreater(len(origin) - len(ours), 250)   # ~290 since the Nextendo texts went (2.0.7)
                 cat = m.read_catalog(lang)
                 for key, o in origin.items():
                     if o == "launcher":

@@ -18,6 +18,7 @@
 #include "mkw_plugin.h"
 #include "plat.h"
 #include "rtapi.h"   // MKWMP_CFG
+#include "ui/page_account.h"
 
 #include <stdarg.h>
 #include <stddef.h>
@@ -768,6 +769,9 @@ void overlay_install(const MkwPluginApi *api) {
         .page_closed = ingame_page_closed,
         .shortcut = ingame_shortcut,
     };
-    ingame_install(&host);
+    if (ingame_install(&host) != INGAME_NONE) {   // the Account overlay draws through it
+        ingame_set_guest(mkwmp_account_draw);
+        mkwmp_account_install(api, ingame_guest_show);
+    }
     if (!plat_thread_start(overlay_main, NULL)) mkwmp_log("overlay: off: no thread");
 }

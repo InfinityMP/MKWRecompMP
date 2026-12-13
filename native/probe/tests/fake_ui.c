@@ -689,8 +689,7 @@ void fake_ui_reset(uint32_t host, const char *mod_dir) {
     g_url[0] = 0, g_popup[0] = 0, g_popup_asked = 0, g_popup_calls = 0;
     if (g_no_catalogs) F.api.size = offsetof(MkwUiApi, text), F.api.text = NULL, F.api.format = NULL;
     plat_unlock(&g_lock);
-    // the player of the tests chose MKWMP servers, which most pages here are about; Nextendo is the mod's default
-    // provider (nothing chosen): a test of that default clears it (fake_ui_setting("play_on", ""))
+    // the player of the tests plays on MKWMP servers (Infinity), the only provider
     api_setting_set(&F, "play_on", "mkwmp");
 }
 

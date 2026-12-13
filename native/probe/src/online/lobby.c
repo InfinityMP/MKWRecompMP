@@ -16,7 +16,7 @@ typedef struct Known {
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static Known *g_known[LOBBY_PLAYERS_MAX];
-static int g_nknown, g_next_id, g_open, g_nextendo;
+static int g_nknown, g_next_id, g_open;
 static char g_server[LOBBY_SERVER_CAP];
 static LobbyView g_view, g_next;
 static int64_t (*g_clock)(void);
@@ -241,7 +241,7 @@ static void view_copy(LobbyView *to, const LobbyView *from) {
 }
 
 static int view_same(const LobbyView *a, const LobbyView *b) {
-    if (a->in_lobby != b->in_lobby || a->nextendo != b->nextendo || strcmp(a->server, b->server) || a->n != b->n) return 0;
+    if (a->in_lobby != b->in_lobby || strcmp(a->server, b->server) || a->n != b->n) return 0;
     for (int i = 0; i < a->n; i++) {
         const LobbyMember *x = &a->members[i], *y = &b->members[i];
         if (strcmp(x->id, y->id) || strcmp(x->name, y->name) || x->local != y->local || x->n_names != y->n_names ||
@@ -276,7 +276,7 @@ int lobby_end(void) {
     return ended;
 }
 
-void lobby_apply(int event, const LobbyRow *rows, int n, int nextendo, const char *server, LobbyOutcome *out) {
+void lobby_apply(int event, const LobbyRow *rows, int n, const char *server, LobbyOutcome *out) {
     static char uid[LOBBY_UID_CAP + 8];   // g_lock held
     LobbyOutcome o = {0};
     Known *who[LOBBY_MEMBERS_MAX], *loose[LOBBY_MEMBERS_MAX];
@@ -289,7 +289,7 @@ void lobby_apply(int event, const LobbyRow *rows, int n, int nextendo, const cha
         o.changed = o.ended = end_core();
         goto done;
     }
-    if (g_open && (g_nextendo != (nextendo != 0) || !lobby_ci_equal(g_server, server))) o.ended = end_core();   // another network: another session
+    if (g_open && !lobby_ci_equal(g_server, server)) o.ended = end_core();   // another server: another session
     int64_t now = lobby_now_ms();
     for (int r = 0; r < n && rows; r++) {
         // the id as the launcher got it: bytes that are no UTF-8 as '?'; then its rule
@@ -309,7 +309,7 @@ void lobby_apply(int event, const LobbyRow *rows, int n, int nextendo, const cha
         int twice = 0;
         for (int i = 0; i < count; i++) twice |= !strcmp(who[i]->m.uid, uid);
         if (twice) continue;   // said twice: once
-        if (!g_open) g_open = 1, g_nextendo = nextendo != 0, snprintf(g_server, sizeof g_server, "%s", server), o.started = 1;
+        if (!g_open) g_open = 1, snprintf(g_server, sizeof g_server, "%s", server), o.started = 1;
         Known *k_ = known_of(uid);
         if (!k_) {
             k_ = calloc(1, sizeof *k_);
@@ -342,7 +342,7 @@ void lobby_apply(int event, const LobbyRow *rows, int n, int nextendo, const cha
         o.changed = o.ended;
         goto done;
     }
-    g_next.in_lobby = 1, g_next.nextendo = g_nextendo, g_next.n = 0;
+    g_next.in_lobby = 1, g_next.n = 0;
     snprintf(g_next.server, sizeof g_next.server, "%s", g_server);
     for (int pass = 1; pass >= 0; pass--)   // this console's player first
         for (int i = 0; i < count; i++) {
@@ -431,10 +431,9 @@ int lobby_flag(const LobbyFlagIn *f, LobbyMember *out) {
 }
 
 // ---- the report a player copies
-void lobby_network_text(int nextendo, const char *server, char *out, size_t cap) {
+void lobby_network_text(const char *server, char *out, size_t cap) {
     if (!server) server = "";
-    if (nextendo) snprintf(out, cap, server[0] ? "Nextendo Network (%s)" : "Nextendo Network", server);
-    else snprintf(out, cap, server[0] ? "MKWRecompMP server %s" : "MKWRecompMP server", server);
+    snprintf(out, cap, server[0] ? "MKWRecompMP server %s" : "MKWRecompMP server", server);
 }
 
 size_t lobby_report_text(const LobbyView *lobby, const LobbyMember *player, const char *version, int64_t now, char *out,
@@ -442,7 +441,7 @@ size_t lobby_report_text(const LobbyView *lobby, const LobbyMember *player, cons
     Txt t = {out, cap, 0};
     char at[28], network[LOBBY_SERVER_CAP + 32];
     if (cap) out[0] = 0;
-    lobby_network_text(lobby->nextendo, lobby->server, network, sizeof network);
+    lobby_network_text(lobby->server, network, sizeof network);
     lobby_time_text(now, at);
     txt(&t, "MKW online player report (from the MKWRecompMP mod, current lobby)\n");
     txt(&t, "Player ID: %s\n", player->uid);

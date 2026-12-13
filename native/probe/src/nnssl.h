@@ -10,9 +10,8 @@
 // address the probe's name rules give it; its certificate is checked against the session's CA (lobby_ca.h), always,
 // whatever verification the game asks for.
 //
-// Registered by the plugin build only, and only for Nextendo Network: the names add to npln.c's 64 (kRegs), which is
-// all a mkw-recomp before 0.1.15 takes; the plugin API exists from 0.1.15 on, where the table grows. MKWMP servers
-// issue no attachment links yet, so that mode is as it was.
+// Registered by the plugin build only: the names add to npln.c's 64 (kRegs), which is all a mkw-recomp before 0.1.15
+// takes; the plugin API exists from 0.1.15 on, where the table grows. MKWMP servers issue no attachment links yet.
 // MKWMP_NO_GHOST=1 (environment or mkwmp.env) leaves them out.
 #ifndef MKWMP_NNSSL_H
 #define MKWMP_NNSSL_H

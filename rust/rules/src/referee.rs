@@ -11,20 +11,24 @@
 //! - A complete order whose remaining reporters are gone is finalized after [`GRACE_SECS`].
 //! - A player who leaves the lobby mid-match is retired: no report is expected from them and
 //!   their player index is placed after every finisher.
+//! - The final `ratings` are every player's raw rating ([`crate::vr`]). A match of a public lobby whose request says
+//!   `rating_enabled`, in a rated scope, changes them by its final order (retired players tied last) and keeps them;
+//!   any other match (a room's, say) gives everyone the rating they had.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use uuid::Uuid;
 
 use lobby::value::{Document, Fields, Value};
+
+use crate::vr::{self, Store};
 
 pub const REQUEST: &str = "docs/@@RefereeRequest/";
 pub const RESULT: &str = "docs/@@RefereeResult/";
 pub const REPORT: &str = "docs/@@RefereeReport/";
 /// Seconds a complete result waits for the remaining players' reports.
 pub const GRACE_SECS: f64 = 10.0;
-/// Rating shown to every player (no rating changes on community servers).
-pub const RATING: f64 = 3000.0;
 
 #[derive(Debug)]
 struct Match {
@@ -44,6 +48,12 @@ struct Match {
     complete_at: Option<f64>,
     final_: bool,
     create_time: u64,
+    /// The request's `mode`, when it names a rating scope.
+    scope: Option<&'static str>,
+    /// The request's `rating_enabled`.
+    rating_enabled: bool,
+    /// ussid -> raw rating, fixed when the result becomes final.
+    ratings: Option<BTreeMap<u32, f64>>,
 }
 
 impl Match {
@@ -70,6 +80,44 @@ impl Match {
             && self.reporters.len() + self.retired.len() >= self.total
     }
 
+    /// Once final: every player's rating, changed by this match when it is `rated` (a public lobby's) and kept in
+    /// `store`. Only players whose user and race-player index are known take part; the rest keep theirs.
+    fn conclude(&mut self, store: Option<&Store>, rated: bool, now: u64) {
+        if !self.final_ || self.ratings.is_some() {
+            return;
+        }
+        let scope = self.scope.unwrap_or(vr::SCOPES[0]);
+        let user = |u: u32| store.and_then(|s| s.user_of(u));
+        let current = |user: Option<&str>| match (store, user) {
+            (Some(s), Some(user)) => s.get(user, scope),
+            _ => vr::Rating::default(),
+        };
+        let mut out: BTreeMap<u32, f64> = self.players.iter().map(|&u| (u, current(user(u).as_deref()).rating)).collect();
+        let changes = rated && self.rating_enabled && self.scope.is_some_and(|s| vr::RATED_SCOPES.contains(&s));
+        if let (true, Some(store)) = (changes, store) {
+            let last = self.order.len();
+            let field: Vec<(u32, String, vr::Rating, usize)> = self
+                .players
+                .iter()
+                .filter_map(|&u| {
+                    let index = self.index_of.get(&u)?;
+                    let user = user(u)?;
+                    let place = self.order.iter().position(|i| i == index).unwrap_or(last);
+                    let old = current(Some(&user));
+                    Some((u, user, old, place))
+                })
+                .collect();
+            if field.len() >= 2 {
+                let new = vr::elo(&field.iter().map(|(_, _, r, place)| (r.rating, *place)).collect::<Vec<_>>());
+                for ((ussid, user, old, _), rating) in field.iter().zip(new) {
+                    store.set(user, scope, vr::Rating { rating, races: old.races + 1, updated: now });
+                    out.insert(*ussid, rating);
+                }
+            }
+        }
+        self.ratings = Some(out);
+    }
+
     fn document(&self, name: &str, now: u64, session_count: bool) -> Document {
         let mut order = self.order.clone();
         if self.final_ {
@@ -80,12 +128,16 @@ impl Match {
             .with("status", Value::Int(i64::from(self.final_)))
             .with("result", Value::List(order.into_iter().map(Value::Int).collect()));
         if self.final_ {
-            let ratings = self.players.iter().fold(Fields::new(), |f, u| f.with(&u.to_string(), Value::Double(RATING)));
+            let rating = |u: &u32| self.ratings.as_ref().and_then(|r| r.get(u)).copied().unwrap_or(vr::START);
+            let ratings = self.players.iter().fold(Fields::new(), |f, u| f.with(&u.to_string(), Value::Double(rating(u))));
             fields.set("ratings", Value::Map(ratings));
         }
         if session_count && self.final_ {
             // 1.8.0's result reader (0x6f972c) reads it unguarded when status != 0.
             fields.set("user_session_count", Value::Int(self.players.len() as i64));
+            // Read (when present) since 1.8.0, beside `ratings`: the coefficient every profile carries too.
+            let coefficients = self.players.iter().fold(Fields::new(), |f, u| f.with(&u.to_string(), Value::Double(vr::COEFFICIENT)));
+            fields.set("coefficients", Value::Map(coefficients));
         }
         Document { name: name.to_owned(), fields, create_time: self.create_time, update_time: now }
     }
@@ -104,15 +156,19 @@ pub struct Verdict {
 pub struct Referee {
     /// Salt for result ids, so two lobbies never share a result document id.
     salt: String,
-    /// Final results carry `user_session_count` (game 1.8.0 lobbies).
+    /// Final results carry `user_session_count` and `coefficients` (game 1.8.0 lobbies).
     pub session_count: bool,
+    /// Matches here change ratings (a public lobby, not a room).
+    pub rated: bool,
+    /// Where ratings are read and kept (none: everyone at [`vr::START`]).
+    pub store: Option<Arc<Store>>,
     matches: HashMap<String, Match>,
     answered: HashSet<String>,
 }
 
 impl Referee {
     pub fn new(salt: impl Into<String>) -> Self {
-        Self { salt: salt.into(), session_count: false, matches: HashMap::new(), answered: HashSet::new() }
+        Self { salt: salt.into(), session_count: false, rated: false, store: None, matches: HashMap::new(), answered: HashSet::new() }
     }
 
     /// Any result not final yet.
@@ -173,6 +229,9 @@ impl Referee {
             complete_at: None,
             final_: false,
             create_time: now,
+            scope: fields.get("mode").and_then(Value::as_str).and_then(|m| vr::SCOPES.iter().copied().find(|s| *s == m)),
+            rating_enabled: fields.get("rating_enabled") == Some(&Value::Bool(true)),
+            ratings: None,
         };
         let doc = m.document(&name, now, session_count);
         self.matches.insert(name, m);
@@ -195,6 +254,7 @@ impl Referee {
             m.players.insert(u);
         }
         Self::settle(m, mono);
+        m.conclude(self.store.as_deref(), self.rated, now);
         Some(Verdict { doc: m.document(&name, now, session_count), opened: false, final_: m.final_ })
     }
 
@@ -215,6 +275,7 @@ impl Referee {
             }
             m.retired.insert(ussid);
             Self::settle(m, mono);
+            m.conclude(self.store.as_deref(), self.rated, now);
             out.push(Verdict { doc: m.document(name, now, session_count), opened: false, final_: m.final_ });
         }
         out
@@ -227,6 +288,7 @@ impl Referee {
         for (name, m) in &mut self.matches {
             if !m.final_ && m.complete_at.is_some_and(|t| mono - t >= GRACE_SECS) {
                 m.final_ = true;
+                m.conclude(self.store.as_deref(), self.rated, now);
                 out.push(Verdict { doc: m.document(name, now, session_count), opened: false, final_: true });
             }
         }
@@ -274,9 +336,10 @@ mod tests {
         assert_eq!(v.doc.fields.get("result"), Some(&Value::List(vec![Value::Int(1), Value::Int(0)])));
         let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[1]), &[], 2, 2.0).unwrap();
         assert_eq!(status(&v), 1);
+        // no store, a battle, no rating_enabled: everyone keeps a new player's rating
         let ratings = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
-        assert_eq!(ratings.get("1"), Some(&Value::Double(RATING)));
-        assert_eq!(ratings.get("2"), Some(&Value::Double(RATING)));
+        assert_eq!(ratings.get("1"), Some(&Value::Double(vr::START)));
+        assert_eq!(ratings.get("2"), Some(&Value::Double(vr::START)));
         // final results take no more reports
         assert!(r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[1, 0]), &[], 3, 3.0).is_none());
     }
@@ -324,6 +387,84 @@ mod tests {
             let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[1, 0]), &[], 2, 2.0).unwrap();
             assert_eq!(status(&v), 1);
             assert_eq!(v.doc.fields.get("user_session_count"), on.then_some(&Value::Int(2)), "on = {on}");
+            let coefficients = v.doc.fields.get("coefficients").and_then(Value::entries);
+            assert_eq!(coefficients.map(|c| c.get("2")), on.then_some(Some(&Value::Double(1.0))), "on = {on}");
         }
+    }
+
+    /// A race of three in a public lobby: ussid 10 (index 0) first, 30 (index 2) second, 20 (index 1) retired.
+    fn race(store: &Arc<Store>, rated: bool, mode: &str, rating_enabled: bool) -> Fields {
+        for (u, user) in [(10, "ua"), (20, "ub"), (30, "uc")] {
+            store.note_member(u, user);
+        }
+        let mut r = Referee::new("lobby-r");
+        r.rated = rated;
+        r.store = Some(store.clone());
+        let req = request(3, &[(0, 10), (1, 20), (2, 30)]).with("mode", Value::str(mode)).with("rating_enabled", Value::Bool(rating_enabled));
+        let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[10, 20, 30], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap();
+        r.retire(20, 5, 1.0);
+        r.on_write(&format!("{REPORT}{id}/User/10"), &report(&[0]), &[], 6, 2.0).unwrap();
+        let v = r.on_write(&format!("{REPORT}{id}/User/30"), &report(&[0, 2]), &[], 7, 3.0).unwrap();
+        assert_eq!(status(&v), 1);
+        // no second change from anything after the verdict
+        assert!(r.tick(9, 100.0).is_empty() && r.retire(10, 9, 100.0).is_empty());
+        v.doc.fields.get("ratings").and_then(Value::entries).unwrap().clone()
+    }
+
+    fn rating(f: &Fields, ussid: &str) -> f64 {
+        match f.get(ussid) {
+            Some(Value::Double(d)) => *d,
+            other => panic!("{ussid}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_rated_race_moves_and_keeps_ratings() {
+        let store = Arc::new(Store::memory());
+        store.set("uc", "normal", vr::Rating { rating: 1600.0, races: 4, updated: 1 });
+        let got = race(&store, true, "normal", true);
+        let want = vr::elo(&[(1500.0, 0), (1500.0, 2), (1600.0, 1)]);
+        for (ussid, user, w) in [("10", "ua", want[0]), ("20", "ub", want[1]), ("30", "uc", want[2])] {
+            assert_eq!(rating(&got, ussid), w, "{ussid}");
+            assert_eq!(store.get(user, "normal").rating, w, "{user}");
+            assert_eq!(store.get(user, "normal").updated, 7);
+        }
+        assert!(want[0] > 1500.0 && want[1] < 1500.0, "the winner gains, the one who left loses: {want:?}");
+        assert_eq!((store.get("ua", "normal").races, store.get("uc", "normal").races), (1, 5));
+        // the next race starts from there
+        let again = race(&store, true, "normal", true);
+        assert!(rating(&again, "10") > want[0]);
+        assert_eq!(store.get("ua", "normal").races, 2);
+    }
+
+    #[test]
+    fn rooms_and_unrated_matches_change_nothing() {
+        for (rated, mode, enabled) in [(false, "normal", true), (true, "normal", false), (true, "battle", true), (true, "survival", true)] {
+            let store = Arc::new(Store::memory());
+            store.set("uc", mode, vr::Rating { rating: 1600.0, races: 4, updated: 1 });
+            let got = race(&store, rated, mode, enabled);
+            assert_eq!((rating(&got, "10"), rating(&got, "30")), (vr::START, 1600.0), "{rated} {mode} {enabled}");
+            assert_eq!(store.get("ua", mode), vr::Rating::default(), "{rated} {mode} {enabled}");
+            assert_eq!(store.get("uc", mode).races, 4);
+        }
+    }
+
+    #[test]
+    fn unknown_players_keep_their_rating() {
+        let store = Arc::new(Store::memory());
+        let mut r = Referee::new("lobby-u");
+        r.rated = true;
+        r.store = Some(store.clone());
+        store.note_member(1, "known");
+        // ussid 2 never wrote (no user), so only one player is known: nothing changes
+        let req = request(2, &[(0, 1), (1, 2)]).with("mode", Value::str("normal")).with("rating_enabled", Value::Bool(true));
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap();
+        r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[0, 1]), &[], 1, 1.0).unwrap();
+        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[0, 1]), &[], 2, 2.0).unwrap();
+        let got = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
+        assert_eq!((rating(got, "1"), rating(got, "2")), (vr::START, vr::START));
+        assert_eq!(store.get("known", "normal"), vr::Rating::default());
     }
 }

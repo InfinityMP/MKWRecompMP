@@ -1,5 +1,5 @@
 // The one place stb_image.h (v2.34, Sean Barrett, public domain / MIT: the licence is at the end of the header) is
-// compiled: JPEG and PNG only (what nx_avatars.c keeps), no files, no SIMD (the mod's DLLs run on any x86-64 CPU),
+// compiled: JPEG and PNG only (what discord_avatar.c loads), no files, no SIMD (the mod's DLLs run on any x86-64 CPU),
 // no float paths. Its warnings are the vendored file's own.
 #if defined(__clang__)
 #pragma clang diagnostic ignored "-Weverything"

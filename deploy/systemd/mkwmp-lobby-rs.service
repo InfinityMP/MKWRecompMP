@@ -16,6 +16,10 @@ Conflicts=mkwmp-lobby.service mkwmp-pia.service
 User=mkwmp
 WorkingDirectory=/opt/mkwmp
 ExecStart=/opt/mkwmp/bin/server lobby /opt/mkwmp/config/server.toml
+# every player's VR (vr.db, its -wal and -shm beside it): the only place the lobby writes; /opt stays read-only
+StateDirectory=mkwmp
+StateDirectoryMode=0700
+Environment=MKWMP_VR_DB=/var/lib/mkwmp/vr.db
 Restart=always
 RestartSec=2
 LimitNOFILE=65536
