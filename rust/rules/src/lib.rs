@@ -117,6 +117,14 @@ impl GameRules for WorldRules {
         true
     }
 
+    /// 15 s after a race's verdict, in every mode (rooms too): a member who appears during the vote or the loading of
+    /// the next race can raise `0x8b738f76` / `0x11173fe5` on the others. 15 s is well inside the ~127 s from a verdict
+    /// to the next race and the 30 s vote timer; later searches wait for the next race's end in the same lobby. A
+    /// server's `rejoin_window_secs` wins.
+    fn rejoin_window_secs(&self, _mode: &str) -> Option<f64> {
+        Some(15.0)
+    }
+
     /// CANCELLED, as every released lobby answers. The game probably takes the engine's own answer (the ticket as cancelled,
     /// and OK) too, but was never seen to.
     fn cancelled_search_status(&self) -> Option<u32> {

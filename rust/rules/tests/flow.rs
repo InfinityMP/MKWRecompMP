@@ -848,21 +848,26 @@ fn friend_rooms_stay_with_their_game_version() {
         &Msg::new().bytes(1, "tenants/current").msg(2, &Msg::new().bytes(2, &gs_name)).0).unwrap();
     let room_id = wire::str_field(&a, 1).unwrap().unwrap().rsplit('/').next().unwrap().to_owned();
 
-    // The 1.0.0 player (known from its search) can't find or join it; the 1.8.0 player can.
+    // The 1.0.0 player (known from its search) finds the Room ID, but its join (its own Player) is refused; the 1.8.0
+    // player gets in.
     let mut o = old;
     search_as(&w, &mut o, "Normal24", false).unwrap();
     let lookup = Msg::new().bytes(1, format!("tenants/current/GameSessionShortAliases/{room_id}")).into_bytes();
-    assert_eq!(w.unary(o.conn, &format!("{GSS}GetGameSessionShortAlias"), Some(&o.token), &lookup), Err(5));
-    let join = |p: &Player, v180: bool| {
+    assert!(w.unary(o.conn, &format!("{GSS}GetGameSessionShortAlias"), Some(&o.token), &lookup).is_ok(), "the join decides, not the lookup");
+    let join = |p: &Player, rom: &str| {
         w.unary(p.conn, &format!("{GSS}JoinGameSession"), Some(&p.token),
-            &Msg::new().bytes(1, &gs_name).msg(3, &versioned_player(v180)).into_bytes())
+            &Msg::new().bytes(1, &gs_name).msg(3, &rom_player(rom)).into_bytes())
     };
-    assert_eq!(join(&o, false), Err(5));
+    assert_eq!(join(&o, "cv1"), Err(5));
     let batch = Msg::new().bytes(2, &gs_name).into_bytes();
     let listed = |p: &Player| wire::repeated_bytes(&w.unary(p.conn, &format!("{GSS}BatchGetGameSessions"), Some(&p.token), &batch).unwrap(), 1).unwrap().len();
     assert_eq!(listed(&o), 0, "a friend's other-version room is hidden");
+    // 1.9.0 never enters a 1.8.0 room either.
+    let nine = sign_in(&w, &dev_ticket("Duda"));
+    assert!(w.unary(nine.conn, &format!("{GSS}GetGameSessionShortAlias"), Some(&nine.token), &lookup).is_ok());
+    assert_eq!(join(&nine, "cv14"), Err(5), "1.8.0 and 1.9.0 never meet");
     assert!(w.unary(new.conn, &format!("{GSS}GetGameSessionShortAlias"), Some(&new.token), &lookup).is_ok(), "unknown version: allowed");
-    assert!(join(&new, true).is_ok());
+    assert!(join(&new, "cv13").is_ok());
     assert_eq!(listed(&new), 1);
 }
 
@@ -1322,6 +1327,29 @@ fn a_search_during_a_race_waits_for_its_end() {
     };
     assert_eq!((last(&mut c), last(&mut d)), (session.clone(), session));
     assert_eq!(w.core.counts()["Normal24"].players, 4);
+}
+
+/// Between two races a newcomer is seated only in the first seconds after the verdict (results), never during the
+/// vote and loading; a search that comes later waits for the next verdict in the same lobby.
+#[test]
+fn a_search_during_the_vote_waits_for_the_next_verdict() {
+    let w = World::new(Policy::default());
+    let (mut a, b, ussids, session) = pair(&w, "Normal24");
+    let race = start_race(&w, &mut a, &ussids, "k1");
+    finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], &race);
+    w.advance(20.0);
+    let mut c = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut c, "Normal24");
+    w.advance(60.0);
+    still_searching(&mut c);
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1);
+    let race = start_race(&w, &mut a, &ussids, "k2");
+    w.advance(120.0);
+    still_searching(&mut c);
+    finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], &race);
+    w.advance(1.0);
+    assert_eq!(lobby_name(&mut c), session);
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1);
 }
 
 /// Live on 2026-12-10: a newcomer the 22-player lobby had no room for opened another, and the one who waited for the
