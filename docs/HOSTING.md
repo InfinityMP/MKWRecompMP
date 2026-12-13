@@ -70,7 +70,7 @@ Log in and run it as root:
 
 It asks for the server name and region, then:
 
-1. downloads the server (`mkwmp-server-<version>.zip`, which holds `server` for Linux and `server.exe` for Windows) from the latest release and checks it against the release's `SHA256SUMS`, whose Ed25519 signature must verify with the MKWRecompMP release key pinned in the script (it stops otherwise);
+1. downloads the server (`mkwmp-server-<version>.zip`, which holds `server` for Linux x86-64, `server-aarch64` for Linux aarch64, and `server.exe` for Windows) from the latest release and checks it against the release's `SHA256SUMS`, whose Ed25519 signature must verify with the MKWRecompMP release key pinned in the script (it stops otherwise);
 2. creates the `mkwmp` user and `/var/lib/mkwmp` (keys, `registry.db`, `server.toml`, `privacy.md`);
 3. installs two services, `mkwmp-seat` (the mod) and `mkwmp-lobby` (the game), and keeps their logs 7 days;
 4. opens the ports above in ufw (SSH stays open);
@@ -129,7 +129,7 @@ Players then use `https://mkw.example.net`. The game's own ports (8905, 8906 and
 
 ## 2. On your PC: `server host`
 
-Download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest) and unzip it into a folder of its own, or build it yourself (see the README). It holds `server.exe` (Windows) and `server` (Linux). Run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
+Download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest) and unzip it into a folder of its own, or build it yourself (see the README). It holds `server.exe` (Windows), `server` (Linux x86-64) and `server-aarch64` (Linux aarch64). Run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
 
 1. **First run:** it asks for the IPv4 address players reach this machine at.
    - **Friends over the internet:** your public IP. Also forward the ports below on your router to this PC.
@@ -216,7 +216,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
        useradd --system --home-dir /opt/mkwmp --shell /usr/sbin/nologin mkwmp
        install -d -o mkwmp -g mkwmp /opt/mkwmp/{bin,config,keys}
 
-3. **Build and install the binary.** Fetch the engine (`git submodule update --init`), then build a static Linux binary, for example with `cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl` (the binary is `rust/target/x86_64-unknown-linux-musl/release/server`), and copy it to `/opt/mkwmp/bin/server`.
+3. **Build and install the binary.** Fetch the engine (`git submodule update --init`), then build a static Linux binary, for example with `cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl` (or `--target aarch64-unknown-linux-musl` for ARM64, or `cargo build --release --manifest-path rust/Cargo.toml -p mkwmp` directly on an aarch64 host), and copy the resulting `server` binary to `/opt/mkwmp/bin/server`.
 4. **Create the keys.** The simplest way is `server host --init-only --data /opt/mkwmp/data --public-ip <IPv4>`. It writes the keys and a complete `server.toml` there, so you can skip to step 6 and point the units at that file. To create them by hand instead:
    - **Ticket signing key:** run `/opt/mkwmp/bin/server keygen k1`. Save line 2 as `/opt/mkwmp/keys/seat-ed25519.key`. Line 4 is the `public_keys` entry.
    - **Lobby token:** `openssl rand -hex 32 > /opt/mkwmp/keys/lobby-tokens.txt`.

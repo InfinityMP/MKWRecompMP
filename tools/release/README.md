@@ -8,13 +8,13 @@ without it). The detail is in the header of each script.
    `tools/release/notes.md` and the section in `CHANGELOG.md`. The release gets only that top section (up to its first
    `---`), never the older versions below it. The notes say what this version changes: no line on how old versions
    update. Commit and push.
-2. `tools/release/release.ps1 -Zig <zig.exe> -DryRun`: builds the server (Linux and Windows) and the mod (with voice
+2. `tools/release/release.ps1 -Zig <zig.exe> -DryRun`: builds the server (Linux x86-64, Linux aarch64, and Windows) and the mod (with voice
    chat and the camera, for Windows and Linux), makes the two zips and signs `SHA256SUMS`; creates the draft when
    there is none. Nothing is uploaded.
 3. `tools/release/release.ps1 -Zig <zig.exe>`: the same, then uploads, checks the four assets and publishes.
 
 The release key is `~/.mkwmp/release-ed25519.key` on this PC (or `MKWMP_RELEASE_KEY`): never in a repository, never
-printed. `windows.ps1` alone builds the mod package; `release.sh` is the former Mac flow, kept for reference.
+printed. `windows.ps1` alone builds the mod package; `release.sh` works on Linux and macOS (and `tools/release/release.sh server [aarch64|x86_64|windows]` builds the server binaries locally).
 
 The release holds exactly four assets: `mkwmp-mod-<version>.zip`, `mkwmp-server-<version>.zip`, `SHA256SUMS` and
 `SHA256SUMS.sig` (`# mkwmp <version>` in the signed list, signed with the release key).
