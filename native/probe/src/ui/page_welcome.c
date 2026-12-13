@@ -12,6 +12,7 @@
 #include "../online/core.h"
 #include "../online/providers.h"
 #include "../online/servers.h"
+#include "../mkwmp_pin.h"
 #include "../plat.h"
 #include "account_text.h"
 #include "consent.h"
@@ -120,7 +121,7 @@ static int setting(const char *key, char *out, size_t cap) {
 }
 
 int mkwmp_welcome_ready(void) {
-    char server[256], pin[16], name[64], consent[8];
+    char server[256], pin[MKWMP_PIN_MAX], name[64], consent[8];   // a PIN or a device key
     setting("server", server, sizeof server);
     setting("pin", pin, sizeof pin);
     setting("pin_name", name, sizeof name);

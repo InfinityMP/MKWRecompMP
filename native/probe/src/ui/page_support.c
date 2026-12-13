@@ -17,6 +17,7 @@ int mkwmp_page_support_register(int order) {
 #include "ui.h"
 
 #include "../log.h"
+#include "../mkwmp_pin.h"
 #include "../online/bugreport.h"
 #include "../online/core.h"
 #include "../plat.h"
@@ -104,7 +105,8 @@ static void job_write_perf(void *arg) {
 // ---- Found a Bug?
 typedef struct {
     BugReportIn in;
-    char pin[32], network[300], mod_dir[600], version[64], recomp[64];
+    char pin[MKWMP_PIN_MAX];   // a PIN or a whole device key: redacted from the logs
+    char network[300], mod_dir[600], version[64], recomp[64];
 } Prep;
 
 static void report_thread(void *arg) {

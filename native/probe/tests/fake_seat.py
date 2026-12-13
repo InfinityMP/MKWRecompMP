@@ -21,7 +21,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NAME = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
 LOCK = threading.Lock()
-PROFILES = {"Rafa": "222222", "Luz": "333333"}   # name -> PIN; two players already signed up
+# name -> PIN; two players already signed up, and one signed in with Discord, whose "pin" is a device key
+# d.<8 hex>.<32 hex> (43 characters): taken wherever a PIN is, compared whole
+PROFILES = {"Rafa": "222222", "Luz": "333333", "Kei": "d.0123abcd.0123456789abcdef0123456789abcdef"}
 SESSIONS = {}    # id -> {key, name}
 PRESENCE = {}    # token -> name
 FRIENDS = set()  # frozenset({a, b}) accepted

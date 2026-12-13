@@ -5,6 +5,7 @@
 
 #include "core.h"
 
+#include "../mkwmp_pin.h"
 #include "../plat.h"
 
 #include <stdio.h>
@@ -14,7 +15,7 @@ typedef struct Ident {
     int why;                          // FRIENDSVC_ON when there is an account to sign in with, else why not
     char base[300];                   // the accounts address (seatapi_accounts_base)
     char name[SEATAPI_NAME_MAX + 1];
-    char pin[SEATAPI_PIN_LEN + 2];
+    char pin[MKWMP_PIN_MAX];          // a PIN or a device key (mkwmp_pin.h)
 } Ident;
 
 static PlatLock g_life = PLAT_LOCK_INIT;
@@ -149,7 +150,7 @@ static void note_set(FriendsNote note, const SeatApiResult *r, const char *name,
 
 // ---- the account in the settings
 static void ident_read(Ident *id) {
-    char server[256] = "", name[64] = "", pin[16] = "", consent[8] = "";
+    char server[256] = "", name[64] = "", pin[MKWMP_PIN_MAX] = "", consent[8] = "";
     online_core_setting_get("server", server, sizeof server);
     online_core_setting_get("pin_name", name, sizeof name);
     online_core_setting_get("pin", pin, sizeof pin);
@@ -319,11 +320,12 @@ static uint64_t failed(const SeatApiResult *r, int *fails) {
     return seconds_from(plat_ms(), wait);
 }
 
-// The sign-in, with a profile the server purged (30 days unused) registered again with the saved PIN.
+// The sign-in, with a profile the server purged (30 days unused) registered again with the saved PIN. Only a 6-digit
+// PIN may re-create a profile: a device key (mkwmp_pin.h) is never sent to a restore, and the 404 stands.
 static SeatApiResult sign_in(const Ident *id, char *token, size_t cap) {
     token[0] = 0;
     SeatApiResult r = seatapi_presence(id->base, id->name, id->pin, token, cap);
-    if (!token[0] && r.status == 404 && !strcmp(r.code, "PROFILE_NOT_FOUND")) {
+    if (!token[0] && r.status == 404 && !strcmp(r.code, "PROFILE_NOT_FOUND") && mkwmp_pin_is_six_digits(id->pin)) {
         SeatApiResult q = seatapi_restore(id->base, id->name, id->pin);
         if (q.status == 201) {
             online_core_log("friends: the profile was purged by the server: restored with the saved PIN");

@@ -258,7 +258,7 @@ static char g_decided_key[SETUP_KEY_MAX];   // setup_key at the last decision
 
 static int decide_settings(const MkwPluginApi *api) {
     setup_key(api, g_decided_key, sizeof g_decided_key);
-    char consent[8] = "", server[256] = "", pin[16] = "", pin_name[64] = "", voice[8] = "";
+    char consent[8] = "", server[256] = "", pin[MKWMP_PIN_MAX] = "", pin_name[64] = "", voice[8] = "";
     api->setting_get("consent18", consent, sizeof consent);
     api->setting_get("server", server, sizeof server);
     api->setting_get("pin", pin, sizeof pin);

@@ -7,11 +7,13 @@
 
 #include <stddef.h>
 
+#include "mkwmp_pin.h"
+
 typedef struct {
     char server[256];   // the seat server's base URL (seatapi_base)
     char accounts[300]; // where the account is (seatapi_accounts_base): the server, or the Identity Provider it names
     char name[17];      // the registered name the player plays as
-    char pin[7];
+    char pin[MKWMP_PIN_MAX];   // a PIN or a device key (mkwmp_pin.h), passed on as it is
     int voice;          // voice chat on
     // The mod's settings (MkwPluginApi.setting_get / setting_set): the players muted in game are kept there, across
     // games (keys mutes.1..mutes.3, account ids). NULL: kept for this game only.

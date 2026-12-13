@@ -158,9 +158,11 @@ static void first_notice(const SeatApiFriends *now) {
 
 // A call with name and PIN answered 404 PROFILE_NOT_FOUND: the server purged the profile (30 days unused) and the
 // player gets it back with the PIN saved in the mod's settings, as the launcher's presence_token() does. 1: restored,
-// call again; 0: *r says why not (409 NAME_REGISTERED: someone else has the name now).
+// call again; 0: *r says why not (409 NAME_REGISTERED: someone else has the name now). Only a 6-digit PIN may
+// re-create a profile: a device key (mkwmp_pin.h) is never sent to a restore, and the 404 stands.
 static int restored(SeatApiResult *r) {
     if (r->status != 404 || strcmp(r->code, "PROFILE_NOT_FOUND")) return 0;
+    if (!mkwmp_pin_is_six_digits(C.pin)) return 0;
     SeatApiResult q = seatapi_restore(C.accounts, C.name, C.pin);
     if (q.status == 201) {
         mkwmp_log("seat: profile %s was purged by the server: restored with the saved PIN", C.name);
@@ -334,7 +336,7 @@ static int refused(const SeatApiResult *r, char *buf, size_t cap, const char **b
 // Seated on a server that trusts an Identity Provider: every 5 minutes a fresh token, with which the server reads the
 // player's friends again (the rooms friends may enter). On a thread of its own: three requests, and a heartbeat has
 // the game's answer to bring. Lock held.
-typedef struct { char server[256], accounts[300], name[17], pin[7], sid[80], skey[160]; } Renewal;
+typedef struct { char server[256], accounts[300], name[17], pin[MKWMP_PIN_MAX], sid[80], skey[160]; } Renewal;
 static void renewal(void *arg) {
     Renewal *n = arg;
     char token[SEATAPI_TOKEN_MAX + 1];

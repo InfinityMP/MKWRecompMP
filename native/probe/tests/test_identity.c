@@ -55,9 +55,9 @@ static const FriendsvcView *friends(void) {
     friendsvc_view(&v);
     return &v;
 }
-static void saved_pin(char out[16]) {
+static void saved_pin(char out[MKWMP_PIN_MAX]) {
     out[0] = 0;
-    fake_ui_api()->setting_get(fake_ui_api()->ctx, "pin", out, 16);
+    fake_ui_api()->setting_get(fake_ui_api()->ctx, "pin", out, MKWMP_PIN_MAX);
 }
 static SeatReply seat(void) {
     const char *body = "";
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
     assert(argc == 5);
     const char *server = argv[1], *idp = argv[2], *own = argv[3];
     plat_set_home(argv[4]);
-    char accounts[300], where[300], pin[16], bia_pin[SEATAPI_PIN_LEN + 1];
+    char accounts[300], where[300], pin[MKWMP_PIN_MAX], bia_pin[SEATAPI_PIN_LEN + 1];
     assert(seatapi_accounts_base(server, idp, accounts, sizeof accounts) && seatapi_is_identity(accounts));
 
     // the game server says whose accounts it takes
@@ -187,7 +187,7 @@ int main(int argc, char **argv) {
     assert(done(account_set_server(own, "")) == ACCOUNT_SERVER_SET);
     WAIT(!seatapi_is_identity(snap().accounts) && !snap().has_pin);
     assert(done(account_register("Ana_1")) == ACCOUNT_REGISTERED);
-    char own_pin[16];
+    char own_pin[MKWMP_PIN_MAX];
     saved_pin(own_pin);
     assert(done(account_set_consent(1, "")) == ACCOUNT_CONSENT_STORED);
     WAIT(snap().has_pin && !strcmp(snap().name, "Ana_1"));

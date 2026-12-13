@@ -479,6 +479,26 @@ static void test_service(void) {
     build(1);
     WAIT(view()->loaded && view()->state == FRIENDSVC_ON && fake_present("Rafa"));
 
+    // ---- a device key (Discord sign-in) in the "pin" setting, d.<8 hex>.<32 hex>: read whole and signed in with as it
+    // is (the fake compares it whole), once mod-core's seatapi_pin_ok takes it; until then: no account, nothing asked
+    static const char kKey[] = "d.0123abcd.0123456789abcdef0123456789abcdef";
+    fake_post("{\"accept\":[\"Kei\"]}");
+    fake_ui_setting("pin_name", "Kei");
+    fake_ui_setting("pin", kKey);
+    build(1);
+    if (seatapi_pin_ok(kKey)) {
+        WAIT(view()->loaded && view()->state == FRIENDSVC_ON && fake_present("Kei"));
+        assert(view()->note != FRIENDS_E_PIN_WRONG);
+    } else {
+        WAIT(view()->state == FRIENDSVC_NO_ACCOUNT && !fake_present("Rafa"));
+        assert(!fake_present("Kei"));
+    }
+    fake_ui_setting("pin_name", "Rafa");
+    fake_ui_setting("pin", "222222");
+    build(1);
+    WAIT(view()->loaded && view()->state == FRIENDSVC_ON && fake_present("Rafa"));
+    WAIT(!fake_present("Kei"));
+
     // ---- the stop: the presence is ended, which lets the held poll go; nothing is left
     plat_sleep_ms(300);   // the poll is being held now
     uint64_t t0 = plat_ms();

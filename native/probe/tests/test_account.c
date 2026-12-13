@@ -21,6 +21,7 @@
 #include "../src/online/account.h"
 #include "../src/online/core.h"
 #include "../src/online/servers.h"
+#include "../src/mkwmp_pin.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
 #include "../src/seatapi.h"
@@ -127,9 +128,9 @@ static const char *slot_key(const char *server, const char *field) {
     snprintf(key, sizeof key, "acct.%s.%s", slot, field);
     return key;
 }
-static void saved_pin(char out[16]) {
+static void saved_pin(char out[MKWMP_PIN_MAX]) {
     out[0] = 0;
-    fake_ui_api()->setting_get(fake_ui_api()->ctx, "pin", out, 16);
+    fake_ui_api()->setting_get(fake_ui_api()->ctx, "pin", out, MKWMP_PIN_MAX);
 }
 
 // The fake server's own switch (fake_seat.py POST /test/v1/config).
@@ -326,7 +327,7 @@ static void start(uint32_t host, const char *server) {
 }
 
 static void test_flow(void) {
-    char want[512], pin[16], first_pin[16], where[200];
+    char want[512], pin[MKWMP_PIN_MAX], first_pin[MKWMP_PIN_MAX], where[200];
     start(MKW_UI_HOST_LAUNCHER, NULL);
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     wait_read();
@@ -557,7 +558,7 @@ static void test_flow(void) {
 // ---- the game's process once it went online: the game signed in with the account, so it can only be looked at
 // (before, the game sets it up as the start screen does: online/core.h online_core_setup_locked)
 static void test_game(void) {
-    char pin[16];
+    char pin[MKWMP_PIN_MAX];
     start(MKW_UI_HOST_GAME, g_server);
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");

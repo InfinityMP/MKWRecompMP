@@ -175,6 +175,34 @@ int main(int argc, char **argv) {
     assert(r.state == SEAT_REFUSED);
     printf("a profile that cannot be restored: refused (%s)\n", r.message);
     seatd_stop();
+
+    // a device key (Discord sign-in) where the PIN goes: d.<8 hex>.<32 hex>, 43 characters, up to 47 allowed. The
+    // config holds it whole and the join sends it as it is (the fake compares it whole: a cut key is "Wrong PIN").
+    static const char kKey[] = "d.0123abcd.0123456789abcdef0123456789abcdef";
+    assert(strlen(kKey) == 43 && sizeof c.pin >= 48 && MKWMP_PIN_MAX >= 48);
+    char longest[48];
+    memset(longest, 'f', 47), longest[47] = 0;
+    assert(snprintf(c.pin, sizeof c.pin, "%s", longest) == 47 && !strcmp(c.pin, longest));
+    snprintf(c.name, sizeof c.name, "Kei");
+    assert(snprintf(c.pin, sizeof c.pin, "%s", kKey) == 43 && !strcmp(c.pin, kKey));
+    seatd_start(&c);
+    seat_parse(req("POST", "/local/v1/seat", NULL, &body), body, &r);
+    if (seatapi_pin_ok(kKey)) {   // mod-core takes device keys
+        assert(r.state == SEAT_SEATED);
+        printf("a device key in the config: sent whole, seated\n");
+    } else {   // mod-core's seatapi_pin_ok still takes only six digits: refused before any request, never cut
+        assert(r.state == SEAT_REFUSED && !strstr(r.message, "Wrong PIN"));
+        printf("a device key in the config: held whole (43 chars); mod-core's seatapi_pin_ok refuses it for now\n");
+    }
+    seatd_stop();
+    // a profile gone from the server is never restored with a device key (only a 6-digit PIN may re-create one)
+    snprintf(c.name, sizeof c.name, "Gone_k");
+    seatd_start(&c);
+    seat_parse(req("POST", "/local/v1/seat", NULL, &body), body, &r);
+    assert(r.state == SEAT_REFUSED);
+    if (seatapi_pin_ok(kKey)) assert(strstr(r.message, "not registered"));   // the 404 stands: no restore was tried
+    printf("a purged profile with a device key: not restored (%s)\n", r.message);
+    seatd_stop();
     printf("test_seatd: OK\n");
     return 0;
 }
