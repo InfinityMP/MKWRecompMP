@@ -21,6 +21,7 @@
  "about.what": "Die MKWRecompMP-Mod: Onlinespiel für MKW in mkw-recomp auf den Servern von Infinity, mit Freunden, Sprachchat und Kamera.",
  "account.nav": "Konto",
  "account.play": "Los, fahr!",
+ "account.seat": "Platz",
  "account.step_of": "%d von %d",
  "anticheat.desc": "Beobachtet in Onlinerennen, welche Items jeder Fahrer nutzt und wie schnell sein Kart fährt, und markiert in „Aktuelle Lobby“ Spieler, die tun, was das Spiel nicht zulässt. Es liest nur: Am Spiel wird nichts verändert. Das Aktivieren kann die Leistung leicht beeinträchtigen.",
  "anticheat.experimental": "Experimentell",

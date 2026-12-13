@@ -102,6 +102,16 @@ static void load_pictures(void) {
     if (!online_core_post(job_pictures, NULL)) plat_store(&g_loading, 0);
 }
 
+void mkwmp_community_art_load(void) {
+    if (!plat_load(&g_loading)) load_pictures();
+}
+uint32_t mkwmp_community_art(uint32_t *logo, int32_t *bg_w, int32_t *bg_h) {
+    if (logo) *logo = plat_load(&g_logo);
+    if (bg_w) *bg_w = plat_load(&g_bg_w);
+    if (bg_h) *bg_h = plat_load(&g_bg_h);
+    return plat_load(&g_bg);
+}
+
 static void job_read(void *arg) {
     (void)arg;
     char v[8] = "";

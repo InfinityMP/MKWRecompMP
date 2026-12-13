@@ -21,6 +21,7 @@
  "about.what": "MKWRecompMP 模组：在 mkw-recomp 中通过 Infinity 的服务器联机游玩 MKW，支持好友、语音和摄像头。",
  "account.nav": "账号",
  "account.play": "开赛吧！",
+ "account.seat": "席位",
  "account.step_of": "第 %d 步，共 %d 步",
  "anticheat.desc": "在联机比赛中监视每位赛车手的道具使用和卡丁车速度，并在“当前大厅”中标记做出游戏不允许之事的玩家。它只读取：不会改动游戏中的任何内容。启用后可能会略微影响性能。",
  "anticheat.experimental": "实验性",

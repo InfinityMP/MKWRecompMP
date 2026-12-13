@@ -25,6 +25,10 @@ typedef struct CanvasBatch {
 // its own when its texture differs from the previous one's (else it joins that command). 1 added, 0 full.
 int canvas_quad(CanvasBatch *b, uint32_t texture, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
                 float v1, uint32_t col, const float clip[4]);
+// Any four-cornered shape (corners in order, either way round), each corner with its own place, texture point and colour
+// (a gradient, a ring's segment, a disc's wedge with two corners at its centre). 1 added, 0 full.
+int canvas_quad4(CanvasBatch *b, uint32_t texture, const float xy[8], const float uv[8], const uint32_t col[4],
+                 const float clip[4]);
 // Sends the batch to the canvas (nothing when it is empty).
 void canvas_flush(const MkwUiCanvas *c, const CanvasBatch *b);
 

@@ -14,6 +14,10 @@
 
 // Registers the page and reads the setting (on the core's worker). 1 done.
 int mkwmp_page_community_register(void);
+// The Infinity art (assets/community-bg.jpg, community-logo.png) for other pages' canvases: read on the core's worker
+// once (mkwmp_community_art_load, any thread), 0 while it is not there. UI thread.
+void mkwmp_community_art_load(void);
+uint32_t mkwmp_community_art(uint32_t *logo, int32_t *bg_w, int32_t *bg_h);
 // The player chose Online Play in the game and went online (page_online.c mkwmp_online_play_clicked, the hook that
 // takes the seat): the first time for this player, opens the overlay with the invitation and remembers it. 1 opened.
 // Any thread: no file, no wait (the setting is written by the core's worker).

@@ -1,6 +1,7 @@
 // Options > Account: NPLN's Infinity Account page through the runtime's builder: see page_account.h.
 #include "page_account.h"
 
+#include "account_hero.h"
 #include "discord_avatar.h"
 #include "page_community.h"   // MKWMP_COMMUNITY_URL
 #include "page_online.h"      // mkwmp_online_lines: the seat and the hacks lock
@@ -79,7 +80,11 @@ static int u_field(void *ctx, const char *id, const char *label, const char *hin
     if (MKW_UI_HAS(B, MkwUiBuilder, row_text2) && B->row_text2) return B->row_text2(B, id, label, hint, buf, cap, &rule);
     return B->row_text(B, id, label, hint, buf, cap, rule.flags);
 }
-static int u_button(void *ctx, const char *id, const char *label, int style) { return B->button(B, id, label, (uint32_t)style); }
+static int u_button(void *ctx, const char *id, const char *label, int style) {
+    // QUIET (a way aside): the runtime has no smaller button, so a normal one
+    if (style != INF_BUTTON_PRIMARY && style != INF_BUTTON_DANGER) style = INF_BUTTON_NORMAL;
+    return B->button(B, id, label, (uint32_t)style);
+}
 static int u_row(void *ctx, const char *id, const char *label, const char *value) {
     return B->row_action(B, id, label, value, NULL);
 }
@@ -93,8 +98,12 @@ static int u_list_item(void *ctx, const char *id, const char *title, const char 
                        const char *action) {
     const char *actions[1] = {action};
     if (MKW_UI_HAS(B, MkwUiBuilder, list_item2) && B->list_item2) {
+        // the tone is the state dot, which sits on an icon: the status list's items get theirs
+        const char *name = !strcmp(id, "inf.st.server") ? "globe" : !strcmp(id, "inf.st.discord") ? "user"
+                           : !strcmp(id, "mod.seat") ? "signal" : NULL;
         MkwUiListItem it = {.size = sizeof it, .id = id, .title = title, .detail = detail, .subtitle = subtitle,
                             .tone = (uint32_t)tone, .actions = action ? actions : NULL, .n_actions = action ? 1 : 0};
+        if (name) it.icon = ui_icon(name);
         return B->list_item2(B, &it);
     }
     return B->list_item(B, id, title, detail, NULL, 0, action ? actions : NULL, action ? 1 : 0);
@@ -109,6 +118,8 @@ static void u_steps(void *ctx, int step, int total, const char *text) {
     snprintf(of, sizeof of, TR("account.step_of", "%d of %d"), step, total);
     B->progress(B, text, total > 0 ? (float)step / (float)total : 0.0f, of, MKW_UI_TONE_NORMAL);
 }
+static int g_opened;   // the build's b->opened, for the hero (UI thread)
+static void u_hero(void *ctx, const InfHero *h) { mkwmp_account_hero(B, h, g_opened); }
 static void u_image(void *ctx, uint32_t texture, float width, float height) { B->image(B, texture, width, height); }
 static void u_centered(void *ctx, int on) {
     if (!MKW_UI_HAS(B, MkwUiBuilder, column) || !B->column) return;
@@ -139,12 +150,16 @@ static void u_alerts(const InfUi *ui) {
                        text, sizeof text);
     if (hacks[0]) ui->card(ui->ctx, "acc.hacks", TR("online.hacks", "Online play is off"), hacks, INF_TONE_ERROR);
 }
+// Inside the signed-in status list (after Server and Discord): the seat, its tone the dot (DIM: not in a room).
 static void u_status(const InfUi *ui) {
     const MkwUiBuilder *b = ui->ctx;
     if (b->host != MKW_UI_HOST_GAME) return;   // the start screen has no seat
     char hacks[400], title[120], text[300];
-    mkwmp_online_lines(1, hacks, sizeof hacks, title, sizeof title, text, sizeof text);
-    ui->row(ui->ctx, "acc.seat", title, text);
+    int tone = mkwmp_online_lines(1, hacks, sizeof hacks, title, sizeof title, text, sizeof text);
+    // seated: "In a room with 6 players. 200 seats on this server."; else the state ("In line: place 3", "No seat yet")
+    const char *line = tone == MKW_UI_TONE_OK ? text : title;
+    if (tone == MKW_UI_TONE_NORMAL) tone = MKW_UI_TONE_DIM;
+    ui->list_item(ui->ctx, "mod.seat", TR("account.seat", "Seat"), line, NULL, tone, NULL);
 }
 #undef B
 
@@ -154,6 +169,7 @@ static void build_account(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
     const int game = b->host == MKW_UI_HOST_GAME;
+    g_opened = b->opened;
     InfUi ui = {
         .ctx = (void *)b, .opened = b->opened, .play_label = kAccount.play,
         .heading = u_heading, .section = u_section, .text = u_text, .busy = u_busy, .spacer = u_spacer,
@@ -161,7 +177,7 @@ static void build_account(const MkwUiBuilder *b, void *user) {
         .list_begin = u_list_begin, .list_item = u_list_item, .list_end = u_list_end,
         .steps = u_steps, .image = u_image, .centered = NULL, .avatar = u_avatar, .copy = ui_can_copy() ? u_copy : NULL,
         .play = game && API_HAS_C(g_api, menu_open) ? u_play : NULL,   // the start screen has no Play
-        .alerts = u_alerts, .status = u_status,
+        .alerts = u_alerts, .status = u_status, .hero = u_hero,
     };
     (void)u_centered;   // a centred column is narrow in the runtime's side panel: off until it looks right there
     inf_page(&ui);

@@ -61,6 +61,14 @@ int canvas_quad(CanvasBatch *b, uint32_t texture, float x0, float y0, float x1, 
     return 1;
 }
 
+int canvas_quad4(CanvasBatch *b, uint32_t texture, const float xy[8], const float uv[8], const uint32_t col[4],
+                 const float clip[4]) {
+    if (!canvas_quad(b, texture, xy[0], xy[1], xy[4], xy[5], uv[0], uv[1], uv[4], uv[5], col[0], clip)) return 0;
+    MkwDrawVert *v = &b->vtx[(b->quads - 1) * 4];
+    for (int k = 0; k < 4; k++) v[k] = (MkwDrawVert){xy[2 * k], xy[2 * k + 1], uv[2 * k], uv[2 * k + 1], col[k]};
+    return 1;
+}
+
 void canvas_flush(const MkwUiCanvas *c, const CanvasBatch *b) {
     if (!c || !c->triangles || b->quads == 0) return;
     MkwDrawList list = {.vtx = b->vtx, .idx = b->idx, .cmd = b->cmd, .n_vtx = (uint32_t)b->quads * 4,
