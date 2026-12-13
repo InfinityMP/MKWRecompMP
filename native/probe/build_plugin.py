@@ -33,6 +33,7 @@ tests/test_ingame.cpp for the host (Windows or Linux) and runs it: a fake plugin
     build/plugin/mod/mkwmp/mod.json
     build/plugin/mod/mkwmp/i18n/<lang>.json              (the mod's texts, which the runtime reads: i18n/*.json but map.json)
     build/plugin/mod/mkwmp/CHANGELOG.md                  (the repository's, for Options > What's New)
+    build/plugin/mod/mkwmp/LICENSE, NOTICE.md, licenses/ (the repository's, and tools/release/licenses/)
     build/plugin/mod/mkwmp/plugin/mkwmp.dll, mkwmp.so    (only libraries with mkw_plugin_init go in plugin/: the
                                                          runtime loads every one there)
     build/plugin/mod/mkwmp/mkwmp-voice.dll, libmkwmp-voice.so   (when native/voice built them; the probe's home is
@@ -549,6 +550,11 @@ def package(version):
     changelog = HERE.parent.parent / "CHANGELOG.md"
     (mod / "CHANGELOG.md").write_bytes(changelog.read_bytes().replace(b"\r\n", b"\n"))
     print("package:", (mod / "CHANGELOG.md").relative_to(root), flush=True)
+    repo = HERE.parent.parent
+    for name in ("LICENSE", "NOTICE.md"):
+        (mod / name).write_bytes((repo / name).read_bytes().replace(b"\r\n", b"\n"))
+    shutil.copytree(repo / "tools" / "release" / "licenses", mod / "licenses")
+    print("package: LICENSE, NOTICE.md, licenses/", flush=True)
     # the pictures the pages read from the mod's folder (ui/page_community.c: assets/community-*.{jpg,png})
     shutil.copytree(ASSETS, mod / "assets")
     print("package:", (mod / "assets").relative_to(root), flush=True)
