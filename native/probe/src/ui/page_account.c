@@ -120,16 +120,35 @@ static void u_steps(void *ctx, int step, int total, const char *text) {
     B->progress(B, text, total > 0 ? (float)step / (float)total : 0.0f, of, MKW_UI_TONE_NORMAL);
 }
 static int g_opened;   // the build's b->opened, for the hero (UI thread)
-static void u_hero(void *ctx, const InfHero *h) {
-    // signed in: the in-use server's players and delay at the banner's right ("4/50 · 23 ms"), as the status list has
-    static InfAccountView v;   // big: off the stack (UI thread only)
-    const char *detail = NULL;
-    if (h->kind == INF_HERO_ACCOUNT) {
-        inf_view(&v);
-        for (int i = 0; i < v.nrows; i++)
-            if (v.rows[i].in_use && v.rows[i].detail[0]) detail = v.rows[i].detail;
+static void u_hero(void *ctx, const InfHero *h) { (void)mkwmp_account_hero(B, h, h->detail, g_opened); }
+static int u_toggle(void *ctx, const char *id, const char *label, const char *caption, int *on) {
+    return B->row_toggle(B, id, label, caption, on);
+}
+// The privacy policy in the runtime's document area: handed over again when its rev changes (UI thread).
+static uint32_t g_doc_rev;
+static int g_doc_set;
+static int has_documents(const MkwUiBuilder *b) {
+    const MkwUiApi *ui = ui_api();
+    return ui && MKW_UI_HAS(ui, MkwUiApi, document_set) && ui->document_set && MKW_UI_HAS(b, MkwUiBuilder, document) &&
+           b->document;
+}
+static void u_document(void *ctx, const char *id, const char *text, unsigned len, uint32_t rev) {
+    const MkwUiApi *ui = ui_api();
+    if (!g_doc_set || rev != g_doc_rev) {
+        g_doc_set = ui->document_set(ui->ctx, id, text, len);
+        g_doc_rev = rev;
     }
-    (void)mkwmp_account_hero(B, h, detail, g_opened);
+    if (g_doc_set) B->document(B, id);
+}
+// What MKWRecompMP keeps, and for whom: under the consent switch.
+static void u_privacy_notes(const InfUi *ui) {
+    ui->text(ui->ctx, INF_TONE_NORMAL, TR("privacy.p1", "MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older."));
+    ui->text(ui->ctx, INF_TONE_NORMAL, TR("privacy.p2", "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. "
+                                                       "Unused gamertags are deleted after a month; you can delete yours any time (Options > Account)."));
+    ui->text(ui->ctx, INF_TONE_NORMAL, TR("privacy.p3", "Voice chat works only in private rooms, relayed live to the players in your room; a camera "
+                                                       "you turn on is shown only to mutual friends there. Neither is ever recorded."));
+    ui->text(ui->ctx, INF_TONE_DIM, TR("privacy.p4", "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. "
+                                                    "They are never sent to any server."));
 }
 static void u_image(void *ctx, uint32_t texture, float width, float height) { B->image(B, texture, width, height); }
 static void u_centered(void *ctx, int on) {
@@ -188,13 +207,15 @@ static void build_account(const MkwUiBuilder *b, void *user) {
         .list_begin = u_list_begin, .list_item = u_list_item, .list_end = u_list_end,
         .steps = u_steps, .image = u_image, .centered = NULL, .avatar = u_avatar, .copy = ui_can_copy() ? u_copy : NULL,
         .play = game && API_HAS_C(g_api, menu_open) ? u_play : NULL,   // the start screen has no Play
-        .alerts = u_alerts, .status = u_status, .hero = u_hero,
+        .alerts = u_alerts, .status = u_status, .hero = u_hero, .toggle = u_toggle, .privacy_notes = u_privacy_notes,
+        .document = has_documents(b) ? u_document : NULL,
     };
     (void)u_centered;   // a centred column is narrow in the runtime's side panel: off until it looks right there
     inf_page(&ui);
 }
 
 int mkwmp_account_register(int order) {
+    g_doc_set = 0, g_doc_rev = 0;   // a new UI: the runtime holds no document of ours
     inf_start();
     inf_set_links(MKWMP_COMMUNITY_URL, NULL, open_url);
     inf_set_on_delete(voicedev_mutes_forget);   // posts a job that waits for the server's answer
