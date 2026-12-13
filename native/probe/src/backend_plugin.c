@@ -67,6 +67,7 @@
 #include "ui/page_online.h"
 #include "ui/pacewatch.h"        // "Your PC can't keep up" (plugin API 7's game clock)
 #include "ui/natwatch.h"         // "No answer to the network check" (natcheck.h)
+#include "ui/page_account.h"     // the Account overlay's own drawing in native mode
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
 #ifndef MKWMP_BUILTIN
 #include "online/bugreport.h"    // the performance log's state (mkw.ini)
@@ -605,6 +606,9 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         // game, no overlay host, none of the mod's own drawing, and mkw-recomp's menu keys stay its own (no
         // menu_redirect). The seat and the friends list are the mod's pages' to show.
         mkwmp_log("overlay: off in native mode: the runtime's overlay shows the mod's Online tab and its toasts");
+        // the Infinity Account overlay (Options > Account) is the mod's one drawing then
+        mkwmp_log(mkwmp_account_install_own(api) ? "account: the Account overlay can open over the game (plugin API 5)"
+                                                 : "account: no overlay drawing in this runtime: Options > Account shows the profile");
         seatd_on_seat(mkwmp_online_seat);
         seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
         // the first Online Play of the run: one check for a newer mod on the core's worker, a toast when there is one

@@ -89,6 +89,36 @@ void mkwmp_account_install(const MkwPluginApi *api, int (*show)(void)) {
     plat_store(&g_installed, 1);
 }
 
+// ---- native mode: the runtime draws the mod's pages and ingame/ is not installed, so the overlay has a drawing of its
+// own (overlay_set takes one per plugin, and this is the only one then)
+static int32_t g_own_faulted;
+static int g_own_captured = -1;   // the present thread's: the capture flags given (-1: none)
+
+static void own_draw(const MkwOverlay *o, void *user) {
+    (void)user;
+    if (!o || plat_load(&g_own_faulted)) return;
+    const int want = mkwmp_account_draw(o);
+    if (want != g_own_captured && API_HAS_C(g_api, overlay_capture)) g_api->overlay_capture(own_draw, want < 0 ? 0 : want);
+    g_own_captured = want;
+    if (want < 0 && API_HAS_C(g_api, overlay_show)) g_api->overlay_show(own_draw, 0);   // closed: no frames until it opens
+}
+static void own_faulted(void *user) {
+    (void)user;
+    plat_store(&g_own_faulted, 1);
+}
+static int own_show(void) {
+    if (plat_load(&g_own_faulted) || !API_HAS_C(g_api, overlay_show)) return 0;
+    g_api->overlay_show(own_draw, 1);
+    return 1;
+}
+
+int mkwmp_account_install_own(const MkwPluginApi *api) {
+    if (!API_HAS_C(api, overlay_set) || !API_HAS_C(api, overlay_show) || !api->overlay_set(own_draw, NULL)) return 0;
+    if (API_HAS_C(api, overlay_on_fault)) api->overlay_on_fault(own_draw, own_faulted, NULL);
+    mkwmp_account_install(api, own_show);
+    return 1;
+}
+
 int mkwmp_account_open(void) {
     if (!plat_load(&g_installed)) return 0;
     inf_open();
