@@ -12,6 +12,8 @@ on:
 permissions:
   contents: read
   packages: write
+  attestations: write
+  id-token: write
 
 jobs:
   image:
@@ -65,6 +67,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
           file: deploy/docker/Dockerfile
@@ -81,3 +84,9 @@ jobs:
             org.opencontainers.image.licenses=GPL-3.0-or-later
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.release.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
