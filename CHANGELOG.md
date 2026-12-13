@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.7 — 2026-12-13
+
+- **Sign in with Discord** (npln ad85b42 to 56c0d88). Options › Account is NPLN's shared Account page: Join with Discord (OAuth through the Identity Provider: the browser's `/link` page, a short code and a QR code for another device), Choose a gamertag (the Discord handle, editable), Our rules (the privacy policy in the runtime's drawer, the 18+ consent). The PIN is a hidden key; each device gets its own device key (`d.<8hex>.<32hex>`, MKWMP_PIN_MAX 48). Where the Identity Provider has Discord sign-in it is the only way in: no gamertag + PIN sign-in, and a gamertag made with a PIN lands on Link Discord (the Identity Provider's link mode, npln 5cfdc95) with Sign out. A Discord account that has a gamertag already offers Sign in as that one. An Identity Provider without Discord keeps the gamertag + PIN flow.
+- **One Account page**: Options › Profile, Servers and Privacy are removed into it. A transparent banner (avatar, gamertag, server, players and delay), Privacy, Advanced, Sign out. Advanced: Official servers and Community servers (the Beholder's `official` flag; name, address, seats, latency; a press connects), Direct connection, Directory listing. The mod connects to the best official server by itself. The mod's own welcome is removed: a fresh install lands on Options › Account.
+- **Discord avatars**: the player's own on the banner (`myAvatarUrl`), each Infinity friend's in the friends list. DISCORD_REQUIRED shows a translated message and a popup to #my-account.
+- **One Infinity account for every game** (npln b9284e6): the shared account store `%APPDATA%\Infinity\accounts.dat` (DPAPI) / `~/.config/infinity/accounts.dat`.
+- **Nextendo removed**: Infinity is the only provider; what the Nextendo provider left in the mod's data folder is removed once.
+- **Lobby: late joins during a race** (npln 81f081f): where the game fills its lobbies, a search during a match is seated at once (the game tells the newcomer a race is on and seats it in the next one); only the vote and the loading after the 15 s window wait, until the next race starts. A match past 15 minutes takes nobody. Room IDs resolve across builds (npln 112fb23).
+- **VR per player on the server**: the referee rates public races (Elo, raw 500 to 3500, shown ×3) and keeps them in `vr.db` (SQLite) beside the lobby's `server.toml`, `/var/lib/mkwmp/vr.db` in the shipped unit; profiles are read from it. Each seat may write only its own referee request and report, and every pair of players is decided by the reporters' majority (a split pair is a tie), so one device can't move the order or its VR.
+- **Server image** on ghcr.io, `ghcr.io/infinitymp/mkwrecompmp-server` (amd64 and arm64, build provenance attestation), and a Linux aarch64 server build (#35, #36, #37: Sven Dawitz, Filippo Scatigna). The mod zip carries LICENSE, NOTICE.md and licenses/.
+- Tests never open the player's browser (`MKWMP_NO_BROWSER`, `NPLN_NO_BROWSER`).
+
 ## 2.0.6 — 2026-12-12
 
 - **Linux: Update installs at once while the game runs** (`mkwmp-updater.sh --live`, npln c2f7903). Before, the updater waited in the background for the game to exit, and where Steam started the game its reaper killed the updater along with it, with no word to the player. Each step of the swap is a rename, which Linux allows under a running program. The updater writes `result.txt`, and Options › About shows progress, then "Close the game and start it again" or the error. The mod notices at once if the updater dies without an answer.

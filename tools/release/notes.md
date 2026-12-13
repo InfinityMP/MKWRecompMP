@@ -1,3 +1,30 @@
+**MKWRecompMP 2.0.7**: sign in with Discord, a new Account page, join lobbies mid-race, and VR the server keeps.
+
+**Your account**
+
+- **Join with Discord.** Setting up is now three steps in Options › Account: press **Join with Discord** and confirm in your browser (or scan the QR code with your phone), choose your gamertag (your Discord name is filled in, change it if you like), and accept our rules and the privacy policy. There's no PIN to remember.
+- **Every PC stays signed in.** Each PC gets its own sign-in, so signing in on a second PC no longer signs out the first.
+- **Already have a gamertag?** Use **Join with Discord** if it's linked to your Discord. If it isn't linked yet, press **Link Discord** in Options › Account, confirm in your browser, and keep your gamertag.
+- **One Account page.** Profile, Servers and Privacy are now in Options › Account, under a banner with your Discord avatar, your gamertag, the server you're on, its players and your ping. Your friends' Discord avatars show in the friends list.
+- **The best server is picked for you.** The mod connects to the official server on its own. **Advanced** lists the official and community servers with their address, players and ping (press one to connect), and lets you type a server's address or another server list.
+- **Accept the privacy policy again.** It now says that your Discord account is linked to your gamertag. You accept it in the last step of signing in.
+- **One Infinity account for every game.** Your sign-in is kept in one place that every Infinity game reads, so you sign in once.
+
+**Races and lobbies**
+
+- **Join a lobby while it's racing.** You go straight into the lobby, the game tells you a race is in progress, and you race in the next one. Before, you could wait for minutes, and many players gave up. Only during the track vote and the loading of the next race do you still wait for the race to start, at most about two minutes.
+- **VR you can trust.** Your VR is now worked out and kept by the server after every race, and every player in the race sees the same numbers. It comes from the finish order most players' games report, so no one can raise their own VR or move other players' places. Two players knocked out at almost the same moment count as a tie.
+- **Nextendo is gone.** Infinity is the only online service. Files the old Nextendo option left behind are removed once.
+
+**Hosting a server?**
+
+- **Docker image and Linux on ARM.** The server comes as a Docker image (`ghcr.io/infinitymp/mkwrecompmp-server`, amd64 and arm64, with a build provenance attestation) and as a Linux aarch64 build next to the others. Thanks to Sven Dawitz and Filippo Scatigna.
+- **VR is kept in `vr.db`,** beside the lobby's `server.toml` (`/var/lib/mkwmp/vr.db` in the shipped unit). Back it up with your other server files.
+- **Discord sign-in is optional.** An Identity Provider with Discord makes it the only way in. Without it, players use a gamertag and PIN as before.
+- **Update for the lobby and the referee.** Newcomers join during a race, and the referee keeps each player to their own report. There is nothing to set up.
+
+---
+
 **MKWRecompMP 2.0.6**: updates on Linux work again.
 
 - **Update on Linux installs right away.** Options › About › Update now downloads and installs the new version while the game stays open, and tells you when it's done or what went wrong. Close the game and start it again to use the new version. Before, it asked you to close the game and then nothing happened, most often on the Steam Deck.
