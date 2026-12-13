@@ -1,22 +1,18 @@
-"""Assemble the release's two zips (run by release.sh publish).
+"""Assemble the release's zip (run by release.ps1, and by release.sh publish).
 
     python tools/release/make_zips.py <version> <dir>
 
 <dir> holds the draft's working file mkwmp-mod-build.zip (tools/release/windows.ps1: the mod's package as
-native/probe/build_plugin.py --package makes it) and the two servers release.sh draft built, `server` (Linux, static)
-and `server.exe` (Windows). Writes into it:
+native/probe/build_plugin.py --package makes it). Writes into it:
 
   mkwmp-mod-<version>.zip               the MKWMP mod for mkw-recomp, byte for byte the working file, checked:
     mkwmp/mod.json, mkwmp/plugin/...    everything under mkwmp/ (extracted into mkw-recomp's mods/ folder: the
-                                        player's guide is docs/MKW-RECOMP.md), mod.json naming <version>. It is also
-                                        what the mod's own updater downloads.
+                                        player's guide is docs/MKW-RECOMP.md), mod.json naming <version>, with
+    mkwmp/LICENSE, NOTICE.md, licenses/ the licenses (up to 2.0.6 in the server's zip). It is also what the mod's own
+                                        updater downloads.
 
-  mkwmp-server-<version>.zip            the server, flat (no top folder):
-    server                              Linux x86-64, static (mode 755)
-    server.exe                          Windows x86-64
-    LICENSE, NOTICE.md, licenses/, README.txt
-
-With SHA256SUMS and SHA256SUMS.sig (sign_sums.py over these two zips) they are the whole release: nothing loose.
+With SHA256SUMS and SHA256SUMS.sig (sign_sums.py over this zip) it is the whole release: nothing loose. The server
+is the image ghcr.io/infinitymp/mkwrecompmp-server (.github/workflows/server-image.yml), not a release asset.
 """
 
 import io
@@ -25,49 +21,8 @@ import pathlib
 import sys
 import zipfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-HERE = pathlib.Path(__file__).resolve().parent
 WORK = "mkwmp-mod-build.zip"
-SERVERS = {"server": b"\x7fELF", "server.exe": b"MZ"}
-SERVER_README = """mkwmp server {version}: the whole MKWRecompMP server in one program (server on Linux, server.exe on Windows).
-Setup and options: https://github.com/InfinityMP/MKWRecompMP/blob/main/docs/HOSTING.md
-On a Linux server, one command sets it up:
-  curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash
-"""
-
-
-def add(z, arc, data, exe=False, top=""):
-    info = zipfile.ZipInfo(f"{top}{arc}", date_time=(2026, 1, 1, 0, 0, 0))
-    info.compress_type = zipfile.ZIP_DEFLATED
-    info.create_system = 3  # unix, so the mode below is honoured
-    info.external_attr = ((0o755 if exe else 0o644) | 0o100000) << 16
-    z.writestr(info, data)
-
-
-def release_licenses(z, top):
-    for lic in sorted((HERE / "licenses").iterdir()):
-        add(z, f"licenses/{lic.name}", lic.read_bytes(), top=top)
-
-
-def server_zip(version, folder):
-    bins = {}
-    for name, magic in SERVERS.items():
-        path = folder / name
-        if not path.is_file():
-            sys.exit(f"no {path}: release.sh draft builds the servers (rust/target/<target>/release/{name})")
-        data = path.read_bytes()
-        if data[: len(magic)] != magic:
-            sys.exit(f"{path} is not a {'Linux' if name == 'server' else 'Windows'} executable")
-        bins[name] = data
-    out = folder / f"mkwmp-server-{version}.zip"
-    with zipfile.ZipFile(out, "w") as z:
-        for name, data in bins.items():
-            add(z, name, data, exe=True)
-        add(z, "LICENSE", (ROOT / "LICENSE").read_bytes())
-        add(z, "NOTICE.md", (ROOT / "NOTICE.md").read_bytes())
-        release_licenses(z, "")
-        add(z, "README.txt", SERVER_README.format(version=version).encode())
-    return out
+LICENSES = ("mkwmp/LICENSE", "mkwmp/NOTICE.md")
 
 
 def mod_zip(version, folder):
@@ -86,6 +41,8 @@ def mod_zip(version, folder):
             sys.exit(f"{WORK} is not the mod's package (mkwmp/mod.json, everything under mkwmp/)")
         if not any(n.startswith("mkwmp/plugin/") for n in names):
             sys.exit(f"{WORK} has no mkwmp/plugin/: no plugin library was packaged")
+        if not set(LICENSES) <= set(names) or not any(n.startswith("mkwmp/licenses/") for n in names):
+            sys.exit(f"{WORK} has no mkwmp/LICENSE, NOTICE.md and licenses/: build_plugin.py --package puts them in")
         said = json.loads(zf.read("mkwmp/mod.json")).get("version")
         if said != version:
             sys.exit(f"{WORK}: mod.json says version {said!r}, not {version}")
@@ -98,7 +55,6 @@ def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     version, folder = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
-    print(server_zip(version, folder).name)
     print(mod_zip(version, folder).name)
 
 

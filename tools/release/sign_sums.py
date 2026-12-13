@@ -7,10 +7,10 @@ SHA256SUMS.sig (Ed25519, base64url without padding, over SHA256SUMS) in the
 current directory. The key file holds the base64url seed (`mkwmp keygen`);
 keep it off the repo. Needs the `cryptography` package.
 
-release.sh lists exactly the release's zips: from 1.7.0 two
-(mkwmp-server-<version>.zip, mkwmp-mod-<version>.zip; up to 1.6.5 also the
+release.ps1 lists exactly the release's zips: one, mkwmp-mod-<version>.zip
+(from 1.7.0 to 2.0.6 also mkwmp-server-<version>.zip; up to 1.6.5 also the
 launcher's mkwmp-<version>-windows-x64.zip). Every reader (the mod's updater,
-deploy-mkwmp-server.sh, the retired launchers) looks up its own name and
+the retired deploy-mkwmp-server.sh and launchers) looks up its own name and
 ignores the other lines.
 """
 
