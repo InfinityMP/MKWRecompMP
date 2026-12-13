@@ -281,7 +281,7 @@ static void build_link(const MkwUiBuilder *b, void *user) {
 }
 
 // ---- Infinity: the first entry of the sidebars of Mods > MKWMP > Options and of the overlay's tab Online, never the one
-// the page opens on. A runtime with MkwUiApi.popup also reads MkwUiPage.start_entry, which pages.c sets (Profile,
+// the page opens on. A runtime with MkwUiApi.popup also reads MkwUiPage.start_entry, which pages.c sets (Account,
 // Status): the entry is never hidden there. Before it, a runtime opens a sidebar page on its first entry that is not
 // HIDDEN. So there the entry is HIDDEN while its page is not on screen: the page opens on its start entry, and in that
 // first frame the page's own build (mkwmp_community_*_build) shows the entry above it, which stays selected. A watcher

@@ -15,7 +15,7 @@
 #include "../src/plat.h"
 #include "../src/seat.h"
 #include "../src/seatd.h"
-#include "../src/ui/page_profile.h"
+#include "../src/ui/account_text.h"
 #include "../src/ui/ui.h"
 #include "account.h"
 #include "core.h"

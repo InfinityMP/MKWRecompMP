@@ -104,7 +104,7 @@ int main(int argc, char **argv) {
     expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Servers.\" icon=globe warn\n");
     fake_ui_setting("server", server);
     online_core_reload();
-    snprintf(want, sizeof want, "card on.network \"%s\" \"No gamertag yet. Register one in Mods > MKWRecompMP > Options > Profile.\" icon=globe warn\n", g_host);
+    snprintf(want, sizeof want, "card on.network \"%s\" \"No gamertag yet. Register one in Mods > MKWRecompMP > Options > Account.\" icon=globe warn\n", g_host);
     for (int i = 0; i < 5000 && (build(), !strstr(g_text, g_host)); i++) plat_sleep_ms(2);
     expect_status(want);
     fake_ui_setting("pin_name", "Luz");
@@ -172,8 +172,8 @@ int main(int argc, char **argv) {
     assert(toast_is("toast seat warn \"Server not reachable\" \"You play offline until it answers again.\"\n"));
     // refused: the server's code in the page's words; one it has no words for, in the server's own
     mkwmp_online_seat(&(SeatdSeat){.state = SEATD_SEAT_REFUSED, .code = "PIN_WRONG", .message = "pin wrong"});
-    SEAT("card on.seat \"The server refused the seat\" \"Wrong PIN for this gamertag. Check it in Mods > MKWRecompMP > Options > Profile.\" icon=signal error\n");
-    assert(toast_is("toast seat error \"The server refused the seat\" \"Wrong PIN for this gamertag. Check it in Mods > MKWRecompMP > Options > Profile.\"\n"));
+    SEAT("card on.seat \"The server refused the seat\" \"Wrong PIN for this gamertag. Check it in Mods > MKWRecompMP > Options > Account.\" icon=signal error\n");
+    assert(toast_is("toast seat error \"The server refused the seat\" \"Wrong PIN for this gamertag. Check it in Mods > MKWRecompMP > Options > Account.\"\n"));
     mkwmp_online_seat(&(SeatdSeat){.state = SEATD_SEAT_REFUSED, .code = "NAME_TAKEN", .message = "name taken"});
     SEAT("card on.seat \"The server refused the seat\" \"This gamertag is already online from somewhere else.\" icon=signal error\n");
     mkwmp_online_seat(&(SeatdSeat){.state = SEATD_SEAT_REFUSED, .code = "HTTP_403", .message = "the server is closed for the night"});

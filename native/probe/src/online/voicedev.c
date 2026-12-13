@@ -440,20 +440,6 @@ static void job_mutes_write(void *arg) {
     }
 }
 
-static void job_mutes_forget(void *arg) {
-    (void)arg;
-    OnlineSnapshot s;
-    online_core_snapshot(&s);
-    if (s.acct.result != ACCOUNT_DELETED) return;   // the server refused, or could not be reached: everything stays
-    plat_lock(&g_lock);
-    S.n_mutes = 0;
-    plat_unlock(&g_lock);
-    job_mutes_write(NULL);
-    changed();
-}
-
-void voicedev_mutes_forget(void) { online_core_post(job_mutes_forget, NULL); }
-
 int voicedev_mute(uint64_t account, const char *name, int muted) {
     if (!account) return 0;
     plat_lock(&g_lock);

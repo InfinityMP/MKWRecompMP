@@ -1,18 +1,18 @@
 // The account without a launcher (work package M1 of docs/native-ui/PHASE3-MOD-ONLINE.md): online/account.c,
-// seatapi.c's additions and Options > Profile (ui/page_profile.c), against the fake "ui" extension (fake_ui.h) and a
-// fake seat server on 127.0.0.1 (tests/fake_seat.py; its address is the only argument). Runs on the host, Windows or
-// Linux, with no runtime and no game:
+// seatapi.c's additions and the account's lines the pages show (ui/account_text.c), against the fake "ui" extension
+// (fake_ui.h) and a fake seat server on 127.0.0.1 (tests/fake_seat.py; its address is the only argument). Runs on the
+// host, Windows or Linux, with no runtime and no game:
 //
 //   python native/probe/build_plugin.py --test-ui        (also part of --test on Linux)
 //
-//   - pure: every error code of the seat server (rust/seat/src/http.rs) to its result and to the line the page
-//     shows; every result has a line; the key a server's profile is kept under;
+//   - pure: every error code of the seat server (rust/seat/src/http.rs) to its result and to the line the pages
+//     show; every result has a line; the key a server's profile is kept under;
 //   - seatapi.c: ping, profile_get, the sign-in's privacy fields, privacy_get, privacy_put;
-//   - the page, by its descriptors: no account, a name that is no name, Register (the PIN shown once), Show PIN, the
-//     check, each refusal of the server as the page words it, "I already have a PIN" (wrong, right, a purged profile
-//     restored, one someone else took), a server that does not answer (the PIN kept), the PIN per server, the consent
-//     the server keeps, Sign Out, Delete with its question, the game's process (nothing can be changed), and a close
-//     in the middle of an action.
+//   - the account by its calls (Options > Account is NPLN's shared page; the welcome page makes the same calls): no
+//     server, a name that is no name, Register (the PIN shown once), Show PIN, the check, each refusal of the server as
+//     its line words it, a PIN the player has (wrong, right, a purged profile restored, one someone else took), a
+//     server that does not answer (the PIN kept), the PIN per server, the consent the server keeps, Sign Out, Delete,
+//     the game's process (nothing can be changed), and a close in the middle of an action.
 // The PIN is never in the core's snapshot, and nothing here talks to a real server.
 #undef NDEBUG
 #include "../src/ui/page_online.h"
@@ -24,7 +24,7 @@
 #include "../src/plat.h"
 #include "../src/plat_http.h"
 #include "../src/seatapi.h"
-#include "../src/ui/page_profile.h"
+#include "../src/ui/account_text.h"
 #include "../src/ui/ui.h"
 
 #include <assert.h>
@@ -33,9 +33,7 @@
 #include <string.h>
 
 #define DEAD "http://127.0.0.1:9"   // nothing listens there: a server that does not answer
-#define DOTS "\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2"
 
-static char g_text[16384];
 static const char *g_server;   // the fake seat server: http://127.0.0.1:port
 static char g_host[64];        // 127.0.0.1:port
 
@@ -45,13 +43,6 @@ static char g_host[64];        // 127.0.0.1:port
             fprintf(stderr, "%s:%d: got\n%s\nwanted\n%s\n", __FILE__, __LINE__, (got), (want)); \
             assert(!"the text differs");                                                       \
         }                                                                                      \
-    } while (0)
-#define EXPECT_HAS(line)                                                                                 \
-    do {                                                                                                 \
-        if (!strstr(g_text, (line))) {                                                                   \
-            fprintf(stderr, "%s:%d: no line\n%s\nin\n%s\n", __FILE__, __LINE__, (line), g_text);         \
-            assert(!"the page does not say it");                                                         \
-        }                                                                                                \
     } while (0)
 
 static OnlineSnapshot snap(void) {
@@ -75,33 +66,24 @@ static void wait_done(uint32_t seq) {
     assert(!"the action did not end");
 }
 
-static int build(int opened) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", opened, g_text, sizeof g_text); }
-static void press(const char *id) {
-    fake_ui_press(id);
-    build(0);
-}
-static void type(const char *id, const char *text) {
-    fake_ui_value_text(id, text);
-    build(0);
-}
-// A press that asks the server for something: built again once the worker is done.
-static int act(const char *id) {
-    uint32_t seq = snap().acct.seq;
-    press(id);
-    wait_done(seq);
-    build(0);
-    return snap().acct.result;
-}
-// The same for an action a test asks for itself.
+// An action the test asked for: its result once the worker is done.
 static int done(int queued) {
     assert(queued);
     for (uint64_t until = plat_ms() + 30000; plat_ms() < until; plat_sleep_ms(1))
-        if (!snap().acct.busy) {
-            build(0);
-            return snap().acct.result;
-        }
+        if (!snap().acct.busy) return snap().acct.result;
     assert(!"the action did not end");
     return 0;
+}
+
+// The line a page shows for how the last action ended (welcome, privacy: mkwmp_account_result_line), with the server
+// as they name it.
+static const char *said(void) {
+    static char line[400];
+    OnlineSnapshot s = snap();
+    char host[200];
+    mkwmp_account_where(&s, host, sizeof host);
+    mkwmp_account_result_line(s.acct.result, s.acct.op, s.acct.about, host, s.acct.retry_after, s.acct.detail, line, sizeof line);
+    return line;
 }
 
 // A job that keeps the worker until the test lets go: what is queued behind it has not started.
@@ -200,7 +182,7 @@ static void test_pure(void) {
         int result = account_result_of((AccountOp)codes[i].op, &r);
         if (result != codes[i].result) fprintf(stderr, "%d %s (action %d): result %d\n", r.status, r.code, codes[i].op, result);
         assert(result == codes[i].result && account_failed(result));
-        page_profile_result_line(result, codes[i].op, "Nia", "seat.test", r.retry_after, r.message, line, sizeof line);
+        mkwmp_account_result_line(result, codes[i].op, "Nia", "seat.test", r.retry_after, r.message, line, sizeof line);
         EXPECT_TEXT(line, codes[i].line);
     }
     // every result has its own line (but the two that say nothing), and the lines the mod makes itself
@@ -215,21 +197,21 @@ static void test_pure(void) {
     enum { N = sizeof results / sizeof results[0] };
     assert(results[N - 1] == ACCOUNT_E_CONSENT_NOT_STORED && N == 9 + (ACCOUNT_E_CONSENT_NOT_STORED - ACCOUNT_E_FIRST + 1));
     for (int i = 0; i < N; i++) {
-        const char *text = page_profile_result_text(results[i], ACCOUNT_OP_CHECK);
+        const char *text = mkwmp_account_result_text(results[i], ACCOUNT_OP_CHECK);
         assert(text[0]);
-        for (int k = 0; k < i; k++) assert(strcmp(text, page_profile_result_text(results[k], ACCOUNT_OP_CHECK)));
+        for (int k = 0; k < i; k++) assert(strcmp(text, mkwmp_account_result_text(results[k], ACCOUNT_OP_CHECK)));
     }
-    assert(!page_profile_result_text(ACCOUNT_NONE, 0)[0] && !page_profile_result_text(ACCOUNT_SERVER_SET, 0)[0]);
-    assert(strcmp(page_profile_result_text(ACCOUNT_E_NOT_SAVED, ACCOUNT_OP_REGISTER),
-                  page_profile_result_text(ACCOUNT_E_NOT_SAVED, ACCOUNT_OP_DELETE)));
-    page_profile_result_line(ACCOUNT_REGISTERED, ACCOUNT_OP_REGISTER, "Nia", "seat.test:8905", 0, "", line, sizeof line);
+    assert(!mkwmp_account_result_text(ACCOUNT_NONE, 0)[0] && !mkwmp_account_result_text(ACCOUNT_SERVER_SET, 0)[0]);
+    assert(strcmp(mkwmp_account_result_text(ACCOUNT_E_NOT_SAVED, ACCOUNT_OP_REGISTER),
+                  mkwmp_account_result_text(ACCOUNT_E_NOT_SAVED, ACCOUNT_OP_DELETE)));
+    mkwmp_account_result_line(ACCOUNT_REGISTERED, ACCOUNT_OP_REGISTER, "Nia", "seat.test:8905", 0, "", line, sizeof line);
     EXPECT_TEXT(line, "Nia is registered on seat.test:8905. This is its PIN.");
-    page_profile_result_line(ACCOUNT_E_RATE_LIMITED, ACCOUNT_OP_REGISTER, "Nia", "x", 0, "", line, sizeof line);
+    mkwmp_account_result_line(ACCOUNT_E_RATE_LIMITED, ACCOUNT_OP_REGISTER, "Nia", "x", 0, "", line, sizeof line);
     EXPECT_TEXT(line, "Too many tries. Wait 1 min, then try again.");
-    page_profile_result_line(ACCOUNT_E_REFUSED, ACCOUNT_OP_REGISTER, "Nia", "x", 0, "", line, sizeof line);
+    mkwmp_account_result_line(ACCOUNT_E_REFUSED, ACCOUNT_OP_REGISTER, "Nia", "x", 0, "", line, sizeof line);
     EXPECT_TEXT(line, "The server refused: -");
     char tiny[12];
-    page_profile_result_line(ACCOUNT_E_EXPIRED_TAKEN, ACCOUNT_OP_CHECK, "A_very_long_name", "x", 0, "", tiny, sizeof tiny);
+    mkwmp_account_result_line(ACCOUNT_E_EXPIRED_TAKEN, ACCOUNT_OP_CHECK, "A_very_long_name", "x", 0, "", tiny, sizeof tiny);
     EXPECT_TEXT(tiny, "A_very_long");   // cut, never past the buffer
 
     // one server however it is typed; another port, another scheme or another host is another server
@@ -337,81 +319,45 @@ static void test_seatapi(void) {
     printf("seatapi: ping %d ms, profile_get, privacy_get and privacy_put, the sign-in's privacy fields\n", ms);
 }
 
-// ---- the page and the account behind it
+// ---- the account by its calls (Options > Account is NPLN's shared page; the welcome page makes the same calls)
 static void start(uint32_t host, const char *server) {
     fake_ui_reset(host, NULL);
     if (server) fake_ui_setting("server", server);
 }
 
-static void test_page(void) {
-    char want[4096], pin[16], first_pin[16];
+static void test_flow(void) {
+    char want[512], pin[16], first_pin[16], where[200];
     start(MKW_UI_HOST_LAUNCHER, NULL);
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     wait_read();
+    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/account") && !fake_ui_has(MKW_UI_NAV_ITEM, "options/profile"));
 
-    // no server chosen: the page says so, and no server is asked whatever the player presses
-    build(1);
-    EXPECT_TEXT(g_text, "section \"Profile\"\n"
-                        "text warn \"Choose a server first (Options > Servers).\"\n"
-                        "disabled off\n"
-                        "row_text profile.name \"Gamertag\" \"\" cap=17 flags=0 hint=\"your gamertag\"\n"
-                        "button profile.register \"Register\" primary\n"
-                        "row_action profile.have_pin \"I already have a PIN for this gamertag\"\n"
-                        "disabled off\n");
-    type("profile.name", "Nia_1");
-    assert(act("profile.register") == ACCOUNT_E_NO_SERVER);
-    EXPECT_HAS("text error \"Choose a server first (Options > Servers).\"\n");
+    // no server chosen: no server is asked
+    assert(done(account_register("Nia_1")) == ACCOUNT_E_NO_SERVER);
+    EXPECT_TEXT(said(), "Choose a server first (Options > Servers).");
     assert(setting_none("pin_name") && setting_none("pin"));
 
     // the servers page chooses one
     assert(done(account_set_server(g_server, NULL)) == ACCOUNT_SERVER_SET && setting_is("server", g_server));
-    build(1);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "text normal \"Register a gamertag to play. You'll get a 6-digit PIN.\"\n"
-             "text dim \"It will be registered on %s.\"\n"
-             "disabled off\n"
-             "row_text profile.name \"Gamertag\" \"\" cap=17 flags=0 hint=\"your gamertag\"\n"
-             "button profile.register \"Register\" primary\n"
-             "row_action profile.have_pin \"I already have a PIN for this gamertag\"\n"
-             "disabled off\n", g_host);
-    EXPECT_TEXT(g_text, want);
+    OnlineSnapshot s = snap();
+    mkwmp_account_where(&s, where, sizeof where);
+    EXPECT_TEXT(where, g_host);
 
-    // a name that is none: said at once and again at Register, and nothing is sent (the builder has no name keyboard)
+    // a name that is none: refused, and nothing is saved
+    assert(done(account_register("a b!")) == ACCOUNT_E_NAME_INVALID);
+    EXPECT_TEXT(said(), "3-16 letters, digits, - or _ (no spaces)");
+    assert(setting_none("pin_name") && setting_none("pin"));
+
+    // Register: the server gives the PIN; it is saved, kept for this server, and shown until the player has seen it
     uint32_t seq = snap().acct.seq;
-    type("profile.name", "a b!");
-    build(0);
-    EXPECT_HAS("row_text profile.name \"Gamertag\" \"ab!\" cap=17 flags=0");   // spaces are not kept
-    EXPECT_HAS("text error \"3-16 letters, digits, - or _ (no spaces)\"\n");
-    press("profile.register");
-    build(0);
-    EXPECT_HAS("text error \"3-16 letters, digits, - or _ (no spaces)\"\n");
-    assert(snap().acct.seq == seq && !snap().acct.busy);
-    type("profile.name", "Nia_1");
-    build(0);
-    assert(!strstr(g_text, "text error"));
-
-    // Register: the server gives the PIN; it is saved, kept for this server, and shown until "I Wrote It Down"
     g_hold = plat_event_new(1);
     assert(g_hold && online_core_post(job_hold, NULL));
-    press("profile.register");
-    assert(snap().acct.busy == ACCOUNT_OP_REGISTER);   // claimed before the press returned
+    assert(account_register("Nia_1"));
+    assert(snap().acct.busy == ACCOUNT_OP_REGISTER);   // claimed before the call returned
     assert(!account_register("Other_1") && !account_check() && !account_delete());   // one action at a time
-    build(0);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "text normal \"Register a gamertag to play. You'll get a 6-digit PIN.\"\n"
-             "text dim \"It will be registered on %s.\"\n"
-             "busy \"Asking the server...\"\n"
-             "disabled on\n"
-             "row_text profile.name \"Gamertag\" \"Nia_1\" cap=17 flags=0 hint=\"your gamertag\"\n"
-             "button profile.register \"Register\" primary\n"
-             "row_action profile.have_pin \"I already have a PIN for this gamertag\"\n"
-             "disabled off\n", g_host);
-    EXPECT_TEXT(g_text, want);
     plat_event_set(g_hold);
     wait_done(seq);
-    OnlineSnapshot s = snap();
+    s = snap();
     assert(s.acct.result == ACCOUNT_REGISTERED && s.acct.op == ACCOUNT_OP_REGISTER && !strcmp(s.acct.about, "Nia_1"));
     assert(s.acct.pin_new && s.acct.pin_shown && s.acct.checked && s.has_pin && !strcmp(s.name, "Nia_1") && !s.consent);
     assert(s.acct.privacy_known && !s.acct.privacy_accepted && strlen(s.acct.privacy_version) == 64);
@@ -422,139 +368,62 @@ static void test_page(void) {
     assert(account_pin(pin) && !strcmp(pin, first_pin));
     for (size_t i = 0; i + SEATAPI_PIN_LEN <= sizeof s; i++)   // the PIN is not in the state a page copies
         assert(memcmp((const char *)&s + i, first_pin, SEATAPI_PIN_LEN));
-    build(0);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "card profile.card \"Nia_1\" \"Registered on %s\" icon=user ok\n"
-             "text ok \"Nia_1 is registered on %s. This is its PIN.\"\n"
-             "text warn \"Write it down. It is the only key to this gamertag on another device, and the server keeps only a hash of it.\"\n"
-             "disabled off\n"
-             "row_action profile.pin \"PIN\" \"%s\"\n"
-             "button profile.pin_ok \"I Wrote It Down\" primary\n"
-             "row_action profile.check \"Check Sign-In\" \"The server took this PIN\"\n"
-             "disabled off\n"
-             "row_action profile.change \"Use Another Gamertag\"\n"
-             "button profile.sign_out \"Sign Out on This Device\" normal\n"
-             "section \"Delete\"\n"
-             "text dim \"Removes the gamertag and its PIN from this server. Anyone can then register it.\"\n"
-             "button profile.delete \"Delete My Profile on This Server\" danger\n"
-             "disabled off\n", g_host, g_host, first_pin);
-    EXPECT_TEXT(g_text, want);
-    press("profile.pin_ok");
+    snprintf(want, sizeof want, "Nia_1 is registered on %s. This is its PIN.", g_host);
+    EXPECT_TEXT(said(), want);
+    account_pin_seen();
     assert(!snap().acct.pin_new && !snap().acct.pin_shown && !account_pin(pin) && !pin[0]);
-    build(0);
-    EXPECT_HAS("row_action profile.pin \"PIN\" \"" DOTS "\"\n");
-    assert(!strstr(g_text, first_pin) && !strstr(g_text, "profile.pin_ok"));
 
     // Show PIN reads it on the worker; Hide forgets it at once
     uint32_t inv = fake_ui_invalidations();
-    press("profile.pin");
+    assert(account_show_pin(1));
     assert(fake_ui_wait_invalidations(inv, 5000) && snap().acct.pin_shown);
-    build(0);
-    snprintf(want, sizeof want, "row_action profile.pin \"PIN\" \"%s\"\n", first_pin);
-    EXPECT_HAS(want);
-    press("profile.pin");
+    assert(account_pin(pin) && !strcmp(pin, first_pin));
+    account_show_pin(0);
     assert(!snap().acct.pin_shown && !account_pin(pin));
-    build(0);
-    EXPECT_HAS("row_action profile.pin \"PIN\" \"" DOTS "\"\n");
 
-    // the page shown anew says its usual line, not what the last action said
-    build(1);
-    EXPECT_HAS("text dim \"Your PIN: keep it to use this gamertag on another device.\"\n");
-    assert(act("profile.check") == ACCOUNT_SIGNED_IN);
-    EXPECT_HAS("text ok \"Signed in as Nia_1.\"\n");
+    assert(done(account_check()) == ACCOUNT_SIGNED_IN);
+    EXPECT_TEXT(said(), "Signed in as Nia_1.");
 
-    // each refusal of the server, as the page words it; the account there is stays as it is
-    press("profile.change");
-    build(0);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "text normal \"Register a gamertag to play. You'll get a 6-digit PIN.\"\n"
-             "text dim \"It will be registered on %s.\"\n"
-             "disabled off\n"
-             "row_text profile.name \"Gamertag\" \"\" cap=17 flags=0 hint=\"your gamertag\"\n"
-             "button profile.register \"Register\" primary\n"
-             "row_action profile.have_pin \"I already have a PIN for this gamertag\"\n"
-             "text dim \"Nothing changes until you press Register or Use.\"\n"
-             "button profile.keep \"Keep My Gamertag\" normal\n"
-             "disabled off\n", g_host);
-    EXPECT_TEXT(g_text, want);
-    static const struct { const char *name; int result; const char *line; int asks_pin; } refusals[] = {
-        {"Rafa", ACCOUNT_E_NAME_TAKEN, "text warn \"That gamertag is registered. If it's yours, enter its PIN.\"\n", 1},
-        {"admin", ACCOUNT_E_NAME_RESERVED, "text warn \"That gamertag is set aside on this server. If it is yours, enter its PIN.\"\n", 1},
-        {"T_banned", ACCOUNT_E_BANNED, "text error \"This server does not let this gamertag or this connection in (banned).\"\n", 0},
-        {"T_limited", ACCOUNT_E_RATE_LIMITED, "text error \"Too many tries. Wait 2 min, then try again.\"\n", 0},
-        {"T_broken", ACCOUNT_E_SERVER, "text error \"The server is in trouble right now: try again later.\"\n", 0},
-        {"T_refused", ACCOUNT_E_REFUSED, "text error \"The server refused: request invalid\"\n", 0},
-        {"T_inuse", ACCOUNT_E_NAME_IN_USE, "text error \"This gamertag is online from somewhere else right now.\"\n", 0},
-        {"T_garbage", ACCOUNT_E_BAD_ANSWER, "text error \"The answer was not an MKWRecompMP server's: check the server (Options > Servers).\"\n", 0},
+    // each refusal of the server, as the line words it; the account there is stays as it is
+    static const struct { const char *name; int result; const char *line; } refusals[] = {
+        {"Rafa", ACCOUNT_E_NAME_TAKEN, "That gamertag is registered. If it's yours, enter its PIN."},
+        {"admin", ACCOUNT_E_NAME_RESERVED, "That gamertag is set aside on this server. If it is yours, enter its PIN."},
+        {"T_banned", ACCOUNT_E_BANNED, "This server does not let this gamertag or this connection in (banned)."},
+        {"T_limited", ACCOUNT_E_RATE_LIMITED, "Too many tries. Wait 2 min, then try again."},
+        {"T_broken", ACCOUNT_E_SERVER, "The server is in trouble right now: try again later."},
+        {"T_refused", ACCOUNT_E_REFUSED, "The server refused: request invalid"},
+        {"T_inuse", ACCOUNT_E_NAME_IN_USE, "This gamertag is online from somewhere else right now."},
+        {"T_garbage", ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
     };
     for (size_t i = 0; i < sizeof refusals / sizeof refusals[0]; i++) {
-        type("profile.name", refusals[i].name);
-        build(0);
-        assert(!strstr(g_text, "text error") && !strstr(g_text, "text warn"));   // another name: what was said is gone
-        int result = act("profile.register");
-        if (result != refusals[i].result) fprintf(stderr, "%s: result %d\n%s", refusals[i].name, result, g_text);
+        int result = done(account_register(refusals[i].name));
+        if (result != refusals[i].result) fprintf(stderr, "%s: result %d\n", refusals[i].name, result);
         assert(result == refusals[i].result);
-        EXPECT_HAS(refusals[i].line);
-        // a name that is someone's: its PIN is asked for, with Use in the place of Register
-        assert(!!strstr(g_text, "row_text profile.pin_entry \"PIN\" \"\" cap=7 flags=3 hint=\"PIN (6 digits)\"\n" FAKE_PASTE("profile.pin_paste")) == refusals[i].asks_pin);
-        assert(!!strstr(g_text, "button profile.use \"Use\" primary\n") == refusals[i].asks_pin);
-        assert(!!strstr(g_text, "text dim \"Not yours? Type another name above.\"\n") == refusals[i].asks_pin);
-        assert((strstr(g_text, "profile.register") == NULL) == refusals[i].asks_pin);
+        EXPECT_TEXT(said(), refusals[i].line);
         assert(setting_is("pin_name", "Nia_1") && setting_is("pin", first_pin));
     }
-    press("profile.keep");
-    build(0);
-    EXPECT_HAS("card profile.card \"Nia_1\"");
 
-    // "I already have a PIN": a wrong one saves nothing, the right one is the account from then on
-    press("profile.change");
-    press("profile.have_pin");
-    type("profile.name", "rafa");
-    build(0);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "text normal \"Register a gamertag to play. You'll get a 6-digit PIN.\"\n"
-             "text dim \"It will be registered on %s.\"\n"
-             "disabled off\n"
-             "row_text profile.name \"Gamertag\" \"rafa\" cap=17 flags=0 hint=\"your gamertag\"\n"
-             "row_text profile.pin_entry \"PIN\" \"\" cap=7 flags=3 hint=\"PIN (6 digits)\"\n" FAKE_PASTE("profile.pin_paste")
-             "button profile.use \"Use\" primary\n"
-             "row_action profile.have_pin \"I have no PIN yet\"\n"
-             "text dim \"Nothing changes until you press Register or Use.\"\n"
-             "button profile.keep \"Keep My Gamertag\" normal\n"
-             "disabled off\n", g_host);
-    EXPECT_TEXT(g_text, want);
-    seq = snap().acct.seq;
-    type("profile.pin_entry", "12x45");
-    press("profile.use");
-    build(0);
-    EXPECT_HAS("text error \"A PIN has 6 digits.\"\n");
-    assert(snap().acct.seq == seq);
-    type("profile.pin_entry", "000000");
-    assert(act("profile.use") == ACCOUNT_E_PIN_WRONG);
-    EXPECT_HAS("text error \"Wrong PIN for this gamertag\"\n");
-    EXPECT_HAS("row_text profile.pin_entry \"PIN\" \"\" cap=7");   // the typed PIN does not stay in the form
+    // a PIN the player has: one that is no PIN or a wrong one saves nothing, the right one is the account from then on
+    assert(done(account_use_pin("rafa", "12x45")) == ACCOUNT_E_PIN_INVALID);
+    EXPECT_TEXT(said(), "A PIN has 6 digits.");
+    assert(done(account_use_pin("rafa", "000000")) == ACCOUNT_E_PIN_WRONG);
+    EXPECT_TEXT(said(), "Wrong PIN for this gamertag");
     assert(setting_is("pin_name", "Nia_1") && setting_is("pin", first_pin));
-    type("profile.pin_entry", "222222");
-    assert(act("profile.use") == ACCOUNT_SIGNED_IN);
-    snprintf(want, sizeof want, "card profile.card \"Rafa\" \"Registered on %s\" icon=user ok\n", g_host);   // the server's spelling
-    EXPECT_HAS(want);
-    EXPECT_HAS("text ok \"Signed in as Rafa.\"\n");
-    EXPECT_HAS("row_action profile.pin \"PIN\" \"" DOTS "\"\n");
+    assert(done(account_use_pin("rafa", "222222")) == ACCOUNT_SIGNED_IN);
+    EXPECT_TEXT(said(), "Signed in as Rafa.");   // the server's spelling
+    assert(!strcmp(snap().name, "Rafa") && snap().has_pin);
     assert(setting_is("pin_name", "Rafa") && setting_is("pin", "222222") && setting_is(slot_key(g_server, "name"), "Rafa") &&
            setting_is(slot_key(g_server, "pin"), "222222"));
     assert(!snap().acct.pin_new && snap().acct.checked);
 
     // a profile the server purged comes back with the PIN its player has; one someone else took since does not
     assert(done(account_use_pin("Ghost_9", "123456")) == ACCOUNT_RESTORED);
-    EXPECT_HAS("text ok \"Ghost_9 had expired on the server: it is registered again with your PIN.\"\n");
+    EXPECT_TEXT(said(), "Ghost_9 had expired on the server: it is registered again with your PIN.");
     assert(setting_is("pin_name", "Ghost_9") && setting_is("pin", "123456") && setting_is("consent18", "0"));
     SeatApiProfile profile;
     assert(seatapi_profile_get(g_server, "Ghost_9", &profile).status == 200 && profile.registered);
     assert(done(account_use_pin("T_lapsed", "123456")) == ACCOUNT_E_EXPIRED_TAKEN);
-    EXPECT_HAS("text error \"T_lapsed expired on the server and someone else registered it: pick another gamertag\"\n");
+    EXPECT_TEXT(said(), "T_lapsed expired on the server and someone else registered it: pick another gamertag");
     assert(setting_is("pin_name", "Ghost_9") && setting_is("pin", "123456"));
     assert(done(account_use_pin("no", "123456")) == ACCOUNT_E_NAME_INVALID && done(account_use_pin("Ghost_9", "12345")) == ACCOUNT_E_PIN_INVALID);
 
@@ -592,23 +461,21 @@ static void test_page(void) {
     s = snap();
     assert(!strcmp(s.server, DEAD) && !strcmp(s.name, "Ghost_9") && !s.has_pin && !s.consent && !s.acct.checked);
     assert(setting_none("pin") && setting_is("consent18", "0") && setting_is(slot_key(g_server, "pin"), "123456"));
-    build(0);
-    EXPECT_HAS("text dim \"It will be registered on 127.0.0.1:9.\"\n");
-    assert(!strstr(g_text, "profile.card"));
+    mkwmp_account_where(&s, where, sizeof where);
+    EXPECT_TEXT(where, "127.0.0.1:9");
     // a server that does not answer: Register says so; a PIN typed for it is kept and tried later
     seatapi_set_timeout_ms(1500);
-    type("profile.name", "Ghost_9");
-    assert(act("profile.register") == ACCOUNT_E_UNREACHABLE);
-    EXPECT_HAS("text error \"Server unreachable: retry\"\n");
+    assert(done(account_register("Ghost_9")) == ACCOUNT_E_UNREACHABLE);
+    EXPECT_TEXT(said(), "Server unreachable: retry");
     assert(setting_none("pin"));
     assert(done(account_check()) == ACCOUNT_E_NO_ACCOUNT);
-    EXPECT_HAS("text error \"Register your gamertag, or enter its 6-digit PIN\"\n");
+    EXPECT_TEXT(said(), "Register your gamertag, or enter its 6-digit PIN");
     assert(done(account_use_pin("Ghost_9", "654321")) == ACCOUNT_PIN_KEPT);
-    EXPECT_HAS("card profile.card \"Ghost_9\" \"On 127.0.0.1:9. The PIN has not been checked with the server yet.\" icon=user normal\n");
-    EXPECT_HAS("text warn \"The server could not be asked right now. The PIN is kept and tried the next time you go online.\"\n");
-    EXPECT_HAS("row_action profile.check \"Check Sign-In\" \"Not checked yet\"\n");
-    assert(setting_is("pin", "654321") && setting_is(slot_key(DEAD, "pin"), "654321") && !snap().acct.checked);
-    assert(act("profile.check") == ACCOUNT_E_UNREACHABLE && setting_is("pin", "654321"));
+    EXPECT_TEXT(said(), "The server could not be asked right now. The PIN is kept and tried the next time you go online.");
+    s = snap();
+    assert(!strcmp(s.name, "Ghost_9") && s.has_pin && !s.acct.checked);
+    assert(setting_is("pin", "654321") && setting_is(slot_key(DEAD, "pin"), "654321"));
+    assert(done(account_check()) == ACCOUNT_E_UNREACHABLE && setting_is("pin", "654321"));
     seatapi_set_timeout_ms(0);
     assert(done(account_set_server(g_server, NULL)) == ACCOUNT_SERVER_SET);
     assert(setting_is("pin", "123456") && setting_is("pin_name", "Ghost_9") && setting_is("consent18", "1"));
@@ -632,65 +499,26 @@ static void test_page(void) {
     on_worker(job_list, NULL);
     assert(g_nlisted == 2 && listed(g_server) && listed(DEAD));
 
-    // Sign Out asks first, then forgets here and asks nothing of the server
-    build(1);
-    press("profile.sign_out");
-    build(0);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "card profile.card \"Ghost_9\" \"On %s. The PIN has not been checked with the server yet.\" icon=user normal\n"
-             "text dim \"Your PIN: keep it to use this gamertag on another device.\"\n"
-             "disabled off\n"
-             "row_action profile.pin \"PIN\" \"" DOTS "\"\n"
-             "row_action profile.check \"Check Sign-In\" \"Not checked yet\"\n"
-             "disabled off\n"
-             "section \"Sign out on this device?\"\n"
-             "text warn \"\"Ghost_9\" and its PIN will be forgotten on this device. The profile stays on %s: only its PIN brings it back, so write the PIN down first.\"\n"
-             "button profile.sign_out_yes \"Sign Out\" danger\n"
-             "button profile.cancel \"Cancel\" normal\n"
-             "disabled off\n", g_host, g_host);
-    EXPECT_TEXT(g_text, want);
-    press("profile.cancel");
-    build(0);
-    assert(strstr(g_text, "button profile.sign_out \"Sign Out on This Device\" normal\n") && setting_is("pin", "123456"));
-    press("profile.sign_out");
-    assert(act("profile.sign_out_yes") == ACCOUNT_SIGNED_OUT);
-    EXPECT_HAS("text info \"Signed out on this device. The profile is still on the server.\"\n");
-    EXPECT_HAS("button profile.register \"Register\" primary\n");
+    // Sign Out forgets here and asks nothing of the server
+    assert(done(account_sign_out()) == ACCOUNT_SIGNED_OUT);
+    EXPECT_TEXT(said(), "Signed out on this device. The profile is still on the server.");
     assert(setting_none("pin") && setting_none("pin_name") && setting_is("consent18", "0") && setting_none(slot_key(g_server, "pin")) &&
            setting_none(slot_key(g_server, "name")) && setting_is("server", g_server));
     assert(seatapi_profile_get(g_server, "Ghost_9", &profile).status == 200 && profile.registered);
     assert(done(account_delete()) == ACCOUNT_E_NO_ACCOUNT);
 
-    // Delete asks first; a wrong PIN keeps everything, the right one removes the profile there and here
-    fake_ui_setting("mutes.1", "77:Rafa");
+    // Delete: a wrong PIN keeps everything, the right one removes the profile there and here
     assert(done(account_use_pin("Ghost_9", "123456")) == ACCOUNT_SIGNED_IN);
     fake_ui_setting("pin", "999999");   // (as if the server's admin gave the profile a new PIN)
-    build(1);
-    press("profile.delete");
-    build(0);
-    snprintf(want, sizeof want,
-             "section \"Delete your profile from server?\"\n"
-             "text warn \"\"Ghost_9\" and its PIN will be removed from %s. Anyone can then register this gamertag there.\"\n"
-             "button profile.delete_yes \"Delete\" danger\n"
-             "button profile.cancel \"Cancel\" normal\n"
-             "disabled off\n", g_host);
-    EXPECT_HAS(want);
-    assert(!strstr(g_text, "profile.change") && !strstr(g_text, "button profile.delete \""));
-    assert(act("profile.delete_yes") == ACCOUNT_E_PIN_WRONG);
-    EXPECT_HAS("text error \"Wrong PIN for this gamertag\"\n");
-    EXPECT_HAS("button profile.delete \"Delete My Profile on This Server\" danger\n");
-    assert(setting_is("pin_name", "Ghost_9") && setting_is("mutes.1", "77:Rafa"));
+    assert(done(account_delete()) == ACCOUNT_E_PIN_WRONG);
+    EXPECT_TEXT(said(), "Wrong PIN for this gamertag");
+    assert(setting_is("pin_name", "Ghost_9"));
     assert(seatapi_profile_get(g_server, "Ghost_9", &profile).status == 200 && profile.registered);
-    assert(act("profile.check") == ACCOUNT_E_PIN_WRONG && !snap().acct.checked);
+    assert(done(account_check()) == ACCOUNT_E_PIN_WRONG && !snap().acct.checked);
     fake_ui_setting("pin", "123456");
-    press("profile.delete");
-    assert(act("profile.delete_yes") == ACCOUNT_DELETED);
-    EXPECT_HAS("text info \"Profile deleted. Pick a gamertag to create a new one.\"\n");
-    EXPECT_HAS("row_text profile.name \"Gamertag\" \"\" cap=17");
+    assert(done(account_delete()) == ACCOUNT_DELETED);
+    EXPECT_TEXT(said(), "Profile deleted. Pick a gamertag to create a new one.");
     assert(setting_none("pin") && setting_none("pin_name") && setting_none(slot_key(g_server, "pin")));
-    for (int i = 0; i < 500 && !setting_none("mutes.1"); i++) plat_sleep_ms(10);   // the job right after the deletion's
-    assert(setting_none("mutes.1"));
     assert(seatapi_profile_get(g_server, "Ghost_9", &profile).status == 200 && !profile.registered);
     // a profile the server no longer has is as good as deleted
     fake_ui_setting("pin_name", "Ghost_9");
@@ -715,9 +543,6 @@ static void test_page(void) {
     wait_read();
     s = snap();
     assert(!s.acct.busy && !s.acct.seq && !s.acct.result && !s.acct.checked && !strcmp(s.name, "Luz") && s.has_pin);
-    assert(build(1) > 0);
-    EXPECT_HAS("card profile.card \"Luz\"");
-    EXPECT_HAS("text dim \"Your PIN: keep it to use this gamertag on another device.\"\n");
     assert(done(account_check()) == ACCOUNT_SIGNED_IN);
     // tidy up for the next run against the same fake server
     assert(done(account_use_pin("Nia_1", first_pin)) == ACCOUNT_SIGNED_IN && done(account_delete()) == ACCOUNT_DELETED);
@@ -725,14 +550,14 @@ static void test_page(void) {
     on_worker(job_list, NULL);   // what is left: the two servers a profile is still kept on
     assert(g_nlisted == 2 && listed(DEAD) && listed(SEATAPI_DEFAULT_SERVER));
     assert(fake_ui_close() == 1 && online_core_threads() == 0);
-    printf("page: register, the PIN shown once, %d refusals worded, use a PIN, restore, consent, PIN per server, sign out, delete\n",
+    printf("flow: register, the PIN shown once, %d refusals worded, use a PIN, restore, consent, PIN per server, sign out, delete\n",
            (int)(sizeof refusals / sizeof refusals[0]));
 }
 
-// ---- the game's process once it went online: the game signed in with the account, so the page only shows it (before,
-// the game sets it up as the start screen does: online/core.h online_core_setup_locked)
+// ---- the game's process once it went online: the game signed in with the account, so it can only be looked at
+// (before, the game sets it up as the start screen does: online/core.h online_core_setup_locked)
 static void test_game(void) {
-    char want[2048];
+    char pin[16];
     start(MKW_UI_HOST_GAME, g_server);
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
@@ -741,40 +566,20 @@ static void test_game(void) {
     assert(!online_core_setup_locked());   // not online yet: the game may change it
     online_core_mark_online();
     assert(online_core_setup_locked());
-    build(1);
-    snprintf(want, sizeof want,
-             "section \"Profile\"\n"
-             "text dim \"Online play started with this setup: start the game again to change it.\"\n"
-             "card profile.card \"Luz\" \"On %s. The PIN has not been checked with the server yet.\" icon=user normal\n"
-             "text dim \"Your PIN: keep it to use this gamertag on another device.\"\n"
-             "disabled off\n"
-             "row_action profile.pin \"PIN\" \"" DOTS "\"\n"
-             "row_action profile.check \"Check Sign-In\" \"Not checked yet\"\n"
-             "disabled on\n"
-             "row_action profile.change \"Use Another Gamertag\"\n"
-             "button profile.sign_out \"Sign Out on This Device\" normal\n"
-             "section \"Delete\"\n"
-             "text dim \"Removes the gamertag and its PIN from this server. Anyone can then register it.\"\n"
-             "button profile.delete \"Delete My Profile on This Server\" danger\n"
-             "disabled off\n", g_host);
-    EXPECT_TEXT(g_text, want);
     // refused at once, with nothing asked of the server or written
     uint32_t seq = snap().acct.seq;
     assert(account_register("Nia_3") && snap().acct.result == ACCOUNT_E_IN_GAME && snap().acct.seq == seq + 1 && !snap().acct.busy);
     assert(account_delete() && account_sign_out() && account_use_pin("Rafa", "222222") && account_set_server(DEAD, NULL));
     assert(snap().acct.result == ACCOUNT_E_IN_GAME && snap().acct.seq == seq + 5);
-    build(0);
-    EXPECT_HAS("text error \"Close the game to change your profile.\"\n");
+    EXPECT_TEXT(said(), "Close the game to change your profile.");
     assert(setting_is("pin_name", "Luz") && setting_is("pin", "333333") && setting_is("server", g_server));
     SeatApiProfile profile;
     assert(seatapi_profile_get(g_server, "Nia_3", &profile).status == 200 && !profile.registered);
     // looking is allowed: the check, and the PIN
-    assert(act("profile.check") == ACCOUNT_SIGNED_IN);
-    EXPECT_HAS("row_action profile.check \"Check Sign-In\" \"The server took this PIN\"\n");
-    press("profile.pin");
+    assert(done(account_check()) == ACCOUNT_SIGNED_IN && snap().acct.checked);
+    assert(account_show_pin(1));
     for (int i = 0; i < 5000 && !snap().acct.pin_shown; i++) plat_sleep_ms(1);
-    build(0);
-    EXPECT_HAS("row_action profile.pin \"PIN\" \"333333\"\n");
+    assert(account_pin(pin) && !strcmp(pin, "333333"));
     assert(fake_ui_close() == 1 && online_core_threads() == 0);
     printf("game: the account is shown, checked and never changed\n");
 }
@@ -789,7 +594,7 @@ int main(int argc, char **argv) {
     g_server = argv[1];
     snprintf(g_host, sizeof g_host, "%s", g_server + 7);
     test_seatapi();
-    test_page();
+    test_flow();
     test_game();
     printf("test_account: OK\n");
     return 0;

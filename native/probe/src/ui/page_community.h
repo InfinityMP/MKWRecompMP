@@ -26,7 +26,7 @@ int mkwmp_discord_link_shown(void);   // the page was asked for at least once (t
 // screen, so the invitation first opens the runtime's menu with it, and asks for its pages once the menu is up.
 void mkwmp_community_set_menu_open(void (*menu_open)(int open));
 // The page "options"'s own build (it adds nothing): Options > Infinity shows once the page is on screen, so the page
-// opens on Profile with Infinity above it. UI thread.
+// opens on Account with Infinity above it. UI thread.
 void mkwmp_community_options_build(const MkwUiBuilder *b, void *user);
 // The same for the page "online" (the overlay's tab): it opens on Status with Infinity above it. UI thread.
 void mkwmp_community_online_build(const MkwUiBuilder *b, void *user);

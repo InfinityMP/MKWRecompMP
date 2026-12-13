@@ -67,8 +67,9 @@ POSIX_HTTP = ["plat_http_posix.c", "plat_tls_posix.c"]
 VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
 # the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
-# M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c) and Options > Profile
-NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/inf_page.c", "ui/page_account.c", "ui/page_profile.c", "ui/discord_link.c"]
+# M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c), Options > Account (NPLN's
+# shared page) and the account's lines for the other pages (ui/account_text.c)
+NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/inf_page.c", "ui/page_account.c", "ui/account_text.c", "ui/discord_link.c"]
 # M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c) and Options > Servers
 NATIVE_UI = NATIVE_UI + ["online/servers.c", "ui/page_servers.c"]
 # what those sources call outside themselves, for the host tests that link them alone (the library has all of it):
@@ -398,8 +399,8 @@ def test_friends_online(zig, windows, target, out_dir):
 
 
 def test_account(zig, windows, target, out_dir):
-    """tests/test_account.c for the host (M1): the account (online/account.c) and Options > Profile
-    (ui/page_profile.c) against the fake "ui" extension and a fake seat server on 127.0.0.1 (tests/fake_seat.py)."""
+    """tests/test_account.c for the host (M1): the account (online/account.c) and its lines
+    (ui/account_text.c) against the fake "ui" extension and a fake seat server on 127.0.0.1 (tests/fake_seat.py)."""
     import os
     import tempfile
     import time
@@ -470,7 +471,7 @@ def test_servers(zig, windows, target, out_dir):
 
 
 SERVERS_TEST = ["online/core.c", "ui/ui.c", "online/nx_json.c", "online/datadir.c", "updater/upd_crypto.c", "online/providers.c", "ui/canvas.c", "online/account.c",
-                "online/store.c", "ui/page_profile.c", "ui/discord_link.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
+                "online/store.c", "ui/account_text.c", "ui/discord_link.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
 
 
 def test(zig, so):

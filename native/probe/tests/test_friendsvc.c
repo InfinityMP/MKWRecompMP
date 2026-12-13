@@ -473,7 +473,7 @@ static void test_service(void) {
     build(1);
     WAIT(view()->state == FRIENDSVC_WAITING && view()->note == FRIENDS_E_PIN_WRONG);
     build(0);
-    EXPECT_HAS("text error \"The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Profile.\"\n");
+    EXPECT_HAS("text error \"The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Account.\"\n");
     assert(!fake_present("Rafa"));
     fake_ui_setting("pin", "222222");
     build(1);

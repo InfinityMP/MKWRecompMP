@@ -11,7 +11,6 @@
 #include "../plat.h"
 #include "discord_avatar.h"
 #include "discord_link.h"
-#include "page_profile.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -36,7 +35,7 @@ static const struct {
     .loading = K("friends.loading", "Loading your friends..."),
     .on_server = K("friends.on_server", "Friends are kept on the server, and are your friends in the game."),
     .empty = K("friends.empty", "No friends yet. Add someone by their gamertag above."),
-    .register_first = K("friends.register_first", "Register your gamertag to add friends (Mods > MKWRecompMP > Options > Profile)."),
+    .register_first = K("friends.register_first", "Register your gamertag to add friends (Mods > MKWRecompMP > Options > Account)."),
     .no_consent = K("friends.no_consent", "Accept the server's privacy policy to see your friends (Mods > MKWRecompMP > Options > Privacy)."),
     .locked_title = K("friends.locked_title", "Friends live on an MKWRecompMP server"),
     .locked_text = K("friends.locked_text", "Choose a server to add friends, see who is racing and play together (Mods > MKWRecompMP > Options > Servers)."),
@@ -65,8 +64,8 @@ static const struct {
               K("friends.error.5", "You already asked them. They have to accept."), K("friends.error.6", "The list is full: 100 friends, 50 requests waiting."),
               K("friends.error.7", "That request is gone."), K("friends.error.8", "Too many tries. Wait %d min, then try again."),
               K("friends.error.9", "Accept the server's privacy policy first (Mods > MKWRecompMP > Options > Privacy)."),
-              K("friends.error.10", "The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Profile."),
-              K("friends.error.11", "This gamertag is not registered on this server (Mods > MKWRecompMP > Options > Profile)."),
+              K("friends.error.10", "The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Account."),
+              K("friends.error.11", "This gamertag is not registered on this server (Mods > MKWRecompMP > Options > Account)."),
               K("friends.error.12", "This server does not let this gamertag or this connection in (banned)."), "",
               K("friends.error.13", "The server refused: %s")},
 };
@@ -389,15 +388,7 @@ static void build_notifications(const MkwUiBuilder *b, void *user) {
         ui_toast(MKW_UI_TONE_OK, "notify-test", kNotify.test_title, kNotify.test_text);
 }
 
-// The Profile card's picture: the signed-in player's own Discord avatar (myAvatarUrl), loaded as friends' are. UI thread.
-static uint32_t own_picture(void) {
-    char mine[SEATAPI_AVATAR_URL_MAX + 1];
-    friendsvc_my_avatar(mine, sizeof mine);
-    return discord_avatar_texture(mine);
-}
-
 int mkwmp_page_friends_register(int notifications_order, int online_order) {
-    page_profile_set_own_picture(own_picture);
     page_reset();
     plat_store(&g_notify_read, 0);
     plat_lock(&g_badge_lock);

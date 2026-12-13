@@ -4,13 +4,15 @@
 //   - the page "online" and the in-game overlay's tab "Online" that shows it;
 //   - the page "friends" (a drawer) and the home screen's dock icon and Y shortcut that open it.
 // Work package M0 (docs/native-ui/PHASE3-MOD-ONLINE.md, section 6.3): the wiring, with placeholder content. Each
-// later package replaces one entry's build with its own file (ui/page_profile.c, ...). Texts: strings.h.
+// later package replaces one entry's build with its own file (ui/page_servers.c, ...). Texts: strings.h.
 //
 // A build callback runs on the runtime's UI thread, guarded: it only copies the core's snapshot and formats text. No
 // request, no file, no wait.
 #include "ui.h"
 
+#include "../online/account.h"
 #include "../online/core.h"
+#include "../online/servers.h"
 #include "page_account.h"
 #include "page_about.h"
 #include "page_anticheat.h"
@@ -19,7 +21,6 @@
 #include "page_lobby.h"
 #include "page_online.h"
 #include "page_privacy.h"
-#include "page_profile.h"
 #include "page_welcome.h"
 #include "page_whatsnew.h"
 #include "page_servers.h"
@@ -43,8 +44,6 @@ static void build_coming(const MkwUiBuilder *b, void *user) {
 }
 
 static const Coming kOptions[] = {
-    {"profile", K("coming.profile", "Profile"), "user",
-     K("coming.profile_text", "Your MKWRecompMP name and PIN: sign up, use a PIN you already have, or delete the profile.")},
     {"servers", K("coming.servers", "Servers"), "globe",
      K("coming.servers_text", "The servers with their latency, an address you type, and the servers you hid.")},
     {"voice", K("coming.voice", "Voice & Camera"), "mic",
@@ -64,15 +63,18 @@ int mkwmp_ui_pages_register(void) {
     // Mods > MKWMP > Options
     if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWRecompMP",
                              .build = mkwmp_community_options_build,
-                             .start_entry = "profile"}))   // Infinity is first, Profile is where it opens
+                             .start_entry = "account"}))   // Infinity is first, Account is where it opens
         return 0;
     int order = 0;
     for (size_t i = 0; i < sizeof kOptions / sizeof kOptions[0]; i++)
         ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, UI_LABEL(kOptions[i].label),
                               .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
                               .user = user_of(&kOptions[i])});
-    mkwmp_account_register(5);        // options/account: the Infinity Account overlay (npln infinity/)
-    page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
+    // the account's two seams with the server list: the PIN follows the server the player picks there, and the list
+    // knows the servers the player has a profile on (the core runs by now: ui.c starts it before the pages)
+    servers_on_selected = account_server_selected;
+    account_sync();
+    mkwmp_account_register(5);         // options/account: NPLN's shared Account page (npln infinity/inf_page.c)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
     mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider
     mkwmp_page_anticheat_register(55); // options/anticheat: the real-time cheat checks' switch

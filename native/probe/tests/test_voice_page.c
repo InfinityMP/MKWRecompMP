@@ -242,7 +242,7 @@ int main(int argc, char **argv) {
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/voice") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice") &&
            fake_ui_has(MKW_UI_PAGE, "camera-test"));
-    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/profile") && fake_ui_has(MKW_UI_NAV_ITEM, "online/status"));   // the others' stay
+    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/account") && fake_ui_has(MKW_UI_NAV_ITEM, "online/status"));   // the others' stay
     fake_ui_setting("voice_input", "in-gone");   // chosen once, unplugged since
     fake_ui_setting("mutes.1", "123:Bia,456");
     assert(build("options/voice", 1) >= 1);

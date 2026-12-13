@@ -12,7 +12,7 @@
 
 #include "../online/account.h"
 #include "../plat.h"
-#include "page_profile.h"
+#include "account_text.h"
 #include "page_servers.h"
 
 #include <stdio.h>
@@ -45,7 +45,7 @@ static const char *const kEn[S_COUNT] = {
     [S_CONSENT_SECTION] = K("privacy.consent_section", "Your Consent"),
     [S_P1] = K("privacy.p1", "MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older."),
     [S_P2] = K("privacy.p2", "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. Unused gamertags "
-             "are deleted after a month; you can delete yours any time (Options > Profile)."),
+             "are deleted after a month; you can delete yours any time (Options > Account)."),
     [S_P3] = K("privacy.p3", "Voice chat works only in private rooms, relayed live to the players in your room; a camera you turn on is "
              "shown only to mutual friends there. Neither is ever recorded."),
     [S_P4] = K("privacy.p4", "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. They are never sent "
@@ -216,7 +216,7 @@ void page_privacy_consent_rows(const MkwUiBuilder *b, const OnlineSnapshot *s, c
     int said = a->op == ACCOUNT_OP_CONSENT && a->seq && C.quiet != a->seq + 1;
     if (busy) b->busy(b, T(S_BUSY));
     else if (said) {
-        page_profile_result_line(a->result, a->op, a->about, host, a->retry_after, a->detail, text, sizeof text);
+        mkwmp_account_result_line(a->result, a->op, a->about, host, a->retry_after, a->detail, text, sizeof text);
         if (text[0]) b->text(b, account_failed(a->result) ? MKW_UI_TONE_ERROR : MKW_UI_TONE_OK, text);
     }
     if (!has_account) b->text(b, MKW_UI_TONE_WARN, T(S_NO_PROFILE));

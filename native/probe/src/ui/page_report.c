@@ -4,7 +4,7 @@
 // open it with the name and, as the details, the player's id and the names they used; the player reads it, chooses the
 // reason, and sends it or not.
 #include "page_lobby.h"
-#include "page_profile.h"
+#include "account_text.h"
 
 #include "../online/account.h"
 #include "../online/core.h"
@@ -24,7 +24,7 @@ static const struct {
     const char *error[9];     // from REPORT_E_FIRST
 } kReportEn = {
     .title = K("report.title", "Report Abuse"),
-    .gate = K("report.gate", "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWRecompMP > Options > Profile)."),
+    .gate = K("report.gate", "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWRecompMP > Options > Account)."),
     .checking = K("report.checking", "Checking..."),
     .cant_check = K("report.cant_check", "Can't check right now."),
     .retry = K("report.retry", "Try Again"),

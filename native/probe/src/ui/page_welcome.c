@@ -13,8 +13,8 @@
 #include "../online/providers.h"
 #include "../online/servers.h"
 #include "../plat.h"
+#include "account_text.h"
 #include "page_privacy.h"
-#include "page_profile.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -275,7 +275,7 @@ static void step_name(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok) {
                 same_name(a->about, W.name);
     if (W.local) b->text(b, MKW_UI_TONE_ERROR, T(W.local));
     else if (said && a->result != ACCOUNT_NONE) {
-        page_profile_result_line(a->result, a->op, a->about, host, a->retry_after, a->detail, text, sizeof text);
+        mkwmp_account_result_line(a->result, a->op, a->about, host, a->retry_after, a->detail, text, sizeof text);
         if (text[0])
             b->text(b, account_failed(a->result) ? (taken ? MKW_UI_TONE_WARN : MKW_UI_TONE_ERROR) : MKW_UI_TONE_OK, text);
     } else {
