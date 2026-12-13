@@ -24,6 +24,7 @@
  "account.seat": "Platz",
  "account.setup_card": "Online-Spiel einrichten",
  "account.setup_card_text": "Wähle einen Server und registriere einen Gamertag. Offline spielen kannst du auch ohne.",
+ "account.choose": "Auswählen",
  "account.step_of": "%d von %d",
  "anticheat.desc": "Beobachtet in Onlinerennen, welche Items jeder Fahrer nutzt und wie schnell sein Kart fährt, und markiert in „Aktuelle Lobby“ Spieler, die tun, was das Spiel nicht zulässt. Es liest nur: Am Spiel wird nichts verändert. Das Aktivieren kann die Leistung leicht beeinträchtigen.",
  "anticheat.experimental": "Experimentell",

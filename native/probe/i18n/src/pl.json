@@ -24,6 +24,7 @@
  "account.seat": "Miejsce",
  "account.setup_card": "Skonfiguruj grę online",
  "account.setup_card_text": "Wybierz serwer i zarejestruj gamertag. Gra offline działa bez tego.",
+ "account.choose": "Wybierz",
  "account.step_of": "%d z %d",
  "anticheat.desc": "Podczas wyścigów online śledzi użycie przedmiotów i prędkość gokarta każdego zawodnika, a w Bieżącej poczekalni oznacza gracza, który robi coś, na co gra nie pozwala. Tylko odczytuje: nic w grze nie jest zmieniane. Włączenie może nieznacznie wpłynąć na wydajność.",
  "anticheat.experimental": "Eksperymentalne",

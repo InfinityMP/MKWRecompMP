@@ -24,6 +24,7 @@
  "account.seat": "席位",
  "account.setup_card": "设置联机游玩",
  "account.setup_card_text": "选择服务器并注册玩家代号。不设置也可以离线游玩。",
+ "account.choose": "选择",
  "account.step_of": "第 %d 步，共 %d 步",
  "anticheat.desc": "在联机比赛中监视每位赛车手的道具使用和卡丁车速度，并在“当前大厅”中标记做出游戏不允许之事的玩家。它只读取：不会改动游戏中的任何内容。启用后可能会略微影响性能。",
  "anticheat.experimental": "实验性",

@@ -25,6 +25,7 @@
  "about.toast_text": "MKWRecompMP의 새 업데이트(버전 %s)가 나왔습니다. 모드 옵션에서 업데이트하세요: 모드 > MKWRecompMP > 옵션 > 정보.",
  "about.toast_title": "MKWRecompMP 업데이트 있음",
  "about.what": "MKWRecompMP 모드: mkw-recomp에서 MKW를 온라인으로 즐기는 모드입니다. Infinity 서버에서 친구, 음성, 카메라와 함께 플레이하세요.",
+ "account.choose": "선택",
  "account.nav": "계정",
  "account.play": "레이스 시작!",
  "account.seat": "자리",

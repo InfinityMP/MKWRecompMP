@@ -24,6 +24,7 @@
  "account.seat": "Lugar",
  "account.setup_card": "Configurar o jogo online",
  "account.setup_card_text": "Escolhe um servidor e regista uma gamertag. O jogo offline funciona sem isto.",
+ "account.choose": "Escolher",
  "account.step_of": "%d de %d",
  "anticheat.desc": "Acompanha a utilização de itens e a velocidade do kart de cada piloto nas corridas online e assinala na Sala atual quem fizer o que o jogo não permite. Apenas lê: nada no jogo é alterado. Ativar pode afetar ligeiramente o desempenho.",
  "anticheat.experimental": "Experimental",

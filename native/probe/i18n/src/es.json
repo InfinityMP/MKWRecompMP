@@ -24,6 +24,7 @@
  "account.seat": "Plaza",
  "account.setup_card": "Configurar el juego en línea",
  "account.setup_card_text": "Elige un servidor y registra un gamertag. Jugar sin conexión funciona sin ello.",
+ "account.choose": "Elegir",
  "account.step_of": "%d de %d",
  "anticheat.desc": "Vigila el uso de objetos y la velocidad del kart de cada corredor en las carreras en línea, y marca en Sala actual a quien haga lo que el juego no permite. Solo lee: no cambia nada del juego. Activarlo podría afectar ligeramente al rendimiento.",
  "anticheat.experimental": "Experimental",

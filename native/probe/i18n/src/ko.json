@@ -24,6 +24,7 @@
  "account.seat": "자리",
  "account.setup_card": "온라인 플레이 설정",
  "account.setup_card_text": "서버를 고르고 게이머태그를 등록하세요. 오프라인 플레이는 설정 없이도 됩니다.",
+ "account.choose": "선택",
  "account.step_of": "%d / %d",
  "anticheat.desc": "온라인 레이스 중 모든 레이서의 아이템 사용과 카트 속도를 지켜보고, 게임에서 허용되지 않는 행동을 한 플레이어를 현재 로비에 표시합니다. 읽기만 하며 게임은 전혀 변경하지 않습니다. 켜면 성능에 약간 영향을 줄 수 있습니다.",
  "anticheat.experimental": "실험적",

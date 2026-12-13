@@ -24,6 +24,7 @@
  "account.seat": "Yer",
  "account.setup_card": "Çevrimiçi oyunu ayarla",
  "account.setup_card_text": "Bir sunucu seç ve bir oyuncu etiketi kaydet. Çevrimdışı oyun bunlar olmadan da çalışır.",
+ "account.choose": "Seç",
  "account.step_of": "%d / %d",
  "anticheat.desc": "Çevrimiçi yarışlarda her yarışçının eşya kullanımını ve kart hızını izler, oyunun izin vermediği bir şey yapan oyuncuyu Geçerli Lobi'de işaretler. Yalnızca okur: oyunda hiçbir şey değiştirilmez. Etkinleştirmek performansı biraz etkileyebilir.",
  "anticheat.experimental": "Deneysel",

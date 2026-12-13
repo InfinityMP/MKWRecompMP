@@ -24,6 +24,7 @@
  "account.seat": "Vaga",
  "account.setup_card": "Configurar o jogo online",
  "account.setup_card_text": "Escolha um servidor e registre uma gamertag. O jogo offline funciona sem isso.",
+ "account.choose": "Escolher",
  "account.step_of": "%d de %d",
  "anticheat.desc": "Acompanha o uso de itens e a velocidade do kart de cada corredor nas corridas online e marca na Sala atual quem fizer o que o jogo não permite. Só lê: nada no jogo é alterado. Ativar pode afetar um pouco o desempenho.",
  "anticheat.experimental": "Experimental",

@@ -102,19 +102,26 @@ static int u_ask(void *ctx, const char *id, const char *title, const char *text,
     return r > 0 ? 1 : r;
 }
 static void u_list_begin(void *ctx, const char *id, const char *empty_text) { B->list_begin(B, id, empty_text); }
-static int u_list_item(void *ctx, const char *id, const char *title, const char *subtitle, const char *detail, int tone,
-                       const char *action) {
-    const char *actions[1] = {action};
+static int u_list_item_raw(void *ctx, const char *id, const char *title, const char *subtitle, const char *detail, int tone,
+                           const char *const *actions, int n) {
     if (MKW_UI_HAS(B, MkwUiBuilder, list_item2) && B->list_item2) {
         // the tone is the state dot, which sits on an icon: the status list's items get theirs
         const char *name = !strcmp(id, "inf.st.server") ? "globe" : !strcmp(id, "inf.st.discord") ? "user"
                            : !strcmp(id, "mod.seat") ? "signal" : NULL;
         MkwUiListItem it = {.size = sizeof it, .id = id, .title = title, .detail = detail, .subtitle = subtitle,
-                            .tone = (uint32_t)tone, .actions = action ? actions : NULL, .n_actions = action ? 1 : 0};
+                            .tone = (uint32_t)tone, .actions = n ? actions : NULL, .n_actions = n};
         if (name) it.icon = ui_icon(name);
         return B->list_item2(B, &it);
     }
-    return B->list_item(B, id, title, detail, NULL, 0, action ? actions : NULL, action ? 1 : 0);
+    return B->list_item(B, id, title, detail, NULL, 0, n ? actions : NULL, n);
+}
+// A pressed item with an action opens the runtime's action menu, which offers only the actions: the item's own choice
+// ("Choose") goes first in it, so InfUi's 1 (the item) and 2 (its action) both stay reachable.
+static int u_list_item(void *ctx, const char *id, const char *title, const char *subtitle, const char *detail, int tone,
+                       const char *action) {
+    const char *actions[2] = {TR("account.choose", "Choose"), action};
+    const int got = u_list_item_raw(ctx, id, title, subtitle, detail, tone, action ? actions : NULL, action ? 2 : 0);
+    return action && got >= 2 ? got - 1 : got;   // 2: Choose = the item; 3: the action
 }
 static void u_list_end(void *ctx) { B->list_end(B); }
 static void u_steps(void *ctx, int step, int total, const char *text) {

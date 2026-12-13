@@ -24,6 +24,7 @@
  "account.seat": "席位",
  "account.setup_card": "設定線上遊玩",
  "account.setup_card_text": "選擇伺服器並註冊玩家代號。不設定也可以離線遊玩。",
+ "account.choose": "選擇",
  "account.step_of": "第 %d 步，共 %d 步",
  "anticheat.desc": "在線上比賽中監看每位賽車手的道具使用和卡丁車速度，並在「目前大廳」中標示做出遊戲不允許之事的玩家。它只會讀取：不會變更遊戲中的任何內容。啟用後可能會稍微影響效能。",
  "anticheat.experimental": "實驗性",
