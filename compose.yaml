@@ -1,34 +1,43 @@
 # Your own mkwmp server: gamertags, friends, seats and the game lobby, in one
-# container (`server host`).
+# container.
 #
-#   cp .env.example .env      # set MKWMP_PUBLIC_IP
-#   docker compose up -d --build
+#   curl -fsSLO https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/compose.yaml
+#   curl -fsSL -o .env https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/.env.example
+#   nano .env                 # set MKWMP_PUBLIC_IP
+#   docker compose up -d
 #
-# Players then add http://<MKWMP_PUBLIC_IP>:7000 in the MKWMP mod (Options › Account › Advanced).
-# Needs a Linux host (host networking: the lobby must see players' real
-# addresses). On a Windows or macOS PC, run the release's mkwmp-server
-# binary instead. Ports and HTTPS: docs/HOSTING.md.
+# Players then add http://<MKWMP_PUBLIC_IP>:7000 in the MKWRecompMP mod (Options › Account › Advanced).
+# Needs host networking: the lobby must see players' real addresses. Ports,
+# public servers and HTTPS: docs/HOSTING.md.
 
 name: mkwmp
 
 services:
   server:
-    build:
-      context: .
-      dockerfile: deploy/docker/Dockerfile
-    image: mkwmp-server:local
+    image: ghcr.io/infinitymp/mkwrecompmp-server:${MKWMP_VERSION:-latest}
     network_mode: host
     restart: unless-stopped
     volumes:
       - mkwmp-data:/data
     ulimits:
       nofile: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     # From .env (or the shell): see .env.example.
     environment:
       MKWMP_PUBLIC_IP: ${MKWMP_PUBLIC_IP:?set MKWMP_PUBLIC_IP in .env}
       MKWMP_NAME: ${MKWMP_NAME:-mkwmp}
       MKWMP_CAPACITY: ${MKWMP_CAPACITY:-50}
-      MKWMP_SEAT_BIND: ${MKWMP_SEAT_BIND:-0.0.0.0:7000}
+      MKWMP_ANNOUNCE: ${MKWMP_ANNOUNCE:-false}
+      MKWMP_REGION: ${MKWMP_REGION:-}
+      MKWMP_BEHOLDER: ${MKWMP_BEHOLDER:-}
+      MKWMP_DOMAIN: ${MKWMP_DOMAIN:-}
+      MKWMP_ENDPOINT: ${MKWMP_ENDPOINT:-}
+      MKWMP_IDENTITY: ${MKWMP_IDENTITY:-}
+      MKWMP_SEAT_BIND: ${MKWMP_SEAT_BIND:-}
       MKWMP_TURN_PORT: ${MKWMP_TURN_PORT:-3478}
 
   # Optional HTTPS for the seat API: `docker compose --profile https up -d`
@@ -40,11 +49,26 @@ services:
     restart: unless-stopped
     environment:
       MKWMP_DOMAIN: ${MKWMP_DOMAIN:-}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     volumes:
-      - ./deploy/docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     depends_on:
       - server
+
+configs:
+  caddyfile:
+    content: |
+      # HTTPS in front of the seat API (compose profile "https").
+      {$$MKWMP_DOMAIN} {
+      	reverse_proxy 127.0.0.1:7000 {
+      		# The seat server rate-limits per player address; it reads this
+      		# header from loopback peers only. Caddy overwrites any value a
+      		# client sent.
+      		header_up Cf-Connecting-Ip {remote_host}
+      	}
+      }
 
 volumes:
   mkwmp-data:
