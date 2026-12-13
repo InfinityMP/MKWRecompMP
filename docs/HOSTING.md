@@ -16,7 +16,7 @@ Two other services can be involved, and neither is needed to play:
 
 ## 1. Docker on a Linux machine
 
-Any Linux machine with Docker runs the server: about US$5 a month of cloud VM runs one for dozens of players. Host networking is required, so the lobby sees each player's real address: Docker Desktop on Windows and macOS can't provide that (section 2).
+Any Linux machine with Docker runs the server, x86-64 or 64-bit ARM: about US$5 a month of cloud VM runs one for dozens of players. Host networking is required, so the lobby sees each player's real address: Docker Desktop on Windows and macOS can't provide that (section 2).
 
 ### 1.1 A cloud VM (Vultr)
 
@@ -117,6 +117,7 @@ Behind a reverse proxy of your own instead, leave `MKWMP_DOMAIN` empty and set `
 ### 1.5 Updates, backups, logs
 
 - **Update:** `docker compose pull && docker compose up -d`. It keeps gamertags, friends and keys. Restarting the lobby doesn't end running games. To stay on a given release, set `MKWMP_VERSION` (e.g. `2.0.7`) in `.env`.
+- **Check an image** (optional): each one carries a signed record of the workflow run that built it from this repository. With the GitHub CLI: `gh attestation verify oci://ghcr.io/infinitymp/mkwrecompmp-server:latest -R InfinityMP/MKWRecompMP`.
 - **Backup:** the `mkwmp-data` volume is everything. `registry.db` holds gamertags, PIN hashes and friends; `vr.db` (the lobby's) every player's VR; `keys/` is your server's identity (the ticket key, the lobby's certificate, the directory key). For a consistent copy, stop the server first:
 
       docker compose stop server

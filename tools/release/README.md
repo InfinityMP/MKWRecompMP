@@ -3,8 +3,9 @@
 Manual, from this Windows PC. A release is the **MKWMP mod** for mkw-recomp and the **server**, nothing else: the
 MKWMP launcher was retired in 1.6.5 and is no longer built (1.7.0 is the first release without it). Publishing a
 release also starts `.github/workflows/server-image.yml`, the only part CI builds: the same server as a Docker image,
-from the release's tag, `ghcr.io/infinitymp/mkwrecompmp-server:<version>` and `:latest` (it can also be run by hand
-with the tag). The detail is in the header of each script.
+from the release's tag, `ghcr.io/infinitymp/mkwrecompmp-server:<version>` and `:latest`, for amd64 and arm64, with a
+build provenance attestation (`gh attestation verify`, docs/HOSTING.md 1.5); it can also be run by hand with the
+tag. The detail is in the header of each script.
 
 1. Set the version in `VERSION` (and `version` in `rust/Cargo.toml`). Write the notes at the top of
    `tools/release/notes.md` and the section in `CHANGELOG.md`. The release gets only that top section (up to its first
