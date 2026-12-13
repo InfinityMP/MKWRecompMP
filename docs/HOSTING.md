@@ -77,7 +77,7 @@ Install Docker with its Compose plugin ([Docker's guide](https://docs.docker.com
   - `registry.db`: gamertags, PIN hashes, friends and voice-chat and camera reports;
   - `vr.db`: every player's VR, per gamertag and mode (written by the lobby; the shipped `mkwmp-lobby-rs.service` sets `MKWMP_VR_DB=/var/lib/mkwmp/vr.db`, its only writable place under `ProtectSystem=strict`; without it, `server lobby <config>` keeps it next to its config. If the file cannot be opened the lobby logs `ERROR vr store: memory only` and the VR is lost at the next restart).
 
-  Later starts keep them, and write `server.toml` again from `.env`: what you add to it by hand is lost.
+  Later starts keep them, and write `server.toml` again from `.env`: what you add to it by hand is lost. Settings of your own (the `[table] key` ones in 1.6) go in `server.local.toml` in the volume, which every start merges into `server.toml`, its values first; copy it in as `privacy.md` (1.3).
 - Open these ports in the firewall, and on a home router forward them to the machine: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 - Players add `http://<MKWMP_PUBLIC_IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed), register a gamertag on your server, and press PLAY.
 - Plain `http://` is fine on a LAN. On the internet, PINs and the lobby certificate would travel unencrypted, so use HTTPS (1.4).
@@ -128,6 +128,8 @@ Behind a reverse proxy of your own instead, leave `MKWMP_DOMAIN` empty and set `
 
 ### 1.6 Admin
 
+A setting named here as `[table] key` goes in `server.local.toml` (1.2) with the image or `server host`, and in `server.toml` itself in section 3.
+
 **Gamertags** (from the machine running the server; for section 2 use `--config mkwmp-data/server.toml`; for section 3, `sudo -u mkwmp /opt/mkwmp/bin/server admin <...> --config /opt/mkwmp/config/server.toml`) can be listed, reserved, released and their PINs reset:
 
     docker compose exec server server admin list --config /data/server.toml
@@ -175,7 +177,7 @@ A VM set up with `deploy-mkwmp-server.sh` (3.1) has the program in `/opt/mkwmp` 
 
 | Symptom | Check |
 | --- | --- |
-| The server stops right after starting | `docker compose logs server`: its last line names the setting to fix (`MKWMP_PUBLIC_IP`, the name, the region) |
+| The server stops right after starting | `docker compose logs server`: its last line names the setting to fix (`MKWMP_PUBLIC_IP`, the name, the region, a line of `server.local.toml`); `is not a public address` means `MKWMP_PUBLIC_IP` must be your public IP, or `MKWMP_ANNOUNCE=false` |
 | `/seat/v1/status` doesn't answer from outside | the firewall (TCP 7000, or 80/443 with a domain) lacks the rule or isn't attached; with a domain, the A record doesn't point at the machine yet |
 | Not listed in the directory | `docker compose logs server \| grep announce`: `HTTP 400 ... endpoint` means a private address (`MKWMP_PUBLIC_IP`), `connect` means outbound HTTPS is blocked |
 | The mod signs in, but the game stays offline or "can't connect" | TCP 8905/8906 closed in the firewall |
@@ -193,13 +195,13 @@ Docker Desktop on Windows and macOS can't run the server: even with host network
 3. It runs the seat server and the lobby together until you close it. Later runs reuse `host.toml`; flags change it:
 
        server.exe host --public-ip 203.0.113.7 --name "Friday kart" --capacity 12     (Linux: ./server host ...)
-       server.exe host --help        # --turn-port, --seat-bind, --endpoint, --identity, --data, --init-only
+       server.exe host --help        # --turn-port, --seat-bind, --endpoint, --identity, --beholder, --region, --privacy, --data, --init-only
 
 When Windows asks whether to let it through the firewall, allow it. Players add `http://<that IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed).
 
 Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 
-A server run this way is not in the public server list: give your players its address. `server host` writes `server.toml` again on every start, so a section you add to it by hand (`[announce]`, `[privacy]`) is lost. For a listed server, use section 1 or 3.
+A server run this way is not in the public server list unless you add `--beholder https://beholder.anarqz.dev` and `--region <tag>` (1.3); the address must then be your public IP, and `--beholder none` takes it off the list. `--privacy privacy.md` makes `mkwmp-data/privacy.md` your privacy policy (1.3). Settings of your own go in `mkwmp-data/server.local.toml` (1.2): `server host` writes `server.toml` again on every start.
 
 ## 3. A Linux VM with systemd
 
