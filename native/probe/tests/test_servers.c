@@ -1,10 +1,10 @@
-// The server list (work package M2 of docs/native-ui/PHASE3-MOD-ONLINE.md): src/online/servers.c, and its pages
-// (src/ui/page_servers.c) over the fake "ui" extension. Never the real beholder or a real server: tests/fake_beholder.py
-// listens on 127.0.0.1.
+// The server list (work package M2 of docs/native-ui/PHASE3-MOD-ONLINE.md): src/online/servers.c. Its page is NPLN's
+// shared Account page (Options > Account, ui/page_account.c), tested in npln. Never the real beholder or a real server:
+// tests/fake_beholder.py listens on 127.0.0.1.
 //
 //   python native/probe/build_plugin.py --test-ui      (builds this with the sources below, starts two fake beholders)
 //   zig cc -Wall -Wextra -Werror -o test_servers tests/test_servers.c tests/fake_ui.c src/online/core.c
-//          src/online/servers.c src/ui/ui.c src/ui/page_servers.c src/plat_win.c src/plat_http_win.c -lwinhttp
+//          src/online/servers.c src/ui/ui.c src/plat_win.c src/plat_http_win.c -lwinhttp
 //   test_servers PORTFILE_A PORTFILE_B TMPDIR      (A: 7 servers 60 ms apart; B: 60 servers at once)
 //
 // Parts:
@@ -13,9 +13,7 @@
 //   - the module against fake A: the listing, the cache file, the latency median and the ranking by it, hiding and
 //     showing (saved in a file, only the server that took a place measured), the server in use, "closest" off (nothing
 //     contacted), a beholder that fails, answers junk or too much, the four kinds of typed address, selection;
-//   - the module against fake B: 60 listed, 51 contacted (the first 50 and the one the player has a profile on);
-//   - the pages: Options > Servers and the page hidden-servers built over the fake extension, the player's events
-//     coming back, and the game's host (everything disabled, nothing contacted, nothing selected).
+//   - the module against fake B: 60 listed, 51 contacted (the first 50 and the one the player has a profile on).
 #undef NDEBUG
 #include "fake_ui.h"
 
@@ -23,7 +21,6 @@
 #include "../src/online/servers.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
-#include "../src/ui/page_servers.h"
 #include "../src/ui/ui.h"
 
 #include <assert.h>
@@ -48,11 +45,8 @@
         }                                                                                       \
     } while (0)
 
-// the pages' registration without pages.c (the options page, then this package's entries)
-int mkwmp_ui_pages_register(void) {
-    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWRecompMP"})) return 0;
-    return mkwmp_page_servers_register(20);
-}
+// ui/ui.c (linked for the core's host) calls it: no page here
+int mkwmp_ui_pages_register(void) { return 1; }
 
 // ================================================================ the rules
 static ServerEntry mk(const char *name, int latency, int online, const char *key) {
@@ -663,168 +657,6 @@ static void test_bounded(const Ports *b) {
     printf("module: 60 listed, 51 contacted (the first 50 and the one with a profile), hiding one lets the 51st in\n");
 }
 
-// ---- the pages
-static char g_text[16384];
-
-// a part of the built page; the page is printed when it is not there
-#define HAS(sub)                                                                       \
-    do {                                                                               \
-        if (!strstr(g_text, (sub))) {                                                  \
-            fprintf(stderr, "%s:%d: missing %s in\n%s\n", __FILE__, __LINE__, (sub), g_text); \
-            assert(!"missing");                                                        \
-        }                                                                              \
-    } while (0)
-
-static void wait_page_idle(void) { WAIT(idle()); }
-
-static void test_pages(const Ports *a) {
-    char url[128], dir[460], want[8192], id[16], base[64], line[600];
-    int ports[80];
-    h_clear();
-    snprintf(dir, sizeof dir, "%s/ui", g_dir);
-    snprintf(url, sizeof url, "http://127.0.0.1:%d", a->beholder);
-    servers_reset();
-    fake_ui_reset(MKW_UI_HOST_LAUNCHER, dir);
-    fake_ui_setting("beholder", url);
-    fake_ui_setting("closest_servers", "0");
-    const MkwUiApi *ui = fake_ui_api();
-    assert(mkwmp_ui_start(ui, "1.7.0-test") && fake_ui_has(MKW_UI_NAV_ITEM, "options/servers") && fake_ui_has(MKW_UI_PAGE, "hidden-servers"));
-    assert(fake_ui_refusals() == 0);
-    ctl(a, "/ctl/clear");
-
-    // the first build asks for the list; the page then shows it (closest off: the list's order, no numbers)
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "list_begin srv.list \"Looking for servers...\""));
-    wait_page_idle();
-    assert(listings(a) == 1);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    char rid[7][16];
-    for (int i = 0; i < 7; i++) {
-        char key[16];
-        snprintf(key, sizeof key, "key-%d", i + 1);
-        servers_row_id(key, rid[i]);
-    }
-    char *w = want;
-    w += sprintf(w, "section \"Servers\"\n"   // one provider (Infinity): no choice above
-                    "text normal \"No server chosen: you play offline.\"\n"
-                    "row_toggle srv.closest \"Show closest to me\" off\n"
-                    "row_text srv.address \"Server address\" \"\" cap=256 flags=0 hint=\"host:port or https://...\"\n" FAKE_PASTE("srv.address.paste")
-                    "section \"Listed servers\"\n"
-                    "list_begin srv.list \"No server is listed right now. Type an address instead.\"\n");
-    for (int i = 0; i < 5; i++)
-        w += sprintf(w, "list_item %s \"S%d\" \"test \xC2\xB7 v1.4.0 \xC2\xB7 127.0.0.1:%d \xC2\xB7 0/32 playing\" [Use|Hide]\n", rid[i], i + 1, a->servers[i + 1]);
-    w += sprintf(w, "list_end\n"
-                    "text dim \"2 more servers\"\n"
-                    "button srv.more \"Show more\" normal\n"
-                    "row_action srv.refresh \"Refresh the list\"\n"
-                    "row_action srv.hidden \"Hidden servers\" \"0\"\n"
-                    "row_text srv.beholder \"Announcer address\" \"%s\" cap=256 flags=0 hint=\"empty: the default\"\n"
-                    "text dim \"The small directory MKWRecompMP servers announce themselves to. Leave it empty unless you run your own.\"\n",
-                 url);
-    EXPECT_TEXT(g_text, want);
-
-    // Show more: five more rows, then it is the end of the list
-    fake_ui_press("srv.more");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "\"S7\"") && !strstr(g_text, "srv.more"));
-
-    // hide: the list item's second action
-    fake_ui_press_action(rid[1], 1);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    wait_page_idle();
-    assert(V.nhidden == 1 && V.total == 6);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(!strstr(g_text, "\"S2\"") && strstr(g_text, "row_action srv.hidden \"Hidden servers\" \"1\""));
-    // the page of the hidden ones lists it, and "Show again" brings it back
-    assert(fake_ui_build(MKW_UI_PAGE, "hidden-servers", 1, g_text, sizeof g_text) > 0);
-    snprintf(line, sizeof line, "list_item %s \"S2\" \"http://127.0.0.1:%d\" [Show again]", rid[1], a->servers[2]);
-    assert(strstr(g_text, line) && strstr(g_text, "section \"Hidden servers\""));
-    fake_ui_press_action(rid[1], 0);
-    assert(fake_ui_build(MKW_UI_PAGE, "hidden-servers", 0, g_text, sizeof g_text) > 0);
-    wait_page_idle();
-    assert(V.nhidden == 0 && V.total == 7);
-    assert(fake_ui_build(MKW_UI_PAGE, "hidden-servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "list_begin hid.list \"No server is hidden.\"") && !strstr(g_text, "list_item"));
-    // the row that opens it
-    fake_ui_press("srv.hidden");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(fake_ui_opened() && !strcmp(fake_ui_opened(), "hidden-servers"));
-
-    // pressing a server uses it: the setting the game's sign-in reads
-    snprintf(base, sizeof base, "http://127.0.0.1:%d", a->servers[3]);
-    fake_ui_press(rid[2]);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    WAIT(fake_ui_setting_is("server", base));
-    WAIT((servers_view(&V, 0), !strcmp(V.selected, base)));
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    snprintf(line, sizeof line, "text normal \"Playing on: %s\"", base);
-    assert(strstr(g_text, line) && strstr(g_text, "button srv.disconnect \"Disconnect\" normal") && strstr(g_text, "In use \xC2\xB7 "));
-    // the one in use cannot be hidden: the page says why
-    fake_ui_press_action(rid[2], 1);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text warn \"You are connected to this server. Disconnect before hiding it.\"") && V.nhidden == 0);
-    fake_ui_press("srv.disconnect");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    WAIT(fake_ui_setting_is("server", ""));
-
-    // a typed address: asked who it is, then a button to use it
-    snprintf(base, sizeof base, "127.0.0.1:%d", a->servers[1]);
-    fake_ui_value_text("srv.address", base);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text dim \"Asking the server...\"") || strstr(g_text, "This is an MKWRecompMP server."));
-    WAIT(typed_done() && V.typed_state == SERVERS_TYPED_OK);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text ok \"fake-1: This is an MKWRecompMP server.\"") && strstr(g_text, "button srv.use_typed \"Use this server\" primary"));
-    fake_ui_press("srv.use_typed");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    snprintf(line, sizeof line, "http://127.0.0.1:%d", a->servers[1]);
-    WAIT(fake_ui_setting_is("server", line));
-    fake_ui_value_text("srv.address", "127.0.0.1:1");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    WAIT(typed_done() && V.typed_state == SERVERS_TYPED_UNREACHABLE);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text warn \"Nothing answered at that address.\"") && !strstr(g_text, "srv.use_typed"));
-
-    // the announcer's address: one that may not be asked is said so
-    fake_ui_value_text("srv.beholder", "http://beholder.example.org");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "That address cannot be used: https, or http on this PC or the local network."));
-    assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0 && !online_core_running());
-
-    // ---- the game: the same controls disabled with one line of why; the files only, nothing contacted, nothing selected
-    fake_ui_reset(MKW_UI_HOST_GAME, dir);
-    fake_ui_setting("beholder", url);
-    fake_ui_setting("server", "");
-    servers_reset();
-    assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
-    online_core_mark_online();   // the game went online: fixed (before, the page is the start screen's)
-    ctl(a, "/ctl/clear");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) > 0);
-    WAIT(idle());
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    HAS("text dim \"Online play started with this setup: start the game again to change it.\"");
-    HAS("disabled on");
-    HAS("list_item");
-    HAS("disabled off");
-    assert(!strstr(g_text, "busy "));
-    assert(contacted(a, ports, 80) == 0 && listings(a) == 0);
-    snprintf(id, sizeof id, "%s", rid[0]);
-    fake_ui_press(id);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text warn \"Online play started with this setup: start the game again to change it.\""));
-    plat_sleep_ms(50);
-    assert(fake_ui_setting_is("server", ""));
-    assert(fake_ui_build(MKW_UI_PAGE, "hidden-servers", 1, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "Online play started with this setup: start the game again to change it.") && strstr(g_text, "disabled on"));
-    assert(fake_ui_close() == 1 && online_core_threads() == 0);
-    printf("pages: the list and its golden text, show more, hide and show again, use, in use, typed address, announcer, "
-           "the game's disabled page\n");
-}
-
 int main(int argc, char **argv) {
     assert(argc == 4);
     snprintf(g_dir, sizeof g_dir, "%s", argv[3]);
@@ -834,7 +666,6 @@ int main(int argc, char **argv) {
     Ports a = read_ports(argv[1], 7), b = read_ports(argv[2], 60);
     test_module(&a);
     test_bounded(&b);
-    test_pages(&a);
     printf("test_servers: ok\n");
     return 0;
 }

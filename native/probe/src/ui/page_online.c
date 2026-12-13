@@ -28,7 +28,7 @@ static const struct {
     .status = K("online.status", "Status"),
     .reading = K("online.reading", "Reading..."),
     .no_server = K("online.no_server", "No server chosen"),
-    .no_server_text = K("online.no_server_text", "You play offline. Choose a server in Mods > MKWRecompMP > Options > Servers."),
+    .no_server_text = K("online.no_server_text", "You play offline. Choose a server in Mods > MKWRecompMP > Options > Account."),
     .no_account = K("online.no_account", "No gamertag yet. Register one in Mods > MKWRecompMP > Options > Account."),
     .no_consent = K("online.no_consent", "Accept the server's privacy policy to play online (Mods > MKWRecompMP > Options > Privacy)."),
     .gamertag = K("online.gamertag", "Gamertag: %s"),

@@ -51,7 +51,6 @@
     "src/ui/account_text.c",
     "src/ui/discord_link.c",
     "../../npln/mod-core/src/online/servers.c",
-    "src/ui/page_servers.c",
     "../../npln/mod-core/src/online/nx_json.c",
     "src/online/datadir.c",
     "../../npln/mod-core/src/updater/upd_crypto.c",

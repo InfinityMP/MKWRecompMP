@@ -176,7 +176,7 @@ class ModCatalogs(unittest.TestCase):
                 ours = {k for k, o in origin.items() if o == "ours"}
                 self.assertEqual(ours, set(m.read_ours(lang)))          # src/<lang>.json is exactly what is ours
                 self.assertGreater(len(ours), 300)
-                self.assertGreater(len(origin) - len(ours), 250)   # ~290 since the Nextendo texts went (2.0.7)
+                self.assertGreater(len(origin) - len(ours), 220)   # ~240 since Options > Servers went
                 cat = m.read_catalog(lang)
                 for key, o in origin.items():
                     if o == "launcher":

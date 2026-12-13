@@ -264,7 +264,7 @@ static void test_service(void) {
     WAIT((build(1), strstr(g_text, "Register your gamertag to add friends")));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Friend notifications need a server (Mods > MKWRecompMP > Options > Servers).\"\n");
+    EXPECT_HAS("text dim \"Friend notifications need a server (Mods > MKWRecompMP > Options > Account).\"\n");
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
     online_core_reload();

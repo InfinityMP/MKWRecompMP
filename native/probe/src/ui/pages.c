@@ -4,7 +4,7 @@
 //   - the page "online" and the in-game overlay's tab "Online" that shows it;
 //   - the page "friends" (a drawer) and the home screen's dock icon and Y shortcut that open it.
 // Work package M0 (docs/native-ui/PHASE3-MOD-ONLINE.md, section 6.3): the wiring, with placeholder content. Each
-// later package replaces one entry's build with its own file (ui/page_servers.c, ...). Texts: strings.h.
+// later package replaces one entry's build with its own file (ui/page_voice.c, ...). Texts: strings.h.
 //
 // A build callback runs on the runtime's UI thread, guarded: it only copies the core's snapshot and formats text. No
 // request, no file, no wait.
@@ -12,6 +12,7 @@
 
 #include "../online/account.h"
 #include "../online/core.h"
+#include "../online/providers.h"
 #include "../online/servers.h"
 #include "page_account.h"
 #include "page_about.h"
@@ -23,7 +24,6 @@
 #include "page_privacy.h"
 #include "page_welcome.h"
 #include "page_whatsnew.h"
-#include "page_servers.h"
 #include "page_support.h"
 #include "page_voice.h"
 
@@ -44,8 +44,6 @@ static void build_coming(const MkwUiBuilder *b, void *user) {
 }
 
 static const Coming kOptions[] = {
-    {"servers", K("coming.servers", "Servers"), "globe",
-     K("coming.servers_text", "The servers with their latency, an address you type, and the servers you hid.")},
     {"voice", K("coming.voice", "Voice & Camera"), "mic",
      K("coming.voice_text", "Microphone, output, volumes, the camera, and the players you muted.")},
     {"notifications", K("coming.notifications", "Notifications"), "bell",
@@ -58,6 +56,21 @@ static const Coming kFriends = {"friends", K("coming.friends", "Friends"), "frie
 static const char kOnlineTitle[] = K("pages.online", "Online");
 
 static void *user_of(const Coming *c) { return (void *)(uintptr_t)c; }
+
+// The providers of online play (online/providers.h): Infinity's community servers alone since 2.0.7. The choice is
+// shown (in the welcome flow) only while there is more than one, so a provider added to this list brings its row back.
+static const OnlineProvider kProviders[] = {{.id = "mkwmp", .name = "Infinity"}};
+
+// The server list's setup (online/servers.c): its files in <mod folder>/data, the default directory, the providers.
+// Its page is Options > Account's Advanced part (npln infinity/inf_page.c).
+static void servers_setup(void) {
+    const char *mod = mkwmp_ui_mod_dir();
+    char dir[460] = "";
+    if (mod[0]) snprintf(dir, sizeof dir, "%s/data", mod);
+    servers_set_dir(dir);
+    servers_set_default_beholder("https://beholder.anarqz.dev");
+    providers_set(kProviders, (int)(sizeof kProviders / sizeof kProviders[0]));
+}
 
 int mkwmp_ui_pages_register(void) {
     // Mods > MKWMP > Options
@@ -75,7 +88,7 @@ int mkwmp_ui_pages_register(void) {
     servers_on_selected = account_server_selected;
     account_sync();
     mkwmp_account_register(5);         // options/account: NPLN's shared Account page (npln infinity/inf_page.c)
-    mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
+    servers_setup();                   // the server list's files, default directory and providers (no page of its own)
     mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider
     mkwmp_page_anticheat_register(55); // options/anticheat: the real-time cheat checks' switch
     mkwmp_page_whatsnew_register(65);  // options/whatsnew: the changelog, a card per release, and "whatsnew-notes"

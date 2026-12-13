@@ -11,7 +11,7 @@ Gamertags, hashed PINs and friendships are kept in one SQLite file. Seats and qu
 
 Two other services can be involved, and neither is needed to play:
 
-- **A beholder** is a public directory of servers: the mod's server list (Options › Servers) comes from one. A server that isn't listed works the same; players type its address.
+- **A beholder** is a public directory of servers: the mod's server list (Options › Account › Advanced) comes from one. A server that isn't listed works the same; players type its address.
 - **An Identity Provider** keeps the accounts (gamertag, PIN, friends) for several servers and games. Your server keeps its own accounts unless you tell it to use a provider's (section 5).
 
 ## 1. A cloud VM in one command (Vultr)
@@ -74,7 +74,7 @@ It asks for the server name and region, then:
 2. creates the `mkwmp` user and `/var/lib/mkwmp` (keys, `registry.db`, `server.toml`, `privacy.md`);
 3. installs two services, `mkwmp-seat` (the mod) and `mkwmp-lobby` (the game), and keeps their logs 7 days;
 4. opens the ports above in ufw (SSH stays open);
-5. lists your server in the public server directory (`https://beholder.anarqz.dev`), so it shows in the mod's server list (Options › Servers);
+5. lists your server in the public server directory (`https://beholder.anarqz.dev`), so it shows in the mod's server list (Options › Account › Advanced);
 6. checks that `/ping` answers from outside and that the directory lists it.
 
 At the end it prints the address players use: `http://<public IPv4>:7000`.
@@ -145,7 +145,7 @@ Download `mkwmp-server-<version>.zip` from the [latest release](https://github.c
        server.exe host --public-ip 203.0.113.7 --name "Friday kart" --capacity 12     (Linux: ./server host ...)
        server.exe host --help        # --turn-port, --seat-bind, --data, --init-only
 
-When Windows asks whether to let it through the firewall, allow it. Players add `http://<that IP>:7000` in the mod (Options › Servers: the address of a server that is not listed).
+When Windows asks whether to let it through the firewall, allow it. Players add `http://<that IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed).
 
 Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 
@@ -161,7 +161,7 @@ Docker runs the same `server host`. Use any Linux machine with Docker, for examp
 - `MKWMP_PUBLIC_IP` is the IPv4 address players reach the machine at: your public IP, or the LAN address for a LAN party. The game takes an address, not a host name.
 - The first start creates the same files as section 2 in the `mkwmp-data` volume. Later starts keep them, and rewrite `server.toml` from `.env`.
 - Open these ports in the firewall: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
-- Players add `http://<MKWMP_PUBLIC_IP>:7000` in the mod (Options › Servers: the address of a server that is not listed), register a gamertag on your server, and press PLAY.
+- Players add `http://<MKWMP_PUBLIC_IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed), register a gamertag on your server, and press PLAY.
 - The server is not in the public server list, and what you add to `server.toml` by hand is lost at the next start, as in section 2.
 - Plain `http://` is fine on a LAN. On the internet, PINs and the lobby certificate would travel unencrypted, so use HTTPS (below).
 
