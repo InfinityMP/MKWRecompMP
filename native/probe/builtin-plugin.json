@@ -45,7 +45,7 @@
     "../../npln/mod-core/src/online/account.c",
     "../../npln/mod-core/src/online/store.c",
     "../../npln/mod-core/src/infinity/inf.c",
-    "../../npln/mod-core/src/infinity/overlay.c",
+    "../../npln/mod-core/src/infinity/inf_overlay.c",
     "src/ui/page_account.c",
     "src/ui/page_profile.c",
     "src/ui/discord_link.c",

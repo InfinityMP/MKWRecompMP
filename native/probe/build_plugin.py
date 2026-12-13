@@ -68,7 +68,7 @@ VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
 # the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c) and Options > Profile
-NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/overlay.c", "ui/page_account.c", "ui/page_profile.c", "ui/discord_link.c"]
+NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/inf_overlay.c", "ui/page_account.c", "ui/page_profile.c", "ui/discord_link.c"]
 # M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c) and Options > Servers
 NATIVE_UI = NATIVE_UI + ["online/servers.c", "ui/page_servers.c"]
 # what those sources call outside themselves, for the host tests that link them alone (the library has all of it):
