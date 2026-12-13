@@ -120,7 +120,17 @@ static void u_steps(void *ctx, int step, int total, const char *text) {
     B->progress(B, text, total > 0 ? (float)step / (float)total : 0.0f, of, MKW_UI_TONE_NORMAL);
 }
 static int g_opened;   // the build's b->opened, for the hero (UI thread)
-static void u_hero(void *ctx, const InfHero *h) { mkwmp_account_hero(B, h, g_opened); }
+static void u_hero(void *ctx, const InfHero *h) {
+    // signed in: the in-use server's players and delay at the banner's right ("4/50 · 23 ms"), as the status list has
+    static InfAccountView v;   // big: off the stack (UI thread only)
+    const char *detail = NULL;
+    if (h->kind == INF_HERO_ACCOUNT) {
+        inf_view(&v);
+        for (int i = 0; i < v.nrows; i++)
+            if (v.rows[i].in_use && v.rows[i].detail[0]) detail = v.rows[i].detail;
+    }
+    (void)mkwmp_account_hero(B, h, detail, g_opened);
+}
 static void u_image(void *ctx, uint32_t texture, float width, float height) { B->image(B, texture, width, height); }
 static void u_centered(void *ctx, int on) {
     if (!MKW_UI_HAS(B, MkwUiBuilder, column) || !B->column) return;

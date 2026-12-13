@@ -9,12 +9,15 @@
 #include <stddef.h>
 #include <string.h>
 
+// The banner is one row of the runtime's list (mkw-recomp's kit: a row is 104 units tall, its art 60 units round, 20
+// units in from the row's left), in a dark column: the ring and the glow are drawn round that art, where the kit puts it.
 enum {
-    HERO_INSET = 30,     // units: the column's inset (its descriptors are that far inside the banner)
-    HERO_DISC = 132,     // units: the avatar's (or the logo's) circle
-    HERO_GAP = 26,       // units: below the circle, before the name
-    SEGMENTS = 56,       // a circle's wedges
-    QUADS = 6 * SEGMENTS + 40,
+    HERO_INSET = 22,     // units: the column's inset (its row is that far inside the banner)
+    ROW_H = 104,         // units: the kit's row
+    ROW_PAD = 20,        // units: the art's place from the row's left
+    ART = 60,            // units: the kit's round art
+    SEGMENTS = 48,       // a circle's wedges
+    QUADS = 4 * SEGMENTS + 40,
 };
 static const float kPi = 3.14159265f;
 
@@ -55,18 +58,6 @@ static void ring(CanvasBatch *b, uint32_t white, float cx, float cy, float r0, f
     }
 }
 
-// A disc of radius r round (cx, cy) showing the texture's middle square (an avatar), or plain colour col.
-static void disc(CanvasBatch *b, uint32_t texture, float cx, float cy, float r, uint32_t col, const float clip[4]) {
-    for (int i = 0; i < SEGMENTS; i++) {
-        float a0 = 2 * kPi * (float)i / SEGMENTS, a1 = 2 * kPi * (float)(i + 1) / SEGMENTS;
-        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
-        float xy[8] = {cx, cy, cx + r * c0, cy + r * s0, cx + r * c1, cy + r * s1, cx, cy};
-        float uv[8] = {0.5f, 0.5f, 0.5f + 0.5f * c0, 0.5f + 0.5f * s0, 0.5f + 0.5f * c1, 0.5f + 0.5f * s1, 0.5f, 0.5f};
-        const uint32_t cols[4] = {col, col, col, col};
-        canvas_quad4(b, texture, xy, uv, cols, clip);
-    }
-}
-
 static float ease_out_back(float t) {   // 0 to 1, a little past 1 on the way
     if (t >= 1) return 1;
     const float k = 1.70158f;
@@ -83,94 +74,82 @@ static void draw_hero(const MkwUiCanvas *c, void *user) {
     const float W = c->width, Hh = c->height, s = c->scale > 0 ? c->scale : 1, clip[4] = {0, 0, W, Hh};
     if (W <= 0 || Hh <= 0) return;
     const uint32_t white = canvas_white();
-    uint32_t logo = 0;
     int32_t bw = 1280, bh = 720;
-    const uint32_t bg = mkwmp_community_art(&logo, &bw, &bh);
+    const uint32_t bg = mkwmp_community_art(NULL, &bw, &bh);
     H.time += c->dt, H.pop += c->dt;
     const float t = H.time;
 
-    // the art, slightly zoomed and drifting, cut to the box
+    // the art, a band of it drifting slowly, cut to the banner
     if (bg && bw > 0 && bh > 0) {
-        float box = W / Hh, pic = (float)bw / (float)bh, zoom = 1.12f;
-        float uw = 1 / zoom, vh = 1 / zoom;
-        if (box > pic) vh *= pic / box;
-        else uw *= box / pic;
-        float u0 = (1 - uw) / 2 + (1 - uw) / 2 * 0.8f * sinf(t * 0.07f), v0 = (1 - vh) / 2 + (1 - vh) / 2 * 0.6f * cosf(t * 0.05f);
+        float box = W / Hh, pic = (float)bw / (float)bh, uw = 1, vh = 1;
+        if (box > pic) vh = pic / box;
+        else uw = box / pic;
+        float u0 = (1 - uw) / 2, v0 = (1 - vh) / 2 + (1 - vh) / 2 * 0.7f * sinf(t * 0.06f);
         canvas_quad(&b, bg, 0, 0, W, Hh, u0, v0, u0 + uw, v0 + vh, CANVAS_RGBA(255, 255, 255, 255), clip);
     } else {
         canvas_quad(&b, white, 0, 0, W, Hh, 0, 0, 1, 1, CANVAS_RGBA(10, 8, 30, 255), clip);
     }
-    {   // darker towards the bottom, where the name and the line under it are
+    {   // darker on the left, under the avatar and the texts; the art shows on the right
         static const float uv[8] = {0};
         const float xy[8] = {0, 0, W, 0, W, Hh, 0, Hh};
-        const uint32_t top = CANVAS_RGBA(6, 4, 20, 40), bottom = CANVAS_RGBA(6, 4, 20, 190);
-        const uint32_t col[4] = {top, top, bottom, bottom};
+        const uint32_t left = CANVAS_RGBA(6, 4, 22, 200), right = CANVAS_RGBA(6, 4, 22, 70);
+        const uint32_t col[4] = {left, right, right, left};
+        canvas_quad4(&b, white, xy, uv, col, clip);
+    }
+    // a thin line in the state's colour along the bottom, brighter where the avatar is
+    const int tone = H.kind == INF_HERO_WELCOME ? INF_TONE_INFO
+                     : H.kind == INF_HERO_READY && H.tone == INF_TONE_NORMAL ? INF_TONE_OK : H.tone;
+    {
+        static const float uv[8] = {0};
+        const float y0 = Hh - 3 * s, xy[8] = {0, y0, W, y0, W, Hh, 0, Hh};
+        const uint32_t a = tone_rgb(tone, 0.95f), z = tone_rgb(tone, 0.15f);
+        const uint32_t col[4] = {a, z, z, a};
         canvas_quad4(&b, white, xy, uv, col, clip);
     }
 
-    const float cx = W / 2, cy = (HERO_INSET + HERO_DISC / 2.0f) * s;
-    const float pop = ease_out_back(H.pop / 0.5f);
-    const float r = HERO_DISC / 2.0f * s * (0.55f + 0.45f * pop);
-    const float pulse = 0.5f + 0.5f * sinf(t * 2.2f);
-
-    if (H.kind == INF_HERO_WELCOME || (!H.avatar && !logo && H.kind != INF_HERO_ACCOUNT)) {
-        // the network's welcome: the logo, breathing, in a cyan and magenta halo
-        ring(&b, white, cx, cy, r * 0.55f, r * 1.75f, CANVAS_RGBA(70, 200, 255, (int)(60 + 50 * pulse)), CANVAS_RGBA(220, 70, 255, 0), clip);
-        if (logo) {
-            float side = 2.3f * r * (1.0f + 0.03f * sinf(t * 1.8f));
-            canvas_quad(&b, logo, cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2, 0, 0, 1, 1,
-                        CANVAS_RGBA(255, 255, 255, 255), clip);
-        }
-    } else {
-        const int tone = H.kind == INF_HERO_READY && H.tone == INF_TONE_NORMAL ? INF_TONE_OK : H.tone;
-        // the glow, the state's colour, then the ring and the player inside it
-        ring(&b, white, cx, cy, r * 1.02f, r * (1.45f + 0.08f * pulse), tone_rgb(tone, 0.55f + 0.2f * pulse), tone_rgb(tone, 0), clip);
-        ring(&b, white, cx, cy, r, r + 5 * s, tone_rgb(tone, 1), tone_rgb(tone, 1), clip);
-        if (H.avatar) {
-            disc(&b, H.avatar, cx, cy, r, CANVAS_RGBA(255, 255, 255, 255), clip);
-        } else {
-            disc(&b, white, cx, cy, r, CANVAS_RGBA(70, 52, 150, 255), clip);
-            if (logo) {
-                float side = 1.5f * r;
-                canvas_quad(&b, logo, cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2, 0, 0, 1, 1,
-                            CANVAS_RGBA(255, 255, 255, 230), clip);
-            }
-        }
-        // a few sparks circling the ring; a burst of them as the player pops in on the welcome's last step
-        const int sparks = H.kind == INF_HERO_READY ? 12 : 6;
-        for (int i = 0; i < sparks; i++) {
-            float a = 2 * kPi * (float)i / (float)sparks + t * (0.35f + 0.05f * (float)(i % 3));
-            float orbit = r * (1.32f + 0.06f * sinf(t * 1.3f + (float)i));
-            if (H.kind == INF_HERO_READY && H.pop < 1.2f) orbit *= 1 + 0.6f * (1.2f - H.pop);
-            float d = (2.2f + 1.6f * (0.5f + 0.5f * sinf(t * 3.1f + 1.7f * (float)i))) * s;
-            float x = cx + orbit * cosf(a), y = cy + orbit * sinf(a);
-            uint32_t col = (i & 1) ? CANVAS_RGBA(110, 220, 255, 220) : CANVAS_RGBA(235, 120, 255, 220);
-            canvas_quad(&b, white, x - d, y - d, x + d, y + d, 0, 0, 1, 1, col, clip);
-        }
+    // round the kit's art: glow, ring, sparks
+    const float cx = (HERO_INSET + ROW_PAD + ART / 2.0f) * s, cy = (HERO_INSET + ROW_H / 2.0f) * s;
+    const float pop = ease_out_back(H.pop / 0.5f), pulse = 0.5f + 0.5f * sinf(t * 2.2f);
+    const float r = (ART / 2.0f + 2) * s * (0.7f + 0.3f * pop);
+    ring(&b, white, cx, cy, r, r * (1.55f + 0.1f * pulse), tone_rgb(tone, 0.5f + 0.25f * pulse), tone_rgb(tone, 0), clip);
+    ring(&b, white, cx, cy, r, r + 3.5f * s, tone_rgb(tone, 1), tone_rgb(tone, 1), clip);
+    const int sparks = H.kind == INF_HERO_READY ? 10 : 5;
+    for (int i = 0; i < sparks; i++) {
+        float a = 2 * kPi * (float)i / (float)sparks + t * (0.4f + 0.06f * (float)(i % 3));
+        float orbit = r * (1.38f + 0.06f * sinf(t * 1.3f + (float)i));
+        if (H.kind == INF_HERO_READY && H.pop < 1.2f) orbit *= 1 + 0.5f * (1.2f - H.pop);
+        float d = (1.6f + 1.2f * (0.5f + 0.5f * sinf(t * 3.1f + 1.7f * (float)i))) * s;
+        float x = cx + orbit * cosf(a), y = cy + orbit * sinf(a);
+        uint32_t col = (i & 1) ? CANVAS_RGBA(110, 220, 255, 220) : CANVAS_RGBA(235, 120, 255, 220);
+        canvas_quad(&b, white, x - d, y - d, x + d, y + d, 0, 0, 1, 1, col, clip);
     }
     canvas_flush(c, &b);
 }
 
-void mkwmp_account_hero(const MkwUiBuilder *b, const InfHero *h, int opened) {
-    if (!b || !h) return;
+int mkwmp_account_hero(const MkwUiBuilder *b, const InfHero *h, const char *detail, int opened) {
+    if (!b || !h) return 0;
     if (opened) mkwmp_community_art_load();
     if (h->kind != H.kind || (h->avatar != 0) != (H.avatar != 0) || opened) H.pop = 0;   // a new face: it pops in
     H.kind = h->kind, H.avatar = h->avatar, H.tone = h->tone;
-    if (!MKW_UI_HAS(b, MkwUiBuilder, column) || !b->column) {   // no columns: the avatar in a card
-        MkwUiIcon icon = h->avatar ? (MkwUiIcon){.kind = MKW_UI_ICON_AVATAR, .texture = h->avatar, .name = h->title}
-                                   : ui_icon("user");
-        b->card(b, "acc.hero", h->title ? h->title : "", h->subtitle, &icon, (uint32_t)h->tone);
-        return;
+    uint32_t logo = 0;
+    mkwmp_community_art(&logo, NULL, NULL);
+    // the avatar; the welcome (no player yet): the Infinity logo; no picture yet: the runtime's person
+    MkwUiIcon icon = h->avatar ? (MkwUiIcon){.kind = MKW_UI_ICON_AVATAR, .texture = h->avatar, .name = h->title}
+                     : h->kind == INF_HERO_WELCOME && logo ? (MkwUiIcon){.kind = MKW_UI_ICON_TEXTURE, .texture = logo}
+                     : (MkwUiIcon){.kind = MKW_UI_ICON_AVATAR, .name = h->title ? h->title : ""};
+    const int columns = MKW_UI_HAS(b, MkwUiBuilder, column) && b->column;
+    const int row = MKW_UI_HAS(b, MkwUiBuilder, list_item2) && b->list_item2;
+    if (!columns || !row) {   // an older runtime: the avatar in a card
+        return b->card(b, "acc.hero", h->title ? h->title : "", h->subtitle, &icon, (uint32_t)h->tone);
     }
-    b->column(b, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 1, .align = MKW_UI_ALIGN_CENTER,
+    b->column(b, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 1, .align = MKW_UI_ALIGN_START,
                                 .inset = HERO_INSET, .background = draw_hero, .flags = MKW_UI_COLUMN_DARK});
-    b->spacer(b, HERO_DISC + HERO_GAP);
-    if (h->title && h->title[0]) {
-        if (MKW_UI_HAS(b, MkwUiBuilder, heading) && b->heading) b->heading(b, h->title);
-        else b->section(b, h->title);
-    }
-    if (h->subtitle && h->subtitle[0]) b->text(b, MKW_UI_TONE_NORMAL, h->subtitle);
-    b->spacer(b, 8);
+    b->list_begin(b, "acc.hero", "");
+    MkwUiListItem it = {.size = sizeof it, .id = "acc.hero.me", .title = h->title ? h->title : "", .subtitle = h->subtitle,
+                        .detail = detail, .icon = icon, .tone = (uint32_t)(h->tone == INF_TONE_NORMAL ? INF_TONE_DIM : h->tone)};
+    const int pressed = b->list_item2(b, &it) == 1;
+    b->list_end(b);
     b->columns_end(b);
-    b->spacer(b, 14);
+    b->spacer(b, 10);
+    return pressed;
 }
