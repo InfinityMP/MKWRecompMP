@@ -14,7 +14,7 @@
 #include "../online/servers.h"
 #include "../plat.h"
 #include "account_text.h"
-#include "page_privacy.h"
+#include "consent.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -391,8 +391,8 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
     if (server_ok) step_name(b, &s, &name_ok);
     if (server_ok && name_ok) {
         b->section(b, T(S_CONSENT_SECTION));
-        page_privacy_consent_rows(b, &s, "wl", 1, 1);
-        ok = page_privacy_accepted(&s);
+        mkwmp_consent_rows(b, &s, "wl");
+        ok = mkwmp_consent_accepted(&s);
     }
 
     // the end: ready, or leave for now
@@ -417,6 +417,7 @@ int mkwmp_page_welcome_register(int home_order) {
     g_last = -1;   // the runtime dropped what was registered before
     plat_unlock(&g_lock);
     W.began = 0;
+    mkwmp_consent_reset();
     int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "welcome", UI_TITLE(kEn[S_TITLE]),
                                  .build = page_welcome_build});
     online_core_on_change(mkwmp_welcome_refresh);

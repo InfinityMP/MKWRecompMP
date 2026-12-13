@@ -219,6 +219,6 @@ int mkwmp_account_register(int order) {
     inf_start();
     inf_set_links(MKWMP_COMMUNITY_URL, NULL, open_url);
     inf_set_on_delete(voicedev_mutes_forget);   // posts a job that waits for the server's answer
-    return ui_nav((MkwUiNavItem){.page = "options", .id = "account", UI_LABEL(kAccount.nav), .icon = ui_icon("user"),
+    return ui_nav((MkwUiNavItem){.page = "options", .id = "account", UI_LABEL(kAccountEn.nav), .icon = ui_icon("user"),
                                  .order = order, .build = build_account});
 }

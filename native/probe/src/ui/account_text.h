@@ -1,5 +1,5 @@
-// The account's lines for the pages that speak of it (welcome, privacy, report): where the account is kept, and how an
-// action of online/account.c ended. Options > Account (page_account.c, NPLN's shared page) has its own texts.
+// The account's lines for the pages that speak of it (welcome and its consent rows, report): where the account is kept,
+// and how an action of online/account.c ended. Options > Account (page_account.c, NPLN's shared page) has its own texts.
 #ifndef MKWMP_UI_ACCOUNT_TEXT_H
 #define MKWMP_UI_ACCOUNT_TEXT_H
 

@@ -104,9 +104,9 @@ NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/races.c", "online/report.c", 
 # rectangles (ui/canvas.c). They call the camera library's loader (camlib.c), the log and the name hash.
 NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c"]
 NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
-# M3, welcome and privacy: the first-run page (server, gamertag with its PIN shown once, consent), the home card while online play is not set up (ui/page_welcome.c), the privacy policy of the
-# server and the consent (ui/page_privacy.c)
-NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
+# M3, welcome: the first-run page (server, gamertag with its PIN shown once, consent), the home card while online play
+# is not set up (ui/page_welcome.c) and its consent rows (ui/consent.c). The policy itself is Options > Account's.
+NATIVE_UI = NATIVE_UI + ["ui/consent.c", "ui/page_welcome.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > About with the
 # update card (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
 NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
@@ -302,8 +302,8 @@ def test_strings(zig, windows, target, out_dir):
 
 
 def test_welcome(zig, windows, target, out_dir):
-    """tests/test_welcome.c for the host (M3): the welcome page, the privacy page and the home card
-    (ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension and a fake seat server (tests/fake_seat.py)
+    """tests/test_welcome.c for the host (M3): the welcome page with its consent rows and the home card
+    (ui/page_welcome.c, ui/consent.c) against the fake "ui" extension and a fake seat server (tests/fake_seat.py)
     on 127.0.0.1: never a real one. Every file is under a temporary folder."""
     import os
     import tempfile

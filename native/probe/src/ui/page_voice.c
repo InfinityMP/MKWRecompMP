@@ -66,7 +66,7 @@ static const struct {
     .camera_on_desc = K("voice.camera_on_desc", "Cameras exist only in a private room with friends: you see theirs, and they see yours when it is shown."),
     .camera_mine = K("voice.camera_mine", "Show my camera"),
     .camera_mine_desc = K("voice.camera_mine_desc", "Off: you see your friends' cameras, but they do not see yours."),
-    .camera_consent = K("voice.camera_consent", "The camera stays off until you accept the privacy policy (Mods > MKWRecompMP > Options > Privacy)."),
+    .camera_consent = K("voice.camera_consent", "The camera stays off until you accept the privacy policy (Mods > MKWRecompMP > Options > Account)."),
     .camera_no_lib = K("voice.camera_no_lib", "The camera library (mkwmp-camera) was not found next to the mod: this PC cannot capture. You still see friends' cameras."),
     .camera = K("voice.camera", "Camera"),
     .camera_desc = K("voice.camera_desc", "Which camera is shown."),

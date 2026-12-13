@@ -1,17 +1,19 @@
-// The first-run welcome, the privacy page and the home card (work package M3 of docs/native-ui/PHASE3-MOD-ONLINE.md:
-// ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension (fake_ui.h) and a fake seat server
+// The first-run welcome with its consent rows and the home card (work package M3 of docs/native-ui/PHASE3-MOD-ONLINE.md:
+// ui/page_welcome.c, ui/consent.c) against the fake "ui" extension (fake_ui.h) and a fake seat server
 // (tests/fake_seat.py) on 127.0.0.1. Runs on the host, Windows or Linux, with no runtime and no game, every file under a
 // temporary folder:
 //
 //   python native/probe/build_plugin.py --test-ui        (starts the fake and runs   test_welcome SEAT FOLDER)
 //
 //   - first run on MKWMP servers, from "nothing" to "ready": a server by its address, a gamertag whose
-//     PIN is shown once, the policy read from the server (as a document), the consent, and the welcome step and the
+//     PIN is shown once, the server's policy opened in the browser, the consent, and the welcome step and the
 //     home card following the state (the step DONE and the card hidden at the end);
 //   - the player who leaves: the step is never REQUIRED, nothing is changed, the card stays WARN;
 //   - withdrawing the consent (the question, Cancel, the answer) takes the step back; so does a server that has no
-//     consent from this player for its policy; a policy the server does not publish, a runtime without documents;
+//     consent from this player for its policy;
 //   - a player who has set everything up before gets the step DONE and no card; the game's process only reads.
+//
+// The mod has no Privacy page of its own: Options > Account (NPLN's shared page) shows the policy and the consent.
 #undef NDEBUG
 #include "fake_ui.h"
 
@@ -21,7 +23,6 @@
 #include "../src/online/core.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
-#include "../src/ui/page_privacy.h"
 #include "../src/ui/page_welcome.h"
 #include "../src/ui/ui.h"
 
@@ -84,10 +85,6 @@ static int setting_none(const char *key) {
 }
 
 static int welcome(int opened) { return fake_ui_build(MKW_UI_PAGE, "welcome", opened, g_text, sizeof g_text); }
-static int privacy(int opened) { return fake_ui_build(MKW_UI_PAGE, "privacy", opened, g_text, sizeof g_text); }
-static int options_privacy(int opened) {
-    return fake_ui_build(MKW_UI_NAV_ITEM, "options/privacy", opened, g_text, sizeof g_text);
-}
 static void press(const char *id) {
     fake_ui_press(id);
     welcome(0);
@@ -135,14 +132,14 @@ static void begin(void) {
 
 // ---- the first run on an MKWMP server, to "ready"
 static void test_mkwmp_first_run(void) {
-    char doc[4096];
     start(MKW_UI_HOST_LAUNCHER, NULL);
     begin();
 
-    // what the start screen finds: a step that holds nothing (not required), a WARN card, the pages
+    // what the start screen finds: a step that holds nothing (not required), a WARN card, the page; no Privacy page
+    // (Options > Account has the policy and the consent)
     assert(!(step_flags() & MKW_UI_WELCOME_REQUIRED) && !step_done());
-    assert(fake_ui_has(MKW_UI_PAGE, "welcome") && fake_ui_has(MKW_UI_PAGE, "privacy") &&
-           fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
+    assert(fake_ui_has(MKW_UI_PAGE, "welcome") && !fake_ui_has(MKW_UI_PAGE, "privacy") &&
+           !fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     assert(!strcmp(card_line(),
                    "home online-setup card \"Set up online play\" \"Pick a server and register a gamertag. Offline play works "
                    "without it.\" icon=globe page=welcome order=-10 tone=warn"));
@@ -154,7 +151,6 @@ static void test_mkwmp_first_run(void) {
     EXPECT_NOT("wl.network");
     EXPECT_NOT("Nextendo");
     EXPECT_HAS("section \"Pick a server\"\n");
-    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     EXPECT_NOT("section \"Your gamertag\"\n");   // after the server
 
     // the server: the beholder is not there, so by its address
@@ -215,22 +211,12 @@ static void test_mkwmp_first_run(void) {
     EXPECT_NOT("disabled on\n");
     EXPECT_NOT("card wl.ready");
     assert(!step_done() && !strcmp(card_line() + strlen(card_line()) - 9, "tone=warn"));
+    // "Read the Privacy Policy": the server's policy in the browser (no page of the mod's opens)
     fake_ui_press("wl.read");
     welcome(0);
-    assert(fake_ui_opened() && !strcmp(fake_ui_opened(), "privacy"));
-
-    // the privacy page: the server's policy as a document, the consent under it
-    privacy(1);
-    EXPECT_HAS("section \"Privacy Policy\"\n");
-    WAIT((privacy(0), strstr(g_text, "document privacy\n")));
-    snprintf(want, sizeof want, "text dim \"The policy of %s (", host);
-    EXPECT_HAS(want);
-    assert(fake_ui_document("privacy", doc, sizeof doc) > 20 && strstr(doc, "The fake server keeps a name and the hash of a PIN."));
-    EXPECT_HAS("section \"Your Consent\"\n");
-    EXPECT_HAS("card pv.status \"Not accepted\"");
-    EXPECT_HAS("row_toggle pv.consent \"I'm 18 or older and I accept the privacy policy\" off\n");
-    options_privacy(1);
-    EXPECT_HAS("document privacy\n");   // the sidebar entry is the same page's build
+    snprintf(want, sizeof want, "%s/privacy", g_seat);
+    if (strcmp(fake_ui_opened_url(), want)) fprintf(stderr, "opened \"%s\", wanted \"%s\"\n", fake_ui_opened_url(), want);
+    assert(!strcmp(fake_ui_opened_url(), want) && !fake_ui_opened());
 
     // accepted on the welcome: stored on the server, and the step and the card follow
     fake_ui_value_int("wl.consent", 1);
@@ -253,30 +239,28 @@ static void test_mkwmp_first_run(void) {
     welcome(0);
     assert(fake_ui_opened() && !strcmp(fake_ui_opened(), ""));   // the page closes: back to the home screen
 
-    // withdrawn on the privacy page: a question first; Cancel keeps it, the answer withdraws, the step goes back
-    privacy(1);
-    EXPECT_HAS("card pv.status \"Accepted\"");
-    EXPECT_HAS("row_toggle pv.consent \"I'm 18 or older and I accept the privacy policy\" on\n");
-    fake_ui_value_int("pv.consent", 0);
-    privacy(0);
-    privacy(0);
-    EXPECT_HAS("ask pv.withdraw \"Withdraw your consent?\" \"Friends, voice chat and seats on ");
+    // withdrawn on the welcome: a question first; Cancel keeps it, the answer withdraws, the step goes back
+    welcome(1);
+    EXPECT_HAS("row_toggle wl.consent \"I'm 18 or older and I accept the privacy policy\" on\n");
+    fake_ui_value_int("wl.consent", 0);
+    welcome(0);
+    welcome(0);
+    EXPECT_HAS("ask wl.withdraw \"Withdraw your consent?\" \"Friends, voice chat and seats on ");
     EXPECT_HAS("[Withdraw] danger\n");
-    fake_ui_answer("pv.withdraw", -1);
-    privacy(0);
-    privacy(0);
-    EXPECT_NOT("ask pv.withdraw");
+    fake_ui_answer("wl.withdraw", -1);
+    welcome(0);
+    welcome(0);
+    EXPECT_NOT("ask wl.withdraw");
     assert(snap().consent && setting_is("consent18", "1") && step_done());
-    fake_ui_value_int("pv.consent", 0);
-    privacy(0);
-    privacy(0);
+    fake_ui_value_int("wl.consent", 0);
+    welcome(0);
+    welcome(0);
     seq = snap().acct.seq;
-    fake_ui_answer("pv.withdraw", 0);
-    privacy(0);
+    fake_ui_answer("wl.withdraw", 0);
+    welcome(0);
     WAIT(snap().acct.seq != seq && !snap().acct.busy);
-    privacy(0);
+    welcome(0);
     assert(snap().acct.result == ACCOUNT_CONSENT_WITHDRAWN && !snap().consent && setting_is("consent18", "0"));
-    EXPECT_HAS("card pv.status \"Not accepted\"");
     EXPECT_HAS("text ok \"Your consent is withdrawn.\"\n");
     WAIT(!step_done());
     WAIT(!card_hidden());
@@ -300,7 +284,7 @@ static void test_mkwmp_first_run(void) {
     WAIT(!step_done());
     WAIT(!card_hidden());
     server_config("{\"text\":\"# Privacy\\n\\nThe fake server keeps a name and the hash of a PIN.\\n\"}");
-    printf("welcome: first run on an MKWRecompMP server to ready; privacy page; withdraw; the server's answer wins\n");
+    printf("welcome: first run on an MKWRecompMP server to ready; the policy in the browser; withdraw; the server's answer wins\n");
 }
 
 // ---- the player who does not set anything up
@@ -325,7 +309,7 @@ static void test_skip(void) {
     printf("welcome: leaving at any point keeps the step open, never required, the card WARN\n");
 }
 
-// ---- already set up; the game's process; a runtime without documents; a server without a policy
+// ---- already set up; the game's process
 static void test_set_up_before(void) {
     {   // as the server has it
         char url[160], out[64];
@@ -349,69 +333,16 @@ static void test_set_up_before(void) {
     fake_ui_setting("pin", "222222");
     fake_ui_setting("consent18", "1");
     begin();
-    assert(fake_ui_has(MKW_UI_PAGE, "welcome") && fake_ui_has(MKW_UI_PAGE, "privacy"));
+    assert(fake_ui_has(MKW_UI_PAGE, "welcome") && !fake_ui_has(MKW_UI_PAGE, "privacy"));
     welcome(1);
     EXPECT_NOT("Online play started with this setup");
+    EXPECT_HAS("row_toggle wl.consent \"I'm 18 or older and I accept the privacy policy\" on\n");
     online_core_mark_online();
     welcome(0);
     EXPECT_HAS("text dim \"Online play started with this setup: start the game again to change it.\"\n");
-    privacy(1);   // the privacy page is read there too; the consent cannot change while the game runs
-    EXPECT_HAS("section \"Privacy Policy\"\n");
-    WAIT((privacy(0), strstr(g_text, "document privacy\n")));
-    EXPECT_HAS("row_toggle pv.consent \"I'm 18 or older and I accept the privacy policy\" on\n");
-    {
-        const char *at = strstr(g_text, "disabled on\nrow_toggle pv.consent");
-        assert(at);
-    }
+    EXPECT_NOT("wl.consent");
     mkwmp_ui_stop();
-
-    // a runtime without document_set: where to read the policy
-    fake_ui_no_documents(1);
-    start(MKW_UI_HOST_LAUNCHER, "mkwmp");
-    fake_ui_setting("server", g_seat);
-    begin();
-    options_privacy(1);
-    WAIT((options_privacy(0), strstr(g_text, "text dim \"This version of the game cannot show the policy here. Read it in your browser:\"\n")));
-    char want[256];
-    snprintf(want, sizeof want, "text normal \"%s/privacy\"\n", g_seat);
-    EXPECT_HAS(want);
-    EXPECT_NOT("document privacy");
-    assert(fake_ui_document("privacy", NULL, 0) < 0);
-    mkwmp_ui_stop();
-    fake_ui_no_documents(0);
-
-    // a server that publishes no policy of its own (and keeps no consent)
-    server_config("{\"legacy\":true}");
-    start(MKW_UI_HOST_LAUNCHER, "mkwmp");
-    fake_ui_setting("server", g_seat);
-    begin();
-    options_privacy(1);
-    char host[64];
-    snprintf(host, sizeof host, "%s", g_seat + 7);
-    snprintf(want, sizeof want, "text dim \"%s publishes no privacy policy of its own.\"\n", host);
-    WAIT((options_privacy(0), strstr(g_text, want)));
-    EXPECT_NOT("document privacy");
-    EXPECT_HAS("card pv.status \"Not accepted\"");
-    EXPECT_HAS("text warn \"Register a gamertag first: the server keeps your consent with your profile.\"\n");
-    EXPECT_HAS("disabled on\nrow_toggle pv.consent");   // no profile: nothing to keep a consent with
-    mkwmp_ui_stop();
-
-    // a server that does not answer: said, with Try Again
-    server_config("{\"legacy\":false}");
-    start(MKW_UI_HOST_LAUNCHER, "mkwmp");
-    fake_ui_setting("server", DEAD);
-    begin();
-    options_privacy(1);
-    WAIT((options_privacy(0), strstr(g_text, "text error \"The policy of 127.0.0.1:9 could not be read now.\"\n")));
-    EXPECT_HAS("row_action pv.retry \"Try Again\"\n");
-    // no server at all
-    mkwmp_ui_stop();
-    start(MKW_UI_HOST_LAUNCHER, "mkwmp");
-    begin();
-    options_privacy(1);
-    EXPECT_HAS("text warn \"Choose a server first (Options > Account): the policy is the server's.\"\n");
-    mkwmp_ui_stop();
-    printf("welcome: set up before, the game's process, no documents, no policy, no answer, no server\n");
+    printf("welcome: set up before, the game's process\n");
 }
 
 int main(int argc, char **argv) {
@@ -426,6 +357,7 @@ int main(int argc, char **argv) {
     snprintf(home, sizeof home, "%s", in_dir("home"));
     assert(plat_mkdirs(home) && plat_mkdirs(in_dir("mod")));
     plat_set_home(home);
+    fake_ui_with_open_url(1);   // "Read the Privacy Policy" opens the browser: the fake keeps the address instead
     test_mkwmp_first_run();
     test_skip();
     test_set_up_before();

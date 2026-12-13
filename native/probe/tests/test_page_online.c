@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
     fake_ui_setting("pin", "333333");
     online_core_reload();
     for (int i = 0; i < 5000 && (build(), !strstr(g_text, "privacy")); i++) plat_sleep_ms(2);
-    snprintf(want, sizeof want, "card on.network \"%s\" \"Accept the server's privacy policy to play online (Mods > MKWRecompMP > Options > Privacy).\" icon=globe warn\n", g_host);
+    snprintf(want, sizeof want, "card on.network \"%s\" \"Accept the server's privacy policy to play online (Mods > MKWRecompMP > Options > Account).\" icon=globe warn\n", g_host);
     expect_status(want);
     fake_ui_setting("consent18", "1");
     online_core_reload();

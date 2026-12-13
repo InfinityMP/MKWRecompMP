@@ -142,10 +142,11 @@ int main(int argc, char **argv) {
     snprintf(out, sizeof out, mkwmp_str(kSample.summary), 3, 8);
     assert(strcmp(out, "3 of 8 online") && strchr(out, '3') && strchr(out, '8') && strchr(out, '3') < strchr(out, '8'));
     fake_ui_set_language("de");
-    assert(strstr(TR("privacy.from", "The policy of {host}"), "{host}") && strcmp(TR("privacy.from", "The policy of {host}"), "The policy of {host}"));
+#define WITHDRAW_EN "Friends, voice chat and seats on {host} stop until you accept the privacy policy again. Your profile stays."
+    assert(strstr(TR("privacy.withdraw_body", WITHDRAW_EN), "{host}") && strcmp(TR("privacy.withdraw_body", WITHDRAW_EN), WITHDRAW_EN));
     const MkwUiApi *ui = fake_ui_api();
     const char *names[] = {"host"}, *values[] = {"mkwmp.example"};
-    assert(ui->format(ui->ctx, "privacy.from", "The policy of {host}", names, values, 1, out, sizeof out) == strlen(out));
+    assert(ui->format(ui->ctx, "privacy.withdraw_body", WITHDRAW_EN, names, values, 1, out, sizeof out) == strlen(out));
     assert(strstr(out, "mkwmp.example") && !strstr(out, "{host}"));
 
     // ---- a page's table copy follows the language
@@ -175,7 +176,7 @@ int main(int argc, char **argv) {
     assert(strstr(g_text, "section \"About\"\n") && strstr(g_text, "Running in the start screen."));
     snprintf(about_en, sizeof about_en, "%s", g_text);
     int regs = fake_ui_dump(dump_en, sizeof dump_en);
-    assert(strstr(dump_en, "nav options/privacy \"Privacy\"") && strstr(dump_en, "nav online/lobby \"Current Lobby\""));
+    assert(strstr(dump_en, "nav options/account \"Account\"") && strstr(dump_en, "nav online/lobby \"Current Lobby\""));
     assert(strstr(dump_en, "page options sidebar \"MKWRecompMP\"") && strstr(dump_en, "tab online \"Online\""));
 
     fake_ui_set_language("pt-BR");
@@ -189,8 +190,8 @@ int main(int argc, char **argv) {
     // the titles the runtime draws: the language of now, with no registration made again
     assert(fake_ui_dump(g_dump, sizeof g_dump) == regs && strcmp(g_dump, dump_en));
     char want[300];
-    snprintf(want, sizeof want, "nav options/privacy \"%s\"", in("pt-BR", "privacy.nav"));
-    assert(strstr(g_dump, want) && !strstr(g_dump, "nav options/privacy \"Privacy\""));
+    snprintf(want, sizeof want, "nav options/account \"%s\"", in("pt-BR", "account.nav"));
+    assert(strstr(g_dump, want) && !strstr(g_dump, "nav options/account \"Account\""));
     assert(strstr(g_dump, "nav online/lobby \"Sala atual\"") && strstr(g_dump, "nav options/about \"Sobre\""));
     snprintf(want, sizeof want, "page friends content \"%s\"", in("pt-BR", "friends.title"));
     assert(strstr(g_dump, want));

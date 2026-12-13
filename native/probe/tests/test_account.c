@@ -156,7 +156,7 @@ static void test_pure(void) {
         {429, "RATE_LIMITED", ACCOUNT_OP_USE_PIN, ACCOUNT_E_RATE_LIMITED, "Too many tries. Wait 15 min, then try again."},
         {429, "HTTP_429", ACCOUNT_OP_REGISTER, ACCOUNT_E_RATE_LIMITED, "Too many tries. Wait 15 min, then try again."},
         {409, "NAME_TAKEN", ACCOUNT_OP_CHECK, ACCOUNT_E_NAME_IN_USE, "This gamertag is online from somewhere else right now."},
-        {403, "PRIVACY_REQUIRED", ACCOUNT_OP_CHECK, ACCOUNT_E_PRIVACY_REQUIRED, "Confirm you're 18 or older and accept the privacy policy (Options > Privacy)"},
+        {403, "PRIVACY_REQUIRED", ACCOUNT_OP_CHECK, ACCOUNT_E_PRIVACY_REQUIRED, "Confirm you're 18 or older and accept the privacy policy (Options > Account)"},
         {409, "PRIVACY_VERSION", ACCOUNT_OP_CONSENT, ACCOUNT_E_PRIVACY_VERSION, "The privacy policy changed: read it again before you accept."},
         {403, "DISCORD_REQUIRED", ACCOUNT_OP_CHECK, ACCOUNT_E_DISCORD_REQUIRED, "Link your gamertag to your Discord account first: in the Infinity Discord server, open the #my-account channel."},
         {403, "DISCORD_REQUIRED", ACCOUNT_OP_REGISTER, ACCOUNT_E_DISCORD_REQUIRED, "Link your gamertag to your Discord account first: in the Infinity Discord server, open the #my-account channel."},
