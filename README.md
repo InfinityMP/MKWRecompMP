@@ -123,6 +123,8 @@ nano .env               # MKWMP_PUBLIC_IP, and MKWMP_ANNOUNCE=true for a public 
 docker compose up -d
 ```
 
+On Unraid, install it from Apps: search for MKWRecompMP.
+
 | Server | In `.env` | Players |
 | --- | --- | --- |
 | **Private** (the default) | `MKWMP_ANNOUNCE=false` | add `http://<MKWMP_PUBLIC_IP>:7000` in the mod |
