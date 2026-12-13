@@ -10,7 +10,7 @@
 #include <string.h>
 
 // The banner is one row of the runtime's list (mkw-recomp's kit: a row is 104 units tall, its art 60 units round, 20
-// units in from the row's left), in a dark column: the ring and the glow are drawn round that art, where the kit puts it.
+// units in from the row's left), in a transparent column: the ring and the glow are drawn round that art, where the kit puts it.
 enum {
     HERO_INSET = 22,     // units: the column's inset (its row is that far inside the banner)
     ROW_H = 104,         // units: the kit's row
@@ -74,28 +74,10 @@ static void draw_hero(const MkwUiCanvas *c, void *user) {
     const float W = c->width, Hh = c->height, s = c->scale > 0 ? c->scale : 1, clip[4] = {0, 0, W, Hh};
     if (W <= 0 || Hh <= 0) return;
     const uint32_t white = canvas_white();
-    int32_t bw = 1280, bh = 720;
-    const uint32_t bg = mkwmp_community_art(NULL, &bw, &bh);
     H.time += c->dt, H.pop += c->dt;
     const float t = H.time;
 
-    // the art, a band of it drifting slowly, cut to the banner
-    if (bg && bw > 0 && bh > 0) {
-        float box = W / Hh, pic = (float)bw / (float)bh, uw = 1, vh = 1;
-        if (box > pic) vh = pic / box;
-        else uw = box / pic;
-        float u0 = (1 - uw) / 2, v0 = (1 - vh) / 2 + (1 - vh) / 2 * 0.7f * sinf(t * 0.06f);
-        canvas_quad(&b, bg, 0, 0, W, Hh, u0, v0, u0 + uw, v0 + vh, CANVAS_RGBA(255, 255, 255, 255), clip);
-    } else {
-        canvas_quad(&b, white, 0, 0, W, Hh, 0, 0, 1, 1, CANVAS_RGBA(10, 8, 30, 255), clip);
-    }
-    {   // darker on the left, under the avatar and the texts; the art shows on the right
-        static const float uv[8] = {0};
-        const float xy[8] = {0, 0, W, 0, W, Hh, 0, Hh};
-        const uint32_t left = CANVAS_RGBA(6, 4, 22, 200), right = CANVAS_RGBA(6, 4, 22, 70);
-        const uint32_t col[4] = {left, right, right, left};
-        canvas_quad4(&b, white, xy, uv, col, clip);
-    }
+    // no cover: the banner is transparent, the page shows through (Alex, 2026-12-13)
     // a thin line in the state's colour along the bottom, brighter where the avatar is
     const int tone = H.kind == INF_HERO_WELCOME ? INF_TONE_INFO
                      : H.kind == INF_HERO_READY && H.tone == INF_TONE_NORMAL ? INF_TONE_OK : H.tone;
@@ -143,7 +125,7 @@ int mkwmp_account_hero(const MkwUiBuilder *b, const InfHero *h, const char *deta
         return b->card(b, "acc.hero", h->title ? h->title : "", h->subtitle, &icon, (uint32_t)h->tone);
     }
     b->column(b, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 1, .align = MKW_UI_ALIGN_START,
-                                .inset = HERO_INSET, .background = draw_hero, .flags = MKW_UI_COLUMN_DARK});
+                                .inset = HERO_INSET, .background = draw_hero});
     b->list_begin(b, "acc.hero", "");
     MkwUiListItem it = {.size = sizeof it, .id = "acc.hero.me", .title = h->title ? h->title : "", .subtitle = h->subtitle,
                         .detail = detail, .icon = icon, .tone = (uint32_t)(h->tone == INF_TONE_NORMAL ? INF_TONE_DIM : h->tone)};
