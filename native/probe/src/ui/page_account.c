@@ -22,11 +22,12 @@
 #include <string.h>
 
 static const struct {
-    const char *nav, *play, *setup_card, *setup_card_text;
+    const char *nav, *play, *setup_card, *setup_card_text, *policy;
 } kAccountEn = {
     .nav = K("account.nav", "Account"),
     .play = K("account.play", "Go race!"),
     .setup_card = K("account.setup_card", "Set up online play"),
+    .policy = K("inf.policy", "Privacy policy"),
     .setup_card_text = K("account.setup_card_text", "Pick a server and register a gamertag. Offline play works without it."),
 };
 MKWMP_STR_TABLE(kAccount, kAccountEn)
@@ -154,6 +155,42 @@ static void u_document(void *ctx, const char *id, const char *text, unsigned len
     }
     if (g_doc_set) B->document(B, id);
 }
+// InfUi.sidebar: the runtime's drawer (a panel from the right over the page) holding the text as a document. The page
+// asks for it in each build while it wants it open; the drawer's own build marks it seen, and two of the page's builds
+// in a row with no drawer build between them mean the player closed it (Back, a click beside it). UI thread.
+static struct {
+    int open, page_builds;   // asked for; the page's builds since the drawer last built
+    uint32_t rev;
+    int doc;                 // the document is set for this rev
+} g_sb;
+static const char kPolicyDoc[] = "acc-policy";
+static void build_policy(const MkwUiBuilder *b, void *user) {
+    (void)user;
+    if (!ui_builder_ok(b)) return;
+    g_sb.page_builds = 0;
+    if (g_sb.doc && MKW_UI_HAS(b, MkwUiBuilder, document) && b->document) b->document(b, kPolicyDoc);
+    else if (MKW_UI_HAS(b, MkwUiBuilder, busy) && b->busy) b->busy(b, TR("inf.policy_loading", "Reading the privacy policy..."));
+    else b->text(b, MKW_UI_TONE_DIM, TR("inf.policy_loading", "Reading the privacy policy..."));
+}
+static int u_sidebar(void *ctx, const char *id, const char *title, const char *text, unsigned len, uint32_t rev) {
+    (void)ctx, (void)id, (void)title;
+    const MkwUiApi *ui = ui_api();
+    if (text && (!g_sb.doc || rev != g_sb.rev)) {
+        g_sb.doc = ui->document_set(ui->ctx, kPolicyDoc, text, len);
+        g_sb.rev = rev;
+    }
+    if (!g_sb.open) {
+        g_sb.open = 1, g_sb.page_builds = 0;
+        ui->open(ui->ctx, "account-policy");
+        return 0;
+    }
+    if (++g_sb.page_builds >= 3) {   // the drawer stopped building: closed
+        g_sb.open = 0;
+        return 1;
+    }
+    return 0;
+}
+
 // What MKWRecompMP keeps, and for whom: under the consent switch.
 static void u_privacy_notes(const InfUi *ui) {
     ui->text(ui->ctx, INF_TONE_NORMAL, TR("privacy.p1", "MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older."));
@@ -247,6 +284,7 @@ static void u_status(const InfUi *ui) {
 
 static void open_url(const char *url) { ui_open_url(url); }
 
+static int g_policy_page;   // the drawer page is registered
 static void build_account(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
@@ -261,6 +299,7 @@ static void build_account(const MkwUiBuilder *b, void *user) {
         .play = game && API_HAS_C(g_api, menu_open) ? u_play : NULL,   // the start screen has no Play
         .alerts = u_alerts, .status = u_status, .hero = u_hero, .toggle = u_toggle, .privacy_notes = u_privacy_notes,
         .document = has_documents(b) ? u_document : NULL, .qr = u_qr,
+        .sidebar = has_documents(b) && g_policy_page ? u_sidebar : NULL,
     };
     (void)u_centered;   // a centred column is narrow in the runtime's side panel: off until it looks right there
     inf_page(&ui);
@@ -294,6 +333,9 @@ void mkwmp_account_setup_refresh(void) {
 
 int mkwmp_account_register(int order, int home_order) {
     g_doc_set = 0, g_doc_rev = 0;   // a new UI: the runtime holds no document of ours
+    memset(&g_sb, 0, sizeof g_sb);
+    g_policy_page = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "account-policy", UI_TITLE(kAccountEn.policy),
+                                        .build = build_policy, .present = MKW_UI_PRESENT_DRAWER, .icon = ui_icon("user")});
     inf_start();
     inf_set_links(MKWMP_COMMUNITY_URL, NULL, open_url);
     inf_set_on_delete(voicedev_mutes_forget);   // posts a job that waits for the server's answer
