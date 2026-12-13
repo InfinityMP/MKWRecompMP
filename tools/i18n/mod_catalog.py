@@ -59,7 +59,8 @@ SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "onlin
 # the shared mod core's sources with texts (the submodule npln/), and the names build.py's PRODUCT gives them
 MODCORE = os.path.join(ROOT, "npln", "mod-core", "src", "online")
 MODCORE_FILES = ["bugreport.c", "update.c"]
-# the Infinity Account overlay (npln infinity/): every .c there, translated here until NPLN has a catalog of its own
+# the Infinity Account overlay (npln infinity/): every .c there; their texts come from NPLN's own catalog
+NPLN_I18N = os.path.join(ROOT, "npln", "mod-core", "i18n")
 INFINITY = os.path.join(ROOT, "npln", "mod-core", "src", "infinity")
 PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWRecompMP", "REPO": "InfinityMP/MKWRecompMP"}
 
@@ -235,8 +236,16 @@ def read_map():
 
 
 def read_ours(lang):
+    """Ours: NPLN's shared catalog (npln/mod-core/i18n/<runtime code>.json, the Infinity overlay's texts) under
+    i18n/src/<lang>.json, which wins on a clash."""
+    out = {}
+    shared = os.path.join(NPLN_I18N, code_of(lang) + ".json")
+    if os.path.exists(shared):
+        out.update(read_json(shared))
     path = os.path.join(OURS, lang + ".json")
-    return read_json(path) if os.path.exists(path) else {}
+    if os.path.exists(path):
+        out.update(read_json(path))
+    return out
 
 
 def entry_of(value):
