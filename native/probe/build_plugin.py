@@ -42,6 +42,8 @@ tests/test_ingame.cpp for the host (Windows or Linux) and runs it: a fake plugin
     build/plugin/mkwmp-mod.zip
 """
 import argparse
+import os as _os
+_os.environ["MKWMP_NO_BROWSER"] = "1"   # every test this script starts: links never open the player's browser
 import pathlib
 import platform
 import shutil
@@ -168,10 +170,11 @@ def test_env(folder, **more):
     """The environment of a test of the mod: no proxy for the loopback, and MKWMP_DATA_DIR in `folder` (a temporary
     one), so nothing a test starts (the other network's service, the saved races) reads or writes the user's own data
     folder (%LOCALAPPDATA%\\mkwmp, ~/.local/share/mkwmp). APPDATA and XDG_CONFIG_HOME too: the shared account store
-    (npln online/store.c, %APPDATA%\\Infinity, ~/.config/infinity) of every test is a temporary one, never the player's."""
+    (npln online/store.c, %APPDATA%\\Infinity, ~/.config/infinity) of every test is a temporary one, never the player's.
+    MKWMP_NO_BROWSER: a link a test opens (a Discord sign-in's page) never reaches the player's browser."""
     import os
     config = str(pathlib.Path(folder) / "env-config")
-    return dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
+    return dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_NO_BROWSER="1",
                 MKWMP_DATA_DIR=str(pathlib.Path(folder) / "env-data"), APPDATA=config, XDG_CONFIG_HOME=config, **more)
 
 

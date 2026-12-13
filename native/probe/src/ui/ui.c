@@ -12,6 +12,7 @@
 #include "../plat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int ui_paste(const MkwUiBuilder *b, const char *id, char *buf, int cap) {
@@ -192,6 +193,7 @@ int ui_open_url(const char *url) {
     const MkwUiApi *ui = g_ui;
     plat_unlock_shared(&g_lock);
     if (ui && MKW_UI_HAS(ui, MkwUiApi, open_url) && ui->open_url) return ui->open_url(ui->ctx, url);
+    if (getenv("MKWMP_NO_BROWSER")) return 0;   // the tests (build_plugin.py test_env): never the player's browser
     return plat_open_url(url);   // a runtime from before open_url
 }
 
