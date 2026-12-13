@@ -139,7 +139,7 @@ Download `mkwmp-server-<version>.zip` from the [latest release](https://github.c
    - `host.toml`: your settings;
    - `server.toml`: the config written from them;
    - `registry.db`: gamertags, PIN hashes, friends and voice-chat and camera reports;
-   - `vr.db`: every player's VR, per gamertag and mode (written by the lobby; `server lobby <config>` keeps it next to its config, `MKWMP_VR_DB` names another file).
+   - `vr.db`: every player's VR, per gamertag and mode (written by the lobby; the shipped `mkwmp-lobby-rs.service` sets `MKWMP_VR_DB=/var/lib/mkwmp/vr.db`, its only writable place under `ProtectSystem=strict`; without it, `server lobby <config>` keeps it next to its config. If the file cannot be opened the lobby logs `ERROR vr store: memory only` and the VR is lost at the next restart).
 3. It runs the seat server and the lobby together until you close it. Later runs reuse `host.toml`; flags change it:
 
        server.exe host --public-ip 203.0.113.7 --name "Friday kart" --capacity 12     (Linux: ./server host ...)

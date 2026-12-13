@@ -135,7 +135,10 @@ pub fn for_command(args: &[String]) -> Store {
             s
         }
         Err(e) => {
-            eprintln!("{} lobby: VR file {e}; ratings are kept only until the server stops", crate::PRODUCT.id);
+            // under systemd (JOURNAL_STREAM) "<3>" makes the line an error in the journal, so a check can find it
+            let level = if std::env::var_os("JOURNAL_STREAM").is_some() { "<3>" } else { "" };
+            eprintln!("{level}ERROR vr store: memory only: {} cannot be opened ({e}); every player's VR is lost when the server stops",
+                      file.display());
             Store::memory()
         }
     }
