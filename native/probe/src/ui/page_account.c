@@ -278,7 +278,9 @@ static void u_status(const InfUi *ui) {
     // seated: "In a room with 6 players. 200 seats on this server."; else the state ("In line: place 3", "No seat yet")
     const char *line = tone == MKW_UI_TONE_OK ? text : title;
     if (tone == MKW_UI_TONE_NORMAL) tone = MKW_UI_TONE_DIM;
+    ui->list_begin(ui->ctx, "mod.status", "");   // the page leaves the list to us (inf_ui.h status)
     ui->list_item(ui->ctx, "mod.seat", TR("account.seat", "Seat"), line, NULL, tone, NULL);
+    ui->list_end(ui->ctx);
 }
 #undef B
 

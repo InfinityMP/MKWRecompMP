@@ -43,7 +43,7 @@ tests/test_ingame.cpp for the host (Windows or Linux) and runs it: a fake plugin
 """
 import argparse
 import os as _os
-_os.environ["MKWMP_NO_BROWSER"] = "1"   # every test this script starts: links never open the player's browser
+_os.environ["MKWMP_NO_BROWSER"] = _os.environ["NPLN_NO_BROWSER"] = "1"   # every test this script starts: links never open the player's browser
 import pathlib
 import platform
 import shutil
