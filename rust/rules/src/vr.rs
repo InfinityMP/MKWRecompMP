@@ -72,27 +72,27 @@ fn plain_id(user: &str) -> bool {
 /// players is an Elo game (`SCALE`) the better placed one won; a player's change is `K` times its average result
 /// against the others minus its expected one, kept within the game's bounds.
 pub fn elo(players: &[(f64, usize)]) -> Vec<f64> {
-    let n = players.len();
+    let ratings: Vec<f64> = players.iter().map(|p| p.0).collect();
+    elo_scores(&ratings, |i, j| match players[i].1.cmp(&players[j].1) {
+        std::cmp::Ordering::Less => 1.0,
+        std::cmp::Ordering::Equal => 0.5,
+        std::cmp::Ordering::Greater => 0.0,
+    })
+}
+
+/// [`elo`] with each pair's result given: `score(i, j)` = 1 when i beat j, 0.5 a tie, 0 a loss (and
+/// `score(j, i) = 1 - score(i, j)`).
+pub fn elo_scores(ratings: &[f64], score: impl Fn(usize, usize) -> f64) -> Vec<f64> {
+    let n = ratings.len();
     if n < 2 {
-        return players.iter().map(|p| p.0).collect();
+        return ratings.to_vec();
     }
-    players
-        .iter()
-        .enumerate()
-        .map(|(i, &(r, place))| {
-            let sum: f64 = players
-                .iter()
-                .enumerate()
-                .filter(|(j, _)| *j != i)
-                .map(|(_, &(o, other))| {
-                    let expected = 1.0 / (1.0 + 10f64.powf((o - r) / SCALE));
-                    let score = match place.cmp(&other) {
-                        std::cmp::Ordering::Less => 1.0,
-                        std::cmp::Ordering::Equal => 0.5,
-                        std::cmp::Ordering::Greater => 0.0,
-                    };
-                    score - expected
-                })
+    (0..n)
+        .map(|i| {
+            let r = ratings[i];
+            let sum: f64 = (0..n)
+                .filter(|&j| j != i)
+                .map(|j| score(i, j) - 1.0 / (1.0 + 10f64.powf((ratings[j] - r) / SCALE)))
                 .sum();
             (r + K * sum / (n - 1) as f64).clamp(MIN, MAX)
         })

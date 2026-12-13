@@ -6,9 +6,10 @@
 //! - Members report `@@RefereeReport/<uuid>/User/<ussid>` {result: [player index, ...]} (the
 //!   cumulative finish/elimination order they saw), only while the result is at status 0. Each member writes only its
 //!   own report and request (`WorldRules::may_write`): nobody reports for another seat.
-//! - The order is the reporters' majority, position by position ([`consensus`]): each reporter votes for the first
-//!   player of its own list not placed yet, and a reporter whose list is used up does not vote. One device that lies
-//!   is outvoted; where no position has a strict majority, the order is disputed and the match changes no VR.
+//! - Every pair of players is decided by the reporters' majority ([`pair_score`]): who of the two most reporters saw
+//!   ahead. A pair the reporters split on (two players out at almost the same moment, live in knockout tours) is a
+//!   tie. The order is the players by their pairs won ([`consensus`]), and the VR comes from the same pairs. One device
+//!   that lies is outvoted; two devices that disagree make a tie of it, never a win.
 //! - The result stays open, merging the reported order, until the order is complete AND every
 //!   player has reported. Then status 1 + `ratings` {"<ussid>": number}. Finalizing on the first
 //!   complete report breaks a slower device still a second from its own end (0x9b928162).
@@ -45,8 +46,8 @@ struct Match {
     reporters: HashSet<u32>,
     /// Each reporter's own list (its longest), with the turn of its first report (ties go to the earlier).
     reports: BTreeMap<u32, (usize, Vec<i64>)>,
-    /// Some position had no strict majority of the reporters who saw it: no VR changes.
-    disputed: bool,
+    /// Some pair had reporters on both sides (logged once).
+    contested: bool,
     /// ussids of the match (request `users` / `ussid_map` values, else the lobby's members).
     players: BTreeSet<u32>,
     /// ussid -> race-player index, from the request's `ussid_map`.
@@ -101,26 +102,22 @@ impl Match {
             _ => vr::Rating::default(),
         };
         let mut out: BTreeMap<u32, f64> = self.players.iter().map(|&u| (u, current(user(u).as_deref()).rating)).collect();
-        let mut changes = rated && self.rating_enabled && self.scope.is_some_and(|s| vr::RATED_SCOPES.contains(&s));
-        if changes && self.disputed {
-            eprintln!("referee: match {}: the reports disagree on the finish order, no VR changes ({})", self.key, self.reports_line());
-            changes = false;
-        }
+        let changes = rated && self.rating_enabled && self.scope.is_some_and(|s| vr::RATED_SCOPES.contains(&s));
         if let (true, Some(store)) = (changes, store) {
-            let last = self.order.len();
-            let field: Vec<(u32, String, vr::Rating, usize)> = self
+            // a player nobody listed (one who left) loses to everyone listed, and ties the others like it
+            let field: Vec<(u32, String, vr::Rating, i64)> = self
                 .players
                 .iter()
                 .filter_map(|&u| {
-                    let index = self.index_of.get(&u)?;
+                    let index = *self.index_of.get(&u)?;
                     let user = user(u)?;
-                    let place = self.order.iter().position(|i| i == index).unwrap_or(last);
                     let old = current(Some(&user));
-                    Some((u, user, old, place))
+                    Some((u, user, old, index))
                 })
                 .collect();
             if field.len() >= 2 {
-                let new = vr::elo(&field.iter().map(|(_, _, r, place)| (r.rating, *place)).collect::<Vec<_>>());
+                let ratings: Vec<f64> = field.iter().map(|f| f.2.rating).collect();
+                let new = vr::elo_scores(&ratings, |i, j| pair_score(&self.reports, field[i].3, field[j].3));
                 for ((ussid, user, old, _), rating) in field.iter().zip(new) {
                     store.set(user, scope, vr::Rating { rating, races: old.races + 1, updated: now });
                     out.insert(*ussid, rating);
@@ -160,32 +157,47 @@ impl Match {
     }
 }
 
-/// The finish order the reporters agree on, position by position, and whether any position was disputed. At each
-/// position every reporter votes for the first player of its own list not placed yet (a list used up abstains); the
-/// player with the most votes is placed, ties to the earlier reporter's choice. Disputed: the placed player had no
-/// strict majority of that position's votes.
+/// How many reporters saw `a` ahead of `b`: a list with both ranks them; a list with only `a` saw `a` out of the race
+/// first (lists are cumulative); a list with neither says nothing.
+fn ahead(reports: &BTreeMap<u32, (usize, Vec<i64>)>, a: i64, b: i64) -> usize {
+    reports
+        .values()
+        .filter(|(_, l)| match (l.iter().position(|&i| i == a), l.iter().position(|&i| i == b)) {
+            (Some(x), Some(y)) => x < y,
+            (Some(_), None) => true,
+            _ => false,
+        })
+        .count()
+}
+
+/// `a` against `b` by the reporters' majority: 1 won, 0 lost, 0.5 a tie (split reporters, or none saw either).
+fn pair_score(reports: &BTreeMap<u32, (usize, Vec<i64>)>, a: i64, b: i64) -> f64 {
+    match ahead(reports, a, b).cmp(&ahead(reports, b, a)) {
+        std::cmp::Ordering::Greater => 1.0,
+        std::cmp::Ordering::Equal => 0.5,
+        std::cmp::Ordering::Less => 0.0,
+    }
+}
+
+/// The finish order: every player any report lists, by pairs won against the others (a tie half), best first; equal
+/// scores in the earliest place a report gave them. And whether some pair had reporters on both sides.
 fn consensus(reports: &BTreeMap<u32, (usize, Vec<i64>)>) -> (Vec<i64>, bool) {
-    let mut by_turn: Vec<&(usize, Vec<i64>)> = reports.values().collect();
-    by_turn.sort_by_key(|(turn, _)| *turn);
-    let mut order: Vec<i64> = Vec::new();
-    let mut disputed = false;
-    loop {
-        // (player, votes, the earliest turn that voted for it)
-        let mut votes: Vec<(i64, usize, usize)> = Vec::new();
-        let mut voters = 0;
-        for (turn, list) in &by_turn {
-            let Some(&next) = list.iter().find(|i| !order.contains(i)) else { continue };
-            voters += 1;
-            match votes.iter_mut().find(|v| v.0 == next) {
-                Some(v) => v.1 += 1,
-                None => votes.push((next, 1, *turn)),
+    let mut players: Vec<i64> = Vec::new();
+    for (_, l) in reports.values() {
+        for &i in l {
+            if !players.contains(&i) {
+                players.push(i);
             }
         }
-        let Some(&(player, n, _)) = votes.iter().max_by(|a, b| a.1.cmp(&b.1).then(b.2.cmp(&a.2))) else { break };
-        disputed |= n * 2 <= voters;
-        order.push(player);
     }
-    (order, disputed)
+    let score = |a: i64| players.iter().filter(|&&b| b != a).map(|&b| pair_score(reports, a, b)).sum::<f64>();
+    let first = |a: i64| reports.values().filter_map(|(t, l)| l.iter().position(|&i| i == a).map(|p| (p, *t))).min();
+    let mut order = players.clone();
+    order.sort_by(|&a, &b| score(b).total_cmp(&score(a)).then(first(a).cmp(&first(b))));
+    let contested = players.iter().enumerate().any(|(k, &a)| {
+        players[k + 1..].iter().any(|&b| ahead(reports, a, b) > 0 && ahead(reports, b, a) > 0)
+    });
+    (order, contested)
 }
 
 /// A result document to store and publish.
@@ -269,7 +281,7 @@ impl Referee {
             order: Vec::new(),
             reporters: HashSet::new(),
             reports: BTreeMap::new(),
-            disputed: false,
+            contested: false,
             players,
             index_of,
             retired: BTreeSet::new(),
@@ -305,11 +317,11 @@ impl Referee {
         }
         m.reporters.insert(u);
         m.players.insert(u);
-        let (order, disputed) = consensus(&m.reports);
-        if disputed && !m.disputed {
-            eprintln!("referee: match {}: reports disagree ({})", m.key, m.reports_line());
+        let (order, contested) = consensus(&m.reports);
+        if contested && !m.contested {
+            eprintln!("referee: match {}: reports disagree, split pairs are ties ({})", m.key, m.reports_line());
         }
-        (m.order, m.disputed) = (order, disputed);
+        (m.order, m.contested) = (order, contested);
         Self::settle(m, mono);
         m.conclude(self.store.as_deref(), self.rated, now);
         Some(Verdict { doc: m.document(&name, now, session_count), opened: false, final_: m.final_ })
@@ -542,30 +554,52 @@ mod tests {
         assert!(rating(&got, "30") < 1500.0, "the liar loses VR");
     }
 
-    /// Two players who disagree: nobody can tell who lies, so the race changes nobody's VR.
+    /// Two players who disagree: nobody can tell who lies, so it is a tie (equal ratings: nobody moves); never a win.
     #[test]
-    fn a_disputed_order_changes_no_vr() {
+    fn two_players_who_disagree_tie() {
         let store = Arc::new(Store::memory());
         let (got, _) = rated_race(&store, &[(20, &[1, 0]), (10, &[0, 1])]);
         assert_eq!((rating(&got, "10"), rating(&got, "20")), (vr::START, vr::START));
-        assert_eq!((store.get("u0", "normal").races, store.get("u1", "normal").races), (0, 0));
-        // agreeing devices, one still a place short (cumulative lists), are no dispute
+        // agreeing devices, one still a place short (cumulative lists), agree
         let (got, order) = rated_race(&Arc::new(Store::memory()), &[(10, &[1, 0]), (20, &[1])]);
         assert_eq!(order, vec![1, 0]);
         assert!(rating(&got, "20") > vr::START);
     }
 
+    /// Live 2026-12-13 (a knockout tour): devices agree on the long prefix, two players out at almost the same moment
+    /// are listed either way, and the lists differ in length. The match still rates: the split pair is a tie.
     #[test]
-    fn consensus_by_position() {
+    fn a_split_pair_near_the_end_is_a_tie_and_the_rest_rates() {
+        let store = Arc::new(Store::memory());
+        let a: &[i64] = &[0, 3, 7, 4, 6, 8, 1, 2, 10, 9, 5, 11];
+        let b: &[i64] = &[0, 3, 7, 4, 6, 8, 1, 2, 10, 9, 11, 5, 13, 12];
+        let mut reports: Vec<(u32, &[i64])> = vec![(10, a), (20, b)];
+        let rest: Vec<u32> = (2..14).map(|i| (i + 1) * 10).collect();
+        reports.extend(rest.iter().map(|&u| (u, &[][..])));   // the others report nothing (knocked out early, say)
+        let (got, order) = rated_race(&store, &reports);
+        assert_eq!(&order[..10], &a[..10]);
+        assert_eq!(order[12], 13);
+        // index 0 won: up; 5 and 11 tie each other
+        assert!(rating(&got, "10") > vr::START);
+        let (r5, r11) = (rating(&got, "60"), rating(&got, "120"));
+        assert!((r5 - r11).abs() < 1e-9, "{r5} {r11}");
+    }
+
+    #[test]
+    fn consensus_by_pairs() {
         let r = |lists: &[(u32, usize, &[i64])]| {
             consensus(&lists.iter().map(|(u, t, l)| (*u, (*t, l.to_vec()))).collect())
         };
         assert_eq!(r(&[]), (vec![], false));
         assert_eq!(r(&[(1, 0, &[2, 0, 1])]), (vec![2, 0, 1], false));
-        // 2 against 1 at every position: the majority, no dispute
-        assert_eq!(r(&[(1, 0, &[1, 0, 2]), (2, 1, &[0, 1, 2]), (3, 2, &[0, 1, 2])]), (vec![0, 1, 2], false));
-        // 1 against 1: the earlier reporter's choice, disputed
+        // 2 against 1: the majority wins every pair
+        assert_eq!(r(&[(1, 0, &[1, 0, 2]), (2, 1, &[0, 1, 2]), (3, 2, &[0, 1, 2])]), (vec![0, 1, 2], true));
+        // 1 against 1: a tie, in the earliest place a report gave
         assert_eq!(r(&[(1, 1, &[1, 0]), (2, 0, &[0, 1])]), (vec![0, 1], true));
+        // one inserted earlier on one device (live): everyone else keeps the agreed order around it
+        let (order, _) = r(&[(1, 0, &[0, 3, 7, 1, 4, 6, 10]), (2, 1, &[0, 3, 7, 11, 1, 4, 6, 10, 2, 5])]);
+        assert_eq!(&order[..3], &[0, 3, 7]);
+        assert_eq!(&order[order.len() - 2..], &[2, 5]);
     }
 
     #[test]
