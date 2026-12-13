@@ -114,7 +114,7 @@ The step-by-step guide, including how to move over from the old MKWMP launcher w
 
 The whole server is one program, **`server`**, published with every release in `mkwmp-server-<version>.zip` (`server` for Linux x86-64, `server-aarch64` for Linux aarch64, `server.exe` for Windows) and as the Docker image `ghcr.io/infinitymp/mkwrecompmp-server`. It runs the seats, the game lobby and its own gamertags and friends, and it sets itself up on the first run. A server can also use [Infinity's accounts](docs/HOSTING.md#4-accounts-from-an-identity-provider-optional) instead of its own.
 
-On any Linux machine with Docker (a cloud VM for about US$5 a month, a home server, a NAS):
+On any Linux machine with Docker, x86-64 or 64-bit ARM (a cloud VM for about US$5 a month, a home server, a NAS):
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/compose.yaml

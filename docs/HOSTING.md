@@ -16,7 +16,7 @@ Two other services can be involved, and neither is needed to play:
 
 ## 1. Docker on a Linux machine
 
-Any Linux machine with Docker runs the server: about US$5 a month of cloud VM runs one for dozens of players. Host networking is required, so the lobby sees each player's real address: Docker Desktop on Windows and macOS can't provide that (section 2).
+Any Linux machine with Docker runs the server, x86-64 or 64-bit ARM: about US$5 a month of cloud VM runs one for dozens of players. Host networking is required, so the lobby sees each player's real address: Docker Desktop on Windows and macOS can't provide that (section 2).
 
 ### 1.1 A cloud VM (Vultr)
 
