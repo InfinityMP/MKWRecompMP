@@ -8,6 +8,8 @@
 #ifndef MKWMP_UI_PAGE_ONLINE_H
 #define MKWMP_UI_PAGE_ONLINE_H
 
+#include <stddef.h>
+
 #include "../seatd.h"   // SeatdSeat: the type only; nothing of seatd.c is called here
 
 // Registers the entries Status, Current Lobby, Previous Races and Voice of the page "online" (ui/pages.c made the
@@ -21,6 +23,9 @@ void mkwmp_online_seat(const SeatdSeat *seat);
 // The hacks that keep the game offline, in words (hacks.h hacks_refusal_text), for the Status entry's card. NULL or
 // "": none. Any thread.
 void mkwmp_online_hacks(const char *text);
+// For the Account page (ui/page_account.c): the hacks lock's text into hacks ("": none), and the seat's line (title,
+// text); its MKW_UI_TONE_*. game: the game's process (the start screen has no seat). Any thread.
+int mkwmp_online_lines(int game, char *hacks, size_t hcap, char *title, size_t tcap, char *text, size_t xcap);
 // The player picked Online Play in the game (backend_plugin.c, npln_on_online_click; the game's thread, returns at
 // once). online: the game is online now, as name (the gamertag): a toast "Playing as {name} on Infinity", and the
 // setup is fixed for this run (online/core.h). Not online and online play not set up (page_welcome.h

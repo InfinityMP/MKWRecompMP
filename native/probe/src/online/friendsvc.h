@@ -85,7 +85,7 @@ uint32_t friendsvc_rev(void);
 void friendsvc_counts(int *online, int *requests);      // for a badge
 int friendsvc_total(void);
 // The signed-in player's own Discord avatar URL from the last list ("" when not tied, or no list yet). Any thread.
-void friendsvc_my_avatar(char *out, size_t cap);                               // the friends in the list (0 before it is loaded)
+int friendsvc_my_avatar(char *out, size_t cap);   // 1 once the list came                               // the friends in the list (0 before it is loaded)
 // What the player asks for: 1 queued on the core's worker; 0 when another action runs or the core does not. How it
 // ended is the view's note.
 int friendsvc_act(int action, const char *name);

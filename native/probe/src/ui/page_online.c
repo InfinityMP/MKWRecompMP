@@ -126,35 +126,51 @@ void mkwmp_online_hacks(const char *text) {
     if (moved) ui_invalidate();
 }
 
-static void seat_card(const MkwUiBuilder *b, const SeatdSeat *seat, uint64_t at) {
-    const int game = b->host == MKW_UI_HOST_GAME;
-    MkwUiIcon icon = ui_icon("signal");
-    char title[120], text[300];
+// The seat's line: title, text and tone.
+static int seat_line(const SeatdSeat *seat, uint64_t at, int game, char *title, size_t tcap, char *text, size_t xcap) {
     int state = seat->state;
     int stale = (state == SEATD_SEAT_SEATED || state == SEATD_SEAT_QUEUED) && plat_ms() - at > SEAT_STALE_MS;
     if (!game) state = SEATD_SEAT_NONE;
     switch (stale ? -1 : state) {
     case SEATD_SEAT_SEATED:
-        if (seat->room_players > 0) snprintf(text, sizeof text, kOnline.seated_room, seat->room_players, seat->total);
-        else snprintf(text, sizeof text, kOnline.seated_text, seat->total);
-        b->card(b, "on.seat", kOnline.seated, text, &icon, MKW_UI_TONE_OK);
-        break;
+        snprintf(title, tcap, "%s", kOnline.seated);
+        if (seat->room_players > 0) snprintf(text, xcap, kOnline.seated_room, seat->room_players, seat->total);
+        else snprintf(text, xcap, kOnline.seated_text, seat->total);
+        return MKW_UI_TONE_OK;
     case SEATD_SEAT_QUEUED:
-        snprintf(title, sizeof title, kOnline.queued, seat->position);
-        snprintf(text, sizeof text, kOnline.queued_text, seat->total);
-        b->card(b, "on.seat", title, text, &icon, MKW_UI_TONE_INFO);
-        break;
+        snprintf(title, tcap, kOnline.queued, seat->position);
+        snprintf(text, xcap, kOnline.queued_text, seat->total);
+        return MKW_UI_TONE_INFO;
     case SEATD_SEAT_REFUSED:
-        b->card(b, "on.seat", kOnline.refused, refusal_text(seat), &icon, MKW_UI_TONE_ERROR);
-        break;
+        snprintf(title, tcap, "%s", kOnline.refused);
+        snprintf(text, xcap, "%s", refusal_text(seat));
+        return MKW_UI_TONE_ERROR;
     case SEATD_SEAT_UNAVAILABLE:
-        b->card(b, "on.seat", kOnline.unavailable, kOnline.unavailable_text, &icon, MKW_UI_TONE_WARN);
-        break;
+        snprintf(title, tcap, "%s", kOnline.unavailable);
+        snprintf(text, xcap, "%s", kOnline.unavailable_text);
+        return MKW_UI_TONE_WARN;
     default:
-        b->card(b, "on.seat", kOnline.seat_none, stale ? kOnline.seat_idle : game ? kOnline.seat_none_game : kOnline.seat_none_start,
-                &icon, MKW_UI_TONE_NORMAL);
-        break;
+        snprintf(title, tcap, "%s", kOnline.seat_none);
+        snprintf(text, xcap, "%s", stale ? kOnline.seat_idle : game ? kOnline.seat_none_game : kOnline.seat_none_start);
+        return MKW_UI_TONE_NORMAL;
     }
+}
+
+static void seat_card(const MkwUiBuilder *b, const SeatdSeat *seat, uint64_t at) {
+    MkwUiIcon icon = ui_icon("signal");
+    char title[120], text[300];
+    int tone = seat_line(seat, at, b->host == MKW_UI_HOST_GAME, title, sizeof title, text, sizeof text);
+    b->card(b, "on.seat", title, text, &icon, (uint32_t)tone);
+}
+
+int mkwmp_online_lines(int game, char *hacks, size_t hcap, char *title, size_t tcap, char *text, size_t xcap) {
+    SeatdSeat seat;
+    uint64_t at;
+    plat_lock_shared(&g_lock);
+    seat = S.seat, at = S.at;
+    snprintf(hacks, hcap, "%s", S.hacks);
+    plat_unlock_shared(&g_lock);
+    return seat_line(&seat, at, game, title, tcap, text, xcap);
 }
 
 static void build_status(const MkwUiBuilder *b, void *user) {

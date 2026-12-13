@@ -1,149 +1,170 @@
-// Options > Account and the Infinity Account overlay's frames: see page_account.h.
+// Options > Account: NPLN's Infinity Account page through the runtime's builder: see page_account.h.
 #include "page_account.h"
 
+#include "discord_avatar.h"
 #include "page_community.h"   // MKWMP_COMMUNITY_URL
-#include "page_profile.h"
+#include "page_online.h"      // mkwmp_online_lines: the seat and the hacks lock
 #include "ui.h"
 
 #include "../mkw_plugin.h"
+#include "../online/friendsvc.h"
 #include "../plat.h"
 #include "infinity/inf.h"
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 static const struct {
-    const char *nav, *title, *text, *open, *start_screen;
+    const char *nav, *play;
 } kAccountEn = {
     .nav = K("account.nav", "Account"),
-    .title = K("account.title", "Account"),
-    .text = K("account.text", "Your gamertag, Discord and the server you play on, in one place over the game."),
-    .open = K("account.open", "Open Account"),
-    .start_screen = K("account.start_screen", "The full Account screen opens in game. Your profile:"),
+    .play = K("account.play", "Go race!"),
 };
 MKWMP_STR_TABLE(kAccount, kAccountEn)
 #define kAccount (*kAccount_get_())
 
-static const MkwPluginApi *g_api;
-static uint32_t g_white;        // one white texel for the overlay's shapes
-static int32_t g_installed;     // the game's process with an overlay drawing
-static int (*g_show)(void);     // ingame_guest_show
-static int32_t g_skip_open;     // the overlay just closed: the menu showing this entry again does not reopen it
-// the present thread's
-static int g_was_open;
-static uint64_t g_pad_was;
+static const MkwPluginApi *g_api;   // the game's process: menu_open
 
-#define OV_HAS(o, f) ((o)->size >= offsetof(MkwOverlay, f) + sizeof((o)->f))
 #define API_HAS_C(a, f) ((a) && (a)->size >= offsetof(MkwPluginApi, f) + sizeof((a)->f) && (a)->f)
 
-static uint32_t pad_edges(const MkwOverlay *o, int first) {
-    uint64_t now = OV_HAS(o, pad) && o->pad ? o->pad->buttons : 0;
-    uint64_t down = first ? 0 : now & ~g_pad_was;   // the press that opened the overlay is not its first OK
-    g_pad_was = now;
-    uint32_t out = 0;
-    if (down & (1ull << MKW_PAD_UP)) out |= INF_PAD_UP;
-    if (down & (1ull << MKW_PAD_DOWN)) out |= INF_PAD_DOWN;
-    if (down & (1ull << MKW_PAD_LEFT)) out |= INF_PAD_LEFT;
-    if (down & (1ull << MKW_PAD_RIGHT)) out |= INF_PAD_RIGHT;
-    if (down & (1ull << MKW_PAD_A)) out |= INF_PAD_OK;
-    if (down & (1ull << MKW_PAD_B)) out |= INF_PAD_BACK;
-    return out;
+// The clipboard, as page_lobby.c's: the runtime's (MkwUiApi.clipboard_set) when it has one, else the system's, which the
+// mod reaches on Windows only.
+#ifdef _WIN32
+enum { OWN_CLIPBOARD = 1 };
+#else
+enum { OWN_CLIPBOARD = 0 };
+#endif
+enum { UI_CLIPBOARD_MAX = 4095 };
+static int runtime_clipboard(void) {
+    const MkwUiApi *ui = ui_api();
+    return ui && MKW_UI_HAS(ui, MkwUiApi, clipboard_set) && ui->clipboard_set;
+}
+static int ui_can_copy(void) { return OWN_CLIPBOARD || runtime_clipboard(); }
+static int ui_clipboard_set(const char *text) {
+    const MkwUiApi *ui = ui_api();
+    if (runtime_clipboard() && strlen(text) <= UI_CLIPBOARD_MAX && ui->clipboard_set(ui->ctx, text)) return 1;
+    return plat_clipboard_set(text);
 }
 
-// ingame.h's guest, on the present thread: -1 while the overlay is closed, else the capture it wants.
-int mkwmp_account_draw(const MkwOverlay *o) {
-    if (!inf_overlay_is_open()) {
-        if (g_was_open) plat_store(&g_skip_open, 1);
-        g_was_open = 0;
-        return -1;
+void mkwmp_account_set_api(const MkwPluginApi *api) { g_api = api; }
+
+// ---- what inf.c asks of npln's online/friends.h: MKWRecompMP's own service (online/friendsvc.c) answers. That header
+// is not included: its enums are friendsvc.h's too.
+int friends_me(char *avatar, size_t cap);
+void friends_wake(void);
+int friends_me(char *avatar, size_t cap) { return friendsvc_my_avatar(avatar, cap); }
+void friends_wake(void) { friendsvc_wake(); }
+
+// ---- InfUi from MkwUiBuilder (ctx is the builder)
+#define B ((const MkwUiBuilder *)ctx)
+
+static void u_heading(void *ctx, const char *text) {
+    if (MKW_UI_HAS(B, MkwUiBuilder, heading) && B->heading) B->heading(B, text);
+    else B->section(B, text);
+}
+static void u_section(void *ctx, const char *title) { B->section(B, title); }
+static void u_text(void *ctx, int tone, const char *text) { B->text(B, (uint32_t)tone, text); }
+static void u_busy(void *ctx, const char *text) { B->busy(B, text); }
+static void u_spacer(void *ctx, float height) { B->spacer(B, height); }
+static void u_disabled(void *ctx, int on) { B->disabled(B, on); }
+static int u_card(void *ctx, const char *id, const char *title, const char *text, int tone) {
+    return B->card(B, id, title, text, NULL, (uint32_t)tone);
+}
+static int u_field(void *ctx, const char *id, const char *label, const char *hint, char *buf, int cap, int kind) {
+    MkwUiTextRule rule = {.size = sizeof rule};
+    if (kind == INF_FIELD_NAME) rule.flags = MKW_INPUT_NAME, rule.min_chars = 3, rule.max_chars = 16;
+    else if (kind == INF_FIELD_PIN) rule.flags = MKW_INPUT_DIGITS | MKW_INPUT_PASSWORD, rule.min_chars = 6, rule.max_chars = 6;
+    if (MKW_UI_HAS(B, MkwUiBuilder, row_text2) && B->row_text2) return B->row_text2(B, id, label, hint, buf, cap, &rule);
+    return B->row_text(B, id, label, hint, buf, cap, rule.flags);
+}
+static int u_button(void *ctx, const char *id, const char *label, int style) { return B->button(B, id, label, (uint32_t)style); }
+static int u_row(void *ctx, const char *id, const char *label, const char *value) {
+    return B->row_action(B, id, label, value, NULL);
+}
+static int u_ask(void *ctx, const char *id, const char *title, const char *text, const char *yes, int style) {
+    const char *answers[1] = {yes};
+    const int r = B->ask(B, id, title, text, answers, 1, (uint32_t)style);
+    return r > 0 ? 1 : r;
+}
+static void u_list_begin(void *ctx, const char *id, const char *empty_text) { B->list_begin(B, id, empty_text); }
+static int u_list_item(void *ctx, const char *id, const char *title, const char *subtitle, const char *detail, int tone,
+                       const char *action) {
+    const char *actions[1] = {action};
+    if (MKW_UI_HAS(B, MkwUiBuilder, list_item2) && B->list_item2) {
+        MkwUiListItem it = {.size = sizeof it, .id = id, .title = title, .detail = detail, .subtitle = subtitle,
+                            .tone = (uint32_t)tone, .actions = action ? actions : NULL, .n_actions = action ? 1 : 0};
+        return B->list_item2(B, &it);
     }
-    const int first = !g_was_open;
-    g_was_open = 1;
-    InfFrame f;
-    memset(&f, 0, sizeof f);
-    f.width = o->width, f.height = o->height, f.scale = o->scale, f.line_height = o->line_height;
-    f.dt = OV_HAS(o, dt) && o->dt > 0 ? o->dt : 1.0f / 60;
-    f.rect = o->rect, f.text = o->text, f.text_size = o->text_size;
-    // InfDrawList has MkwDrawList's layout (overlay.h); through void (*)(void), the cast every compiler takes
-    if (OV_HAS(o, triangles) && o->triangles)
-        f.triangles = (void (*)(const InfDrawList *, int))(void (*)(void))o->triangles;
-    f.white_texture = g_white;
-    if (OV_HAS(o, event_size) && o->events) {   // InfInputEvent has MkwInputEvent's layout
-        f.events = (const InfInputEvent *)(const void *)o->events;
-        f.n_events = o->n_events, f.event_size = o->event_size;
+    return B->list_item(B, id, title, detail, NULL, 0, action ? actions : NULL, action ? 1 : 0);
+}
+static void u_list_end(void *ctx) { B->list_end(B); }
+static void u_steps(void *ctx, int step, int total, const char *text) {
+    if (!MKW_UI_HAS(B, MkwUiBuilder, progress) || !B->progress) {
+        B->text(B, MKW_UI_TONE_DIM, text);
+        return;
     }
-    f.pad = pad_edges(o, first);
-    InfAccountView v;
-    inf_view(&v);
-    inf_overlay_draw(&f, &v, inf_actions());
-    return MKW_CAPTURE_INPUT | (inf_overlay_wants_text() ? MKW_CAPTURE_TEXT : 0);
+    char of[32];
+    snprintf(of, sizeof of, TR("account.step_of", "%d of %d"), step, total);
+    B->progress(B, text, total > 0 ? (float)step / (float)total : 0.0f, of, MKW_UI_TONE_NORMAL);
 }
-
-void mkwmp_account_install(const MkwPluginApi *api, int (*show)(void)) {
-    g_api = api, g_show = show;
-    if (API_HAS_C(api, texture_create)) {
-        static const uint8_t white[4] = {255, 255, 255, 255};
-        g_white = api->texture_create(1, 1, white, 4, 0);
+static void u_image(void *ctx, uint32_t texture, float width, float height) { B->image(B, texture, width, height); }
+static void u_centered(void *ctx, int on) {
+    if (!MKW_UI_HAS(B, MkwUiBuilder, column) || !B->column) return;
+    if (!on) {
+        B->columns_end(B);
+        return;
     }
-    plat_store(&g_installed, 1);
+    B->column(B, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 1});
+    B->column(B, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 4, .align = MKW_UI_ALIGN_CENTER});
+    B->column(B, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 1});
+    B->column(B, &(MkwUiColumn){.size = sizeof(MkwUiColumn), .weight = 4, .align = MKW_UI_ALIGN_CENTER});
 }
-
-// ---- native mode: the runtime draws the mod's pages and ingame/ is not installed, so the overlay has a drawing of its
-// own (overlay_set takes one per plugin, and this is the only one then)
-static int32_t g_own_faulted;
-static int g_own_captured = -1;   // the present thread's: the capture flags given (-1: none)
-
-static void own_draw(const MkwOverlay *o, void *user) {
-    (void)user;
-    if (!o || plat_load(&g_own_faulted)) return;
-    const int want = mkwmp_account_draw(o);
-    if (want != g_own_captured && API_HAS_C(g_api, overlay_capture)) g_api->overlay_capture(own_draw, want < 0 ? 0 : want);
-    g_own_captured = want;
-    if (want < 0 && API_HAS_C(g_api, overlay_show)) g_api->overlay_show(own_draw, 0);   // closed: no frames until it opens
+static uint32_t u_avatar(void *ctx, const char *url) {
+    (void)ctx;
+    return discord_avatar_texture(url);
 }
-static void own_faulted(void *user) {
-    (void)user;
-    plat_store(&g_own_faulted, 1);
+static int u_copy(void *ctx, const char *text) {
+    (void)ctx;
+    return ui_clipboard_set(text);
 }
-static int own_show(void) {
-    if (plat_load(&g_own_faulted) || !API_HAS_C(g_api, overlay_show)) return 0;
-    g_api->overlay_show(own_draw, 1);
-    return 1;
+static void u_play(void *ctx) {   // the game: the menu closes, the player picks Online Play in the game's own menu
+    (void)ctx;
+    if (API_HAS_C(g_api, menu_open)) g_api->menu_open(0);
 }
-
-int mkwmp_account_install_own(const MkwPluginApi *api) {
-    if (!API_HAS_C(api, overlay_set) || !API_HAS_C(api, overlay_show) || !api->overlay_set(own_draw, NULL)) return 0;
-    if (API_HAS_C(api, overlay_on_fault)) api->overlay_on_fault(own_draw, own_faulted, NULL);
-    mkwmp_account_install(api, own_show);
-    return 1;
+static void u_alerts(const InfUi *ui) {
+    char hacks[400], title[120], text[300];
+    mkwmp_online_lines(((const MkwUiBuilder *)ui->ctx)->host == MKW_UI_HOST_GAME, hacks, sizeof hacks, title, sizeof title,
+                       text, sizeof text);
+    if (hacks[0]) ui->card(ui->ctx, "acc.hacks", TR("online.hacks", "Online play is off"), hacks, INF_TONE_ERROR);
 }
-
-int mkwmp_account_open(void) {
-    if (!plat_load(&g_installed)) return 0;
-    inf_open();
-    if (!g_show || !g_show()) {
-        inf_overlay_close();
-        return 0;
-    }
-    if (API_HAS_C(g_api, menu_open)) g_api->menu_open(0);   // the runtime's menu would be drawn over it, with the input
-    return 1;
+static void u_status(const InfUi *ui) {
+    const MkwUiBuilder *b = ui->ctx;
+    if (b->host != MKW_UI_HOST_GAME) return;   // the start screen has no seat
+    char hacks[400], title[120], text[300];
+    mkwmp_online_lines(1, hacks, sizeof hacks, title, sizeof title, text, sizeof text);
+    ui->row(ui->ctx, "acc.seat", title, text);
 }
+#undef B
 
 static void open_url(const char *url) { ui_open_url(url); }
 
 static void build_account(const MkwUiBuilder *b, void *user) {
+    (void)user;
     if (!ui_builder_ok(b)) return;
-    if (!plat_load(&g_installed)) {   // the start screen: the profile, as before
-        b->text(b, MKW_UI_TONE_DIM, kAccount.start_screen);
-        page_profile_build(b, user);
-        return;
-    }
-    b->section(b, kAccount.title);
-    b->text(b, MKW_UI_TONE_DIM, kAccount.text);
-    int open = b->button(b, "acc.open", kAccount.open, MKW_UI_BUTTON_PRIMARY);
-    if (b->opened && !__atomic_exchange_n(&g_skip_open, 0, __ATOMIC_SEQ_CST)) open = 1;   // choosing the entry opens it
-    if (open) mkwmp_account_open();
+    const int game = b->host == MKW_UI_HOST_GAME;
+    InfUi ui = {
+        .ctx = (void *)b, .opened = b->opened, .play_label = kAccount.play,
+        .heading = u_heading, .section = u_section, .text = u_text, .busy = u_busy, .spacer = u_spacer,
+        .disabled = u_disabled, .card = u_card, .field = u_field, .button = u_button, .row = u_row, .ask = u_ask,
+        .list_begin = u_list_begin, .list_item = u_list_item, .list_end = u_list_end,
+        .steps = u_steps, .image = u_image, .centered = NULL, .avatar = u_avatar, .copy = ui_can_copy() ? u_copy : NULL,
+        .play = game && API_HAS_C(g_api, menu_open) ? u_play : NULL,   // the start screen has no Play
+        .alerts = u_alerts, .status = u_status,
+    };
+    (void)u_centered;   // a centred column is narrow in the runtime's side panel: off until it looks right there
+    inf_page(&ui);
 }
 
 int mkwmp_account_register(int order) {
