@@ -1298,21 +1298,31 @@ fn one_lobby_fills_to_24_before_another_opens() {
     assert_eq!((c.lobbies, c.players, c.open, c.gathering), (2, 25, 1, 1), "only the 25th opens another");
 }
 
-/// 2026-12-13 (Alex): a newcomer joins the lobby during its race; the game tells it a race is on and seats it in the
-/// next one (native, as on Nextendo's servers). No search waits for a race to end.
+/// 2026-12-13 (Alex): a newcomer joined the lobby during its race (the game seats it in the next one), but live that
+/// broke the race for those racing (races with a mid-race disconnection: 18% -> 34%). Now a race takes newcomers only
+/// in its first seconds; a search later in it waits, its seat kept, and is seated when the race ends.
 #[test]
-fn a_search_during_a_race_joins_it_at_once() {
+fn a_search_during_a_race_is_seated_when_it_ends() {
     let w = World::new(Policy::default());
-    let (mut a, _b, ussids, session) = pair(&w, "Normal24");
-    start_race(&w, &mut a, &ussids, "k1");
+    let (mut a, b, ussids, session) = pair(&w, "Normal24");
+    let race = start_race(&w, &mut a, &ussids, "k1");
+    w.advance(1.0);
+    let mut e = sign_in(&w, &dev_ticket("Enzo"));
+    search(&w, &mut e, "Normal24");
+    assert_eq!(lobby_name(&mut e), session, "at the race's start: seated at once");
     w.advance(60.0);
     let (mut c, mut d) = (sign_in(&w, &dev_ticket("Caio")), sign_in(&w, &dev_ticket("Duda")));
     search(&w, &mut c, "Normal24");
     search(&w, &mut d, "Normal24");
     w.advance(1.0);
+    still_searching(&mut c);
+    still_searching(&mut d);
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1, "no second lobby for them");
+    finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], &race);
+    w.advance(1.0);
     assert_eq!((lobby_name(&mut c), lobby_name(&mut d)), (session.clone(), session));
     let n = w.core.counts()["Normal24"];
-    assert_eq!((n.lobbies, n.players), (1, 4));
+    assert_eq!((n.lobbies, n.players), (1, 5));
 }
 
 /// Between two races a newcomer is seated in the first seconds after the verdict (results), never during the vote and
@@ -1401,9 +1411,10 @@ fn the_last_seats_of_a_lobby_between_races_are_waited_for() {
 }
 
 /// Live 2026-12-10: the game opens the results of a knockout tour's six rounds at once, at its start: the whole tour is
-/// one match, and a newcomer joins it as a late join (the game seats it in the next tour), never a round's gap only.
+/// one match, never a round's gap only. A newcomer during the tour waits, its seat kept, for the tour's end (no late
+/// join past its first seconds since 2026-12-13).
 #[test]
-fn a_search_during_a_knockout_tour_joins_it_at_once() {
+fn a_search_during_a_knockout_tour_is_seated_when_it_ends() {
     let w = World::new(Policy::default());
     let (mut a, b, ussids, session) = pair(&w, "Survival24");
     let rounds: Vec<String> = (0..6).map(|r| start_race(&w, &mut a, &ussids, &format!("Surv_{r}"))).collect();
@@ -1412,6 +1423,12 @@ fn a_search_during_a_knockout_tour_joins_it_at_once() {
     w.advance(30.0);
     let mut c = sign_in(&w, &dev_ticket("Caio"));
     search(&w, &mut c, "Survival24");
+    w.advance(1.0);
+    still_searching(&mut c);
+    assert_eq!(w.core.counts()["Survival24"].lobbies, 1);
+    for r in &rounds[1..] {
+        finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], r);
+    }
     w.advance(1.0);
     assert_eq!(lobby_name(&mut c), session);
     assert_eq!(w.core.counts()["Survival24"].lobbies, 1);
