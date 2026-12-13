@@ -1,6 +1,6 @@
 # Hosting mkwmp
 
-An MKWRecompMP server runs the online services that MKW (under mkw-recomp) connects to, in place of the official ones. It is one program, `server`, with two parts, published as the Docker image `ghcr.io/infinitymp/mkwrecompmp-server` for every release. The way to run one is that image on any Linux machine: a small cloud VM, a home server, a NAS (section 1). `server host` runs both parts in one process (section 2); `server seat` and `server lobby` run them separately (sections 1 and 3):
+An MKWRecompMP server runs the online services that MKW (under mkw-recomp) connects to, in place of the official ones. It is one program, `server`, with two parts, published with every release in `mkwmp-server-<version>.zip` (signed, like the mod) and as the Docker image `ghcr.io/infinitymp/mkwrecompmp-server`. The simplest way to run one is that image on any Linux machine: a small cloud VM, a home server, a NAS (section 1); without Docker, the setup script installs it on a Linux VM under systemd (section 3.1). `server host` runs both parts in one process (section 2); `server seat` and `server lobby` run them separately (sections 1 and 3):
 
 | Part | What it does | Reached by | Ports |
 | --- | --- | --- | --- |
@@ -156,9 +156,9 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
 
 **Your players' data.** As the host you hold their gamertags, PIN hashes, friends and reports, and your logs can hold their IP addresses. The server's default [privacy policy](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/rust/identity/src/privacy-default.md) is a starting point for your own: tell your players what you keep and for how long. Unused gamertags are deleted after `[registry] expire_days` (30). Backups you make hold the same data.
 
-### 1.7 From the old setup script
+### 1.7 From the setup script
 
-Up to 2.0.6 a VM could be set up with `deploy-mkwmp-server.sh`, which installed the program in `/opt/mkwmp` and kept everything in `/var/lib/mkwmp`. To move that server to the image, with its gamertags, keys and place in the server list:
+A VM set up with `deploy-mkwmp-server.sh` (3.1) has the program in `/opt/mkwmp` and everything else in `/var/lib/mkwmp`. The script keeps working; to move that server to the image instead, with its gamertags, keys and place in the server list:
 
 1. Stop the old services: `systemctl disable --now mkwmp-seat mkwmp-lobby`, and `systemctl disable --now caddy` if you used `--domain`.
 2. Install Docker and get `compose.yaml` and `.env` as in 1.2. Fill `.env` from `/var/lib/mkwmp/deploy.env`: `LAST_PUBLIC_IP` → `MKWMP_PUBLIC_IP`, `LAST_NAME` → `MKWMP_NAME`, `LAST_CAPACITY` → `MKWMP_CAPACITY`, `LAST_REGION` → `MKWMP_REGION`, `LAST_DOMAIN` → `MKWMP_DOMAIN`, `LAST_BEHOLDER` → `MKWMP_BEHOLDER`, `LAST_ANNOUNCE=yes` → `MKWMP_ANNOUNCE=true`.
@@ -184,7 +184,7 @@ Up to 2.0.6 a VM could be set up with `deploy-mkwmp-server.sh`, which installed 
 
 ## 2. On your PC, without Docker: `server host`
 
-Docker Desktop on Windows and macOS can't run the server: even with host networking on, every connection reaches the container from `127.0.0.1` (measured on Windows, TCP and UDP), so the lobby can't tell players apart. On a PC, run the program itself: `server.exe` on Windows, `server` on Linux. Releases no longer ship it (the last was `mkwmp-server-2.0.6.zip`): build it as in the README's "Build it yourself". Put it in a folder of its own and run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
+Docker Desktop on Windows and macOS can't run the server: even with host networking on, every connection reaches the container from `127.0.0.1` (measured on Windows, TCP and UDP), so the lobby can't tell players apart. On a PC, run the program itself: download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest), which holds `server.exe` (Windows), `server` (Linux x86-64) and `server-aarch64` (Linux aarch64), or build it as in the README's "Build it yourself". Put it in a folder of its own and run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
 
 1. **First run:** it asks for the IPv4 address players reach this machine at.
    - **Friends over the internet:** your public IP. Also forward the ports below on your router to this PC.
@@ -201,7 +201,77 @@ Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 
 A server run this way is not in the public server list: give your players its address. `server host` writes `server.toml` again on every start, so a section you add to it by hand (`[announce]`, `[privacy]`) is lost. For a listed server, use section 1 or 3.
 
-## 3. A Linux VM with systemd, by hand
+## 3. A Linux VM with systemd
+
+### 3.1 In one command: the setup script
+
+On Ubuntu 22.04+ or Debian 12+ (x86-64 or aarch64), with the ports from 1.1 open in the cloud firewall (1.1 also shows how to make a VM), the script installs the release's server under systemd, without Docker. Log in and run it as root:
+
+    ssh root@<public IPv4>
+    curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash
+
+It asks for the server name and region, then:
+
+1. downloads the server (`mkwmp-server-<version>.zip`, which holds `server` for Linux x86-64, `server-aarch64` for Linux aarch64, and `server.exe` for Windows) from the latest release and checks it against the release's `SHA256SUMS`, whose Ed25519 signature must verify with the MKWRecompMP release key pinned in the script (it stops otherwise);
+2. creates the `mkwmp` user and `/var/lib/mkwmp` (keys, `registry.db`, `server.toml`, `privacy.md`);
+3. installs two services, `mkwmp-seat` (the mod) and `mkwmp-lobby` (the game), and keeps their logs 7 days;
+4. opens the ports from 1.1 in ufw (SSH stays open);
+5. lists your server in the public server directory (`https://beholder.anarqz.dev`), so it shows in the mod's server list (Options › Account › Advanced);
+6. checks that `/ping` answers from outside and that the directory lists it.
+
+At the end it prints the address players use: `http://<public IPv4>:7000`.
+
+Without questions (all optional):
+
+    curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- \
+      --name "Friday kart" --region eu-west --capacity 24 --yes
+
+| Option | |
+| --- | --- |
+| `--name` | the name in the mod's server list: up to 32 letters, digits, spaces and `_ . -` |
+| `--region` | a short tag for the server list, e.g. `sa-east`, `us-east`, `eu-west` |
+| `--capacity` | players seated at once (default 50); the rest wait in a queue |
+| `--public-ip` | the address players reach the VM at, if it isn't the VM's own (behind NAT) |
+| `--domain` | HTTPS with Caddy (below) |
+| `--privacy-file` | your own privacy policy (Markdown) |
+| `--no-announce` | stay out of the public server list (players type your address) |
+| `--version` | a given release, e.g. `v1.3.1` |
+| `--no-firewall` | leave ufw alone |
+| `--uninstall` | remove the services, the program and the ufw rules; keeps `/var/lib/mkwmp` (`--purge` deletes it too) |
+
+**Your privacy policy.** Players see `/var/lib/mkwmp/privacy.md` in the mod and accept it. The script writes a template the first time: edit it so it's true for your server (who you are, how to reach you, how long you keep logs), then `systemctl restart mkwmp-seat`. Every edit is a new version, and players are asked to accept it again.
+
+**A domain and HTTPS** (optional, recommended).
+
+Over plain `http://`, PINs travel unencrypted. With a domain:
+
+1. Create a DNS **A** record, e.g. `mkw.example.net` → the VM's public IPv4. If your DNS is at Cloudflare, make it **DNS only** (grey cloud) at first, so the certificate can be issued.
+2. In the cloud firewall, open TCP 80 and 443 (and you can close 7000).
+3. Run the script again with `--domain mkw.example.net`. It installs Caddy, which gets and renews a Let's Encrypt certificate, binds the seat API to the VM only, and lists `https://mkw.example.net` in the directory.
+
+Players then use `https://mkw.example.net`. The game's own ports (8905, 8906 and the UDP ones) keep going straight to the VM's IP: they don't use the domain.
+
+**Updates, backups, logs.**
+
+- **Update:** run the script again (no options needed: it remembers them in `/var/lib/mkwmp/deploy.env`). It installs the latest release and keeps gamertags, friends and keys. Restarting the lobby doesn't end running games.
+- **Backup:** `/var/lib/mkwmp` is everything. `registry.db` holds gamertags, PIN hashes and friends; `vr.db` (the lobby's) every player's VR; `keys/` is your server's identity (the ticket key, the lobby's certificate, the directory key). For a consistent copy: `systemctl stop mkwmp-seat && tar czf mkwmp-backup.tgz -C /var/lib mkwmp && systemctl start mkwmp-seat`. Keep backups private, and delete old ones: they hold your players' data. Your cloud provider may also offer automatic VM backups.
+- **Logs:** `journalctl -u mkwmp-seat -u mkwmp-lobby -f` (kept 7 days).
+- **Admin** (gamertags, reports): `sudo -u mkwmp /opt/mkwmp/bin/server admin list --config /var/lib/mkwmp/server.toml`, and the other `admin` commands in 1.6.
+
+**Troubleshooting.**
+
+| Symptom | Check |
+| --- | --- |
+| The script stops at "signature does NOT verify" | the download was altered or incomplete: run it again; don't install by hand |
+| `/ping did not answer from this VM` | the cloud firewall (TCP 7000, or 80/443 with a domain) isn't attached or lacks the rule; with `--domain`, the A record doesn't point at the VM yet |
+| Not listed in the directory | `journalctl -u mkwmp-seat \| grep announce`: `HTTP 400 ... endpoint` means a private address (use `--public-ip`), `connect` means outbound HTTPS is blocked |
+| The mod signs in, but the game stays offline or "can't connect" | TCP 8905/8906 closed in the cloud firewall; `systemctl status mkwmp-lobby` |
+| Players can't race or talk together | the UDP ports (3478, 49152–49407, 8907, 10025) closed in the cloud firewall |
+| Anything else | `journalctl -u mkwmp-seat -u mkwmp-lobby -n 200`, and open an issue with it (without PINs) |
+
+To move a server the script installed to the image later, see 1.7.
+
+### 3.2 By hand
 
 1. **Open the ports** listed above. Keep 7000 closed if a tunnel or proxy fronts it (step 7).
 2. **Create the user and folders:**
@@ -209,7 +279,7 @@ A server run this way is not in the public server list: give your players its ad
        useradd --system --home-dir /opt/mkwmp --shell /usr/sbin/nologin mkwmp
        install -d -o mkwmp -g mkwmp /opt/mkwmp/{bin,config,keys}
 
-3. **Build and install the binary.** Fetch the engine (`git submodule update --init`), then build a static Linux binary, for example with `cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl` (the binary is `rust/target/x86_64-unknown-linux-musl/release/server`), and copy it to `/opt/mkwmp/bin/server`.
+3. **Build and install the binary.** Fetch the engine (`git submodule update --init`), then build a static Linux binary, for example with `cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl` (or `--target aarch64-unknown-linux-musl` for ARM64, or `cargo build --release --manifest-path rust/Cargo.toml -p mkwmp` directly on an aarch64 host), and copy the resulting `server` binary to `/opt/mkwmp/bin/server`.
 4. **Create the keys.** The simplest way is `server host --init-only --data /opt/mkwmp/data --public-ip <IPv4>`. It writes the keys and a complete `server.toml` there, so you can skip to step 6 and point the units at that file. To create them by hand instead:
    - **Ticket signing key:** run `/opt/mkwmp/bin/server keygen k1`. Save line 2 as `/opt/mkwmp/keys/seat-ed25519.key`. Line 4 is the `public_keys` entry.
    - **Lobby token:** `openssl rand -hex 32 > /opt/mkwmp/keys/lobby-tokens.txt`.
