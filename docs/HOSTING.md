@@ -77,7 +77,7 @@ Install Docker with its Compose plugin ([Docker's guide](https://docs.docker.com
   - `registry.db`: gamertags, PIN hashes, friends and voice-chat and camera reports;
   - `vr.db`: every player's VR, per gamertag and mode (written by the lobby; the shipped `mkwmp-lobby-rs.service` sets `MKWMP_VR_DB=/var/lib/mkwmp/vr.db`, its only writable place under `ProtectSystem=strict`; without it, `server lobby <config>` keeps it next to its config. If the file cannot be opened the lobby logs `ERROR vr store: memory only` and the VR is lost at the next restart).
 
-  Later starts keep them, and write `server.toml` again from `.env`: what you add to it by hand is lost. Settings of your own (the `[table] key` ones in 1.6) go in `server.local.toml` in the volume, which every start merges into `server.toml`, its values first; copy it in as `privacy.md` (1.3).
+  Later starts keep them, and write `server.toml` again from `.env`: what you add to it by hand is lost. Settings of your own (the `[table] key` ones in 1.6) go in `server.local.toml` in the volume, which every start merges into `server.toml`, its values first; copy it into the volume the same way as `privacy.md` (1.3).
 - Open these ports in the firewall, and on a home router forward them to the machine: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 - Players add `http://<MKWMP_PUBLIC_IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed), register a gamertag on your server, and press PLAY.
 - Plain `http://` is fine on a LAN. On the internet, PINs and the lobby certificate would travel unencrypted, so use HTTPS (1.4).
