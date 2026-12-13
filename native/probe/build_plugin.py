@@ -70,8 +70,9 @@ NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c), Options > Account (NPLN's
 # shared page, its hero banner: ui/account_hero.c) and the account's lines for the other pages (ui/account_text.c)
 NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/inf_page.c", "online/policy.c", "ui/page_account.c", "ui/account_hero.c", "ui/account_text.c", "ui/discord_link.c"]
-# M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c) and Options > Servers
-NATIVE_UI = NATIVE_UI + ["online/servers.c", "ui/page_servers.c"]
+# M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c); its page is Options >
+# Account's Advanced part
+NATIVE_UI = NATIVE_UI + ["online/servers.c"]
 # what those sources call outside themselves, for the host tests that link them alone (the library has all of it):
 # the seat client and the target's HTTP
 NATIVE_UI_NEEDS = ["seatapi.c"]
@@ -429,9 +430,8 @@ def test_account(zig, windows, target, out_dir):
             server.kill()
 
 def test_servers(zig, windows, target, out_dir):
-    """tests/test_servers.c for the host (M2): the server list (online/servers.c) and Options > Servers
-    (ui/page_servers.c) against the fake "ui" extension and two fake beholders with fake servers on 127.0.0.1
-    (tests/fake_beholder.py: 7 servers 60 ms apart, and 60 at once)."""
+    """tests/test_servers.c for the host (M2): the server list (online/servers.c) against two fake beholders with
+    fake servers on 127.0.0.1 (tests/fake_beholder.py: 7 servers 60 ms apart, and 60 at once)."""
     import os
     import tempfile
     import time
@@ -439,7 +439,7 @@ def test_servers(zig, windows, target, out_dir):
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
     run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_servers.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [source(s) for s in SERVERS_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
+        + [source(s) for s in SERVERS_TEST + ["online/servers.c"] + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         fakes = []

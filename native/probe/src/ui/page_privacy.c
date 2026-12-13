@@ -13,7 +13,6 @@
 #include "../online/account.h"
 #include "../plat.h"
 #include "account_text.h"
-#include "page_servers.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,7 +34,7 @@ static const char *const kEn[S_COUNT] = {
     [S_FROM] = K("privacy.from", "The policy of {host}"),
     [S_VERSION] = K("privacy.version", "version {version}"),
     [S_LOADING] = K("privacy.loading", "Reading the policy of {host}..."),
-    [S_NO_SERVER] = K("privacy.no_server", "Choose a server first (Options > Servers): the policy is the server's."),
+    [S_NO_SERVER] = K("privacy.no_server", "Choose a server first (Options > Account): the policy is the server's."),
     [S_NO_POLICY] = K("privacy.no_policy", "{host} publishes no privacy policy of its own."),
     [S_UNREACHABLE] = K("privacy.unreachable", "The policy of {host} could not be read now."),
     [S_RETRY] = K("privacy.retry", "Try Again"),

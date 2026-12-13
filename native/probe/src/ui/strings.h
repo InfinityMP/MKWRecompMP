@@ -1,6 +1,6 @@
 // The mod's texts in the menu language, through mkw-recomp's catalogs for mods (mkw_ui.h, "Languages"). A text has a
 // stable key and its English wording, side by side in the source:
-//     K("servers.title", "Servers")                       in a page's table of texts
+//     K("account.nav", "Account")                         in a page's table of texts
 //     TR("about.running_game", "Running in the game.")    where a text is used inline
 // The translations are files, not code: <mod folder>/i18n/<lang>.json (native/probe/i18n/*.json, written by
 // tools/i18n/mod_catalog.py from the launcher's catalogs and from native/probe/i18n/src/). The runtime picks the text

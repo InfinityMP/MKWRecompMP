@@ -175,7 +175,7 @@ int main(int argc, char **argv) {
     assert(strstr(g_text, "section \"About\"\n") && strstr(g_text, "Running in the start screen."));
     snprintf(about_en, sizeof about_en, "%s", g_text);
     int regs = fake_ui_dump(dump_en, sizeof dump_en);
-    assert(strstr(dump_en, "nav options/servers \"Servers\"") && strstr(dump_en, "nav online/lobby \"Current Lobby\""));
+    assert(strstr(dump_en, "nav options/privacy \"Privacy\"") && strstr(dump_en, "nav online/lobby \"Current Lobby\""));
     assert(strstr(dump_en, "page options sidebar \"MKWRecompMP\"") && strstr(dump_en, "tab online \"Online\""));
 
     fake_ui_set_language("pt-BR");
@@ -189,8 +189,8 @@ int main(int argc, char **argv) {
     // the titles the runtime draws: the language of now, with no registration made again
     assert(fake_ui_dump(g_dump, sizeof g_dump) == regs && strcmp(g_dump, dump_en));
     char want[300];
-    snprintf(want, sizeof want, "nav options/servers \"%s\"", in("pt-BR", "servers.title"));
-    assert(strstr(g_dump, want) && !strstr(g_dump, "nav options/servers \"Servers\""));
+    snprintf(want, sizeof want, "nav options/privacy \"%s\"", in("pt-BR", "privacy.nav"));
+    assert(strstr(g_dump, want) && !strstr(g_dump, "nav options/privacy \"Privacy\""));
     assert(strstr(g_dump, "nav online/lobby \"Sala atual\"") && strstr(g_dump, "nav options/about \"Sobre\""));
     snprintf(want, sizeof want, "page friends content \"%s\"", in("pt-BR", "friends.title"));
     assert(strstr(g_dump, want));

@@ -170,9 +170,9 @@ static void test_pure(void) {
         {403, "HTTP_403", ACCOUNT_OP_DELETE, ACCOUNT_E_PIN_WRONG, "Wrong PIN for this gamertag"},   // a gateway's own 403
         {403, "HTTP_403", ACCOUNT_OP_REGISTER, ACCOUNT_E_REFUSED, "The server refused: the server's words"},
         {0, "OFFLINE", ACCOUNT_OP_REGISTER, ACCOUNT_E_UNREACHABLE, "Server unreachable: retry"},
-        {0, "BAD_ANSWER", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
-        {200, "", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
-        {302, "", ACCOUNT_OP_CHECK, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
+        {0, "BAD_ANSWER", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Account)."},
+        {200, "", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Account)."},
+        {302, "", ACCOUNT_OP_CHECK, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Account)."},
     };
     char line[400];
     for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
@@ -334,7 +334,7 @@ static void test_flow(void) {
 
     // no server chosen: no server is asked
     assert(done(account_register("Nia_1")) == ACCOUNT_E_NO_SERVER);
-    EXPECT_TEXT(said(), "Choose a server first (Options > Servers).");
+    EXPECT_TEXT(said(), "Choose a server first (Options > Account).");
     assert(setting_none("pin_name") && setting_none("pin"));
 
     // the servers page chooses one
@@ -393,7 +393,7 @@ static void test_flow(void) {
         {"T_broken", ACCOUNT_E_SERVER, "The server is in trouble right now: try again later."},
         {"T_refused", ACCOUNT_E_REFUSED, "The server refused: request invalid"},
         {"T_inuse", ACCOUNT_E_NAME_IN_USE, "This gamertag is online from somewhere else right now."},
-        {"T_garbage", ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
+        {"T_garbage", ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Account)."},
     };
     for (size_t i = 0; i < sizeof refusals / sizeof refusals[0]; i++) {
         int result = done(account_register(refusals[i].name));

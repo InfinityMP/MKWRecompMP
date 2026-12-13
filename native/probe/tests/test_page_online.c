@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
            fake_ui_has(MKW_UI_NAV_ITEM, "online/friends") && fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice"));
     ready();
-    expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Servers.\" icon=globe warn\n");
+    expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Account.\" icon=globe warn\n");
     // the one-time cleanup on the core's worker: the provider's settings go, play_on is Infinity's
     for (int i = 0; i < 5000 && !fake_ui_setting_is("play_on", "mkwmp"); i++) plat_sleep_ms(2);
     assert(fake_ui_setting_is("play_on", "mkwmp") && fake_ui_setting_is("nx_pid", ""));
@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
     fake_ui_setting("play_on", "mkwmp");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     ready();
-    expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Servers.\" icon=globe warn\n");
+    expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Account.\" icon=globe warn\n");
     fake_ui_setting("server", server);
     online_core_reload();
     snprintf(want, sizeof want, "card on.network \"%s\" \"No gamertag yet. Register one in Mods > MKWRecompMP > Options > Account.\" icon=globe warn\n", g_host);

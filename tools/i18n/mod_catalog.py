@@ -2,8 +2,8 @@
 """The mod's catalogs: native/probe/i18n/<lang>.json, which mkw-recomp reads from mods/mkwmp/i18n/ (mkw_ui.h,
 "Languages") and build_plugin.py --package copies there.
 
-A text of the mod has a stable key and its English wording, side by side in the C source: K("servers.title",
-"Servers") in a page's table, TR("about.reading", "Reading...") inline (native/probe/src/ui/strings.h). The English
+A text of the mod has a stable key and its English wording, side by side in the C source: K("account.nav",
+"Account") in a page's table, TR("about.reading", "Reading...") inline (native/probe/src/ui/strings.h). The English
 wording is what the mod shows when the runtime has no text for the key. This script reads the keys out of the sources
 and writes one catalog per language:
 

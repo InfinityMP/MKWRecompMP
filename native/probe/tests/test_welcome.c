@@ -169,7 +169,7 @@ static void test_mkwmp_first_run(void) {
     char host[64];
     snprintf(host, sizeof host, "%s", g_seat + 7);
     char want[512];
-    snprintf(want, sizeof want, "card wl.server \"%s\" \"You play on %s. More servers are in Options > Servers.\" icon=globe ok\n", host, host);
+    snprintf(want, sizeof want, "card wl.server \"%s\" \"You play on %s. More servers are in Options > Account.\" icon=globe ok\n", host, host);
     EXPECT_HAS(want);
     EXPECT_HAS("section \"Your gamertag\"\n");
     EXPECT_NOT("section \"Before you play online\"\n");   // the consent waits for the gamertag
@@ -409,7 +409,7 @@ static void test_set_up_before(void) {
     start(MKW_UI_HOST_LAUNCHER, "mkwmp");
     begin();
     options_privacy(1);
-    EXPECT_HAS("text warn \"Choose a server first (Options > Servers): the policy is the server's.\"\n");
+    EXPECT_HAS("text warn \"Choose a server first (Options > Account): the policy is the server's.\"\n");
     mkwmp_ui_stop();
     printf("welcome: set up before, the game's process, no documents, no policy, no answer, no server\n");
 }
