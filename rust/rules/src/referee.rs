@@ -14,6 +14,12 @@
 //!   player has reported. Then status 1 + `ratings` {"<ussid>": number}. Finalizing on the first
 //!   complete report breaks a slower device still a second from its own end (0x9b928162).
 //! - A complete order whose remaining reporters are gone is finalized after [`GRACE_SECS`].
+//! - No result waits on lists that never come (live 2026-12-13, race 225285611: every device listed only the first
+//!   four of 14): once the order stops moving for [`idle_secs`], the result is final with the order so far and every
+//!   unlisted player placed last. The clock starts at the first listed player, never at an empty report.
+//! - Only the match's own players count: the request's `users` / `ussid_map` (else the lobby's members then). A seat
+//!   that joined during the match (late joins) is not one of them: its report is ignored (no vote, not a reporter) and
+//!   its leaving retires nobody.
 //! - A player who leaves the lobby mid-match is retired: no report is expected from them and
 //!   their player index is placed after every finisher.
 //! - The final `ratings` are every player's raw rating ([`crate::vr`]). A match of a public lobby whose request says
@@ -34,6 +40,17 @@ pub const RESULT: &str = "docs/@@RefereeResult/";
 pub const REPORT: &str = "docs/@@RefereeReport/";
 /// Seconds a complete result waits for the remaining players' reports.
 pub const GRACE_SECS: f64 = 10.0;
+/// Seconds a race's order may stand still before its result is final anyway. Finishers of a race come seconds apart;
+/// one a minute behind the last listed is placed last, which is where they finished.
+pub const IDLE_SECS_RACE: f64 = 60.0;
+/// The same for battle and knockout (and a request naming no mode): their eliminations come a section or a round
+/// apart, so a minute of quiet is no end there.
+pub const IDLE_SECS_OTHER: f64 = 150.0;
+
+/// How long `m`'s order may stand still before the result is final with what it has.
+fn idle_secs(m: &Match) -> f64 {
+    if m.scope == Some("normal") { IDLE_SECS_RACE } else { IDLE_SECS_OTHER }
+}
 
 #[derive(Debug)]
 struct Match {
@@ -55,6 +72,8 @@ struct Match {
     /// ussids that left mid-match.
     retired: BTreeSet<u32>,
     complete_at: Option<f64>,
+    /// When the order last changed (none while nobody is listed): the idle deadline counts from here.
+    moved_at: Option<f64>,
     final_: bool,
     create_time: u64,
     /// The request's `mode`, when it names a rating scope.
@@ -70,6 +89,22 @@ impl Match {
         let mut out: Vec<i64> = self.retired.iter().filter_map(|u| self.index_of.get(u).copied()).collect();
         out.sort_unstable();
         out.retain(|i| !self.order.contains(i));
+        out
+    }
+
+    /// The final result's tail: the retired players, then the players still here whom no list named (a result made
+    /// final by the idle deadline), each by index.
+    fn unplaced_indices(&self) -> Vec<i64> {
+        let mut out = self.retired_indices();
+        let mut unlisted: Vec<i64> = self
+            .index_of
+            .iter()
+            .filter(|(u, i)| !self.retired.contains(u) && !self.order.contains(i))
+            .map(|(_, &i)| i)
+            .collect();
+        unlisted.sort_unstable();
+        unlisted.dedup();
+        out.extend(unlisted.into_iter().filter(|i| !out.contains(i)).collect::<Vec<_>>());
         out
     }
 
@@ -135,7 +170,7 @@ impl Match {
     fn document(&self, name: &str, now: u64, session_count: bool) -> Document {
         let mut order = self.order.clone();
         if self.final_ {
-            order.extend(self.retired_indices());
+            order.extend(self.unplaced_indices());
         }
         let mut fields = Fields::new()
             .with("request_id", Value::str(&self.key))
@@ -286,6 +321,7 @@ impl Referee {
             index_of,
             retired: BTreeSet::new(),
             complete_at: None,
+            moved_at: None,
             final_: false,
             create_time: now,
             scope: fields.get("mode").and_then(Value::as_str).and_then(|m| vr::SCOPES.iter().copied().find(|s| *s == m)),
@@ -304,6 +340,9 @@ impl Referee {
         let name = format!("{RESULT}{uuid}");
         let m = self.matches.get_mut(&name).filter(|m| !m.final_)?;
         let Ok(u) = ussid.parse::<u32>() else { return None };
+        if !m.players.contains(&u) {
+            return None;   // joined after the match started: not one of its players
+        }
         let mut list: Vec<i64> = Vec::new();
         for index in fields.get("result").map(Value::int_list).unwrap_or_default() {
             if (0..m.total as i64).contains(&index) && !list.contains(&index) {
@@ -316,10 +355,12 @@ impl Referee {
             entry.1 = list;   // cumulative: the longest list a device sent is its latest
         }
         m.reporters.insert(u);
-        m.players.insert(u);
         let (order, contested) = consensus(&m.reports);
         if contested && !m.contested {
             eprintln!("referee: match {}: reports disagree, split pairs are ties ({})", m.key, m.reports_line());
+        }
+        if order != m.order {
+            m.moved_at = Some(mono);
         }
         (m.order, m.contested) = (order, contested);
         Self::settle(m, mono);
@@ -350,12 +391,21 @@ impl Referee {
         out
     }
 
-    /// Finalize complete results whose grace has passed.
+    /// Finalize complete results whose grace has passed, and results whose order stood still past [`idle_secs`].
     pub fn tick(&mut self, now: u64, mono: f64) -> Vec<Verdict> {
         let session_count = self.session_count;
         let mut out = Vec::new();
         for (name, m) in &mut self.matches {
-            if !m.final_ && m.complete_at.is_some_and(|t| mono - t >= GRACE_SECS) {
+            if m.final_ {
+                continue;
+            }
+            let graced = m.complete_at.is_some_and(|t| mono - t >= GRACE_SECS);
+            let idle = m.moved_at.is_some_and(|t| mono - t >= idle_secs(m));
+            if idle && !graced {
+                eprintln!("referee: match {}: the order stood still {} s, final with {} of {} listed ({})",
+                          m.key, idle_secs(m), m.order.len(), m.total, m.reports_line());
+            }
+            if graced || idle {
                 m.final_ = true;
                 m.conclude(self.store.as_deref(), self.rated, now);
                 out.push(Verdict { doc: m.document(name, now, session_count), opened: false, final_: true });
@@ -583,6 +633,82 @@ mod tests {
         assert!(rating(&got, "10") > vr::START);
         let (r5, r11) = (rating(&got, "60"), rating(&got, "120"));
         assert!((r5 - r11).abs() < 1e-9, "{r5} {r11}");
+    }
+
+    /// Live 2026-12-13, race 225285611 (2.0.7): 14 racers, every device listing only the first few finishers, and six
+    /// seats that joined during the race reporting and then leaving. The joiners neither vote nor close the match; the
+    /// idle deadline does, 60 s after the order last moved, with the unlisted racers placed last.
+    #[test]
+    fn late_joiners_are_ignored_and_short_lists_end_at_the_idle_deadline() {
+        let store = Arc::new(Store::memory());
+        let map: Vec<(i64, i64)> = (0..14).map(|i| (i, i + 1)).collect();   // ussids 1..=14 at index 0..=13
+        for (i, u) in &map {
+            store.note_member(*u as u32, &format!("racer{i}"));
+        }
+        let mut r = Referee::new("lobby-8a153a60");
+        r.rated = true;
+        r.store = Some(store.clone());
+        let req = request(14, &map).with("mode", Value::str("normal")).with("rating_enabled", Value::Bool(true));
+        let members: Vec<u32> = (1..=14).collect();
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &members, 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        let at = |t: f64| (t as u64, t);
+        // racers list the first finishers only
+        for (u, list, t) in [(3u32, &[9i64, 7][..], 100.0), (9, &[9, 7][..], 101.0), (12, &[9, 7, 8][..], 102.0)] {
+            let (now, mono) = at(t);
+            let v = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(list), &[], now, mono).unwrap();
+            assert_eq!(status(&v), 0);
+        }
+        // six joiners (ussids 19..=24, in no ussid_map) report a longer list: ignored, no vote for index 4
+        for u in 19..=24u32 {
+            let (now, mono) = at(103.0);
+            assert!(r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[9, 7, 8, 4]), &[], now, mono).is_none(), "{u}");
+        }
+        // ...then leave in a burst: nobody of the match is retired, nothing is published, the match stays open
+        for u in 19..=24u32 {
+            assert!(r.retire(u, 140, 140.0).is_empty(), "{u}");
+        }
+        assert!(r.in_event());
+        // a racer who leaves still retires (index 13, ussid 14)
+        let v = r.retire(14, 150, 150.0);
+        assert_eq!((v.len(), status(&v[0])), (1, 0));
+        // the order last moved at 102 (racer 12's list added index 8): open until 162
+        assert!(r.tick(161, 161.9).is_empty());
+        let v = r.tick(162, 162.0);
+        assert_eq!((v.len(), status(&v[0])), (1, 1));
+        assert!(!r.in_event());
+        let order = v[0].doc.fields.get("result").map(Value::int_list).unwrap();
+        assert_eq!(order, vec![9, 7, 8, 13, 0, 1, 2, 3, 4, 5, 6, 10, 11, 12], "listed, the one who left, then the unlisted by index");
+        let ratings = v[0].doc.fields.get("ratings").and_then(Value::entries).unwrap();
+        assert_eq!(ratings.0.len(), 14, "only the racers are rated: {ratings:?}");
+        assert!(ratings.get("19").is_none());
+        assert!(rating(ratings, "10") > vr::START, "index 9 won");
+        assert!(rating(ratings, "5") < vr::START, "index 4, listed only by joiners, is not placed by them");
+        // final: later reports and leavers change nothing
+        assert!(r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[9, 7, 8, 0]), &[], 170, 170.0).is_none());
+        assert!(r.tick(300, 300.0).is_empty());
+    }
+
+    /// The idle clock starts at the first listed player: empty reports at the start never end a match, and every new
+    /// finisher pushes the deadline back. Knockout and battle wait longer.
+    #[test]
+    fn the_idle_deadline_counts_from_the_last_move_of_the_order() {
+        for (mode, idle) in [("normal", IDLE_SECS_RACE), ("survival", IDLE_SECS_OTHER), ("battle", IDLE_SECS_OTHER)] {
+            let mut r = Referee::new("lobby-i");
+            let req = request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str(mode));
+            let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
+            let id = id.rsplit('/').next().unwrap().to_owned();
+            r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[]), &[], 1, 1.0).unwrap();
+            assert!(r.tick(500, 500.0).is_empty(), "{mode}: nobody listed yet");
+            r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[2]), &[], 600, 600.0).unwrap();
+            r.on_write(&format!("{REPORT}{id}/User/3"), &report(&[2, 0]), &[], 630, 630.0).unwrap();
+            // the same list again moves nothing
+            r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[2, 0]), &[], 650, 650.0).unwrap();
+            assert!(r.tick(629, 630.0 + idle - 0.5).is_empty(), "{mode}");
+            let v = r.tick(700, 630.0 + idle);
+            assert_eq!(status(&v[0]), 1, "{mode}");
+            assert_eq!(v[0].doc.fields.get("result").map(Value::int_list).unwrap(), vec![2, 0, 1], "{mode}");
+        }
     }
 
     #[test]
