@@ -70,7 +70,7 @@ VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c), Options > Account (NPLN's
 # shared page, its hero banner: ui/account_hero.c) and the account's lines for the other pages (ui/account_text.c)
-NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/inf_page.c", "online/policy.c", "ui/page_account.c", "ui/account_hero.c", "ui/account_text.c", "ui/discord_link.c"]
+NATIVE_UI = NATIVE_UI + ["online/account.c", "online/store.c", "infinity/inf.c", "infinity/inf_page.c", "online/policy.c", "online/signin.c", "infinity/inf_qr.c", "third_party/qrcodegen.c", "ui/page_account.c", "ui/account_hero.c", "ui/account_text.c", "ui/discord_link.c"]
 # M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c); its page is Options >
 # Account's Advanced part
 NATIVE_UI = NATIVE_UI + ["online/servers.c"]

@@ -2,6 +2,7 @@
 #include "page_account.h"
 
 #include "account_hero.h"
+#include "canvas.h"
 #include "discord_avatar.h"
 #include "page_community.h"   // MKWMP_COMMUNITY_URL
 #include "page_online.h"      // mkwmp_online_lines: the seat and the hacks lock
@@ -82,8 +83,10 @@ static int u_field(void *ctx, const char *id, const char *label, const char *hin
     return B->row_text(B, id, label, hint, buf, cap, rule.flags);
 }
 static int u_button(void *ctx, const char *id, const char *label, int style) {
-    // QUIET (a way aside): the runtime has no smaller button, so a normal one
-    if (style != INF_BUTTON_PRIMARY && style != INF_BUTTON_DANGER) style = INF_BUTTON_NORMAL;
+    // DISCORD ("Sign in with Discord"): the runtime has no colour of its own for a button, so the primary one; QUIET (a
+    // way aside): it has no smaller button, so a normal one
+    if (style == INF_BUTTON_DISCORD) style = INF_BUTTON_PRIMARY;
+    else if (style != INF_BUTTON_PRIMARY && style != INF_BUTTON_DANGER) style = INF_BUTTON_NORMAL;
     return B->button(B, id, label, (uint32_t)style);
 }
 static int u_row(void *ctx, const char *id, const char *label, const char *value) {
@@ -150,6 +153,44 @@ static void u_privacy_notes(const InfUi *ui) {
     ui->text(ui->ctx, INF_TONE_DIM, TR("privacy.p4", "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. "
                                                     "They are never sent to any server."));
 }
+// The QR code of the sign-in page (for a phone): dark modules on white with a 4-module quiet zone, on a canvas. The
+// modules are copied for the canvas's draw (UI thread); each row's runs of dark modules are one rectangle.
+enum { QR_MAX = 177, QR_QUADS = 12000 };
+static uint8_t g_qr[QR_MAX * QR_MAX];
+static int g_qr_size;
+static void draw_qr(const MkwUiCanvas *c, void *user) {
+    (void)user;
+    static MkwDrawVert vtx[QR_QUADS * 4];
+    static uint16_t idx[QR_QUADS * 6];
+    static MkwDrawCmd cmd[4];
+    CanvasBatch b = {vtx, idx, cmd, QR_QUADS, 0, 0};
+    const int n = g_qr_size;
+    const float W = c->width, H = c->height, side = W < H ? W : H, clip[4] = {0, 0, W, H};
+    if (n <= 0 || side <= 0) return;
+    const uint32_t white = canvas_white();
+    const float m = side / (float)(n + 8), x0 = (W - side) / 2 + 4 * m, y0 = (H - side) / 2 + 4 * m;
+    canvas_quad(&b, white, (W - side) / 2, (H - side) / 2, (W + side) / 2, (H + side) / 2, 0, 0, 1, 1,
+                CANVAS_RGBA(255, 255, 255, 255), clip);
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n;) {
+            if (!g_qr[y * n + x]) {
+                x++;
+                continue;
+            }
+            int e = x;
+            while (e < n && g_qr[y * n + e]) e++;
+            canvas_quad(&b, white, x0 + (float)x * m, y0 + (float)y * m, x0 + (float)e * m, y0 + (float)(y + 1) * m, 0, 0, 1,
+                        1, CANVAS_RGBA(0, 0, 0, 255), clip);
+            x = e;
+        }
+    canvas_flush(c, &b);
+}
+static void u_qr(void *ctx, const uint8_t *modules, int size, float width) {
+    if (!modules || size <= 0 || size > QR_MAX) return;
+    memcpy(g_qr, modules, (size_t)size * (size_t)size);
+    g_qr_size = size;
+    B->canvas(B, "acc.qr", width, width, draw_qr, NULL);
+}
 static void u_image(void *ctx, uint32_t texture, float width, float height) { B->image(B, texture, width, height); }
 static void u_centered(void *ctx, int on) {
     if (!MKW_UI_HAS(B, MkwUiBuilder, column) || !B->column) return;
@@ -208,7 +249,7 @@ static void build_account(const MkwUiBuilder *b, void *user) {
         .steps = u_steps, .image = u_image, .centered = NULL, .avatar = u_avatar, .copy = ui_can_copy() ? u_copy : NULL,
         .play = game && API_HAS_C(g_api, menu_open) ? u_play : NULL,   // the start screen has no Play
         .alerts = u_alerts, .status = u_status, .hero = u_hero, .toggle = u_toggle, .privacy_notes = u_privacy_notes,
-        .document = has_documents(b) ? u_document : NULL,
+        .document = has_documents(b) ? u_document : NULL, .qr = u_qr,
     };
     (void)u_centered;   // a centred column is narrow in the runtime's side panel: off until it looks right there
     inf_page(&ui);

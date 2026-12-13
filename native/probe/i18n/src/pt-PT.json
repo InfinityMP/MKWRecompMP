@@ -255,7 +255,7 @@
  "welcome.in_game": "O jogo online configura-se a partir do ecrã inicial: o jogo não o pode mudar enquanto está em execução.",
  "welcome.intro": "O MKWRecompMP leva-te para o online: amigos, chat de voz e corridas com outros jogadores. Jogar offline funciona sem nada disto, e podes voltar a esta página a partir do ecrã inicial.",
  "welcome.later_text": "O jogo online fica desligado até isto estar concluído. O jogo offline nunca é afetado.",
- "welcome.name_section": "A tua gamertag",
+ "welcome.name_section": "O teu gamertag",
  "welcome.net_section": "Onde jogas online?",
  "welcome.pin_first": "Aponta primeiro o PIN.",
  "welcome.pin_new": "Aponta este PIN. É a única chave desta gamertag noutro dispositivo e só é mostrado agora: o servidor só guarda um hash dele.",
