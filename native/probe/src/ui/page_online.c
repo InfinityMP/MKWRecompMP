@@ -7,9 +7,9 @@
 
 #include "../online/account.h"
 #include "../online/core.h"
+#include "account_text.h"   // mkwmp_account_ready
 #include "discord_link.h"
 #include "page_community.h"
-#include "page_welcome.h"
 #include "../plat.h"
 
 #include <stdio.h>
@@ -245,13 +245,13 @@ void mkwmp_online_play_clicked(int online, const char *name) {
         mkwmp_community_invite_once();   // the first time: the Discord invitation (ui/page_community.c)
         return;
     }
-    if (mkwmp_welcome_ready()) {   // set up, but the server or the session did not answer: their notices say why
+    if (mkwmp_account_ready()) {   // set up, but the server or the session did not answer: their notices say why
         mkwmp_community_invite_once();   // the invitation goes with the click itself, whatever the server answered
         return;
     }
     ui_toast(MKW_UI_TONE_WARN, "setup-needed", TR("online.setup_first", "Set up online play first"),
              TR("online.setup_first_text", "Choose your server and your account here, then pick Online Play again."));
-    // the overlay opens on the tab Online (ui/pages.c registers it with the page "online"), the setup over it
+    // the overlay opens on the tab Online (ui/pages.c registers it with the page "online"), Options > Account over it
     ui_open("online");
-    ui_open("welcome");
+    ui_open("options");
 }

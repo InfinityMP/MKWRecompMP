@@ -2,6 +2,7 @@
 #include "page_account.h"
 
 #include "account_hero.h"
+#include "account_text.h"     // mkwmp_account_ready
 #include "canvas.h"
 #include "discord_avatar.h"
 #include "page_community.h"   // MKWMP_COMMUNITY_URL
@@ -9,6 +10,7 @@
 #include "ui.h"
 
 #include "../mkw_plugin.h"
+#include "../online/core.h"   // online_core_on_change
 #include "../online/friendsvc.h"
 #include "../online/voicedev.h"   // voicedev_mutes_forget: the players a deleted gamertag muted go with it
 #include "../plat.h"
@@ -20,10 +22,12 @@
 #include <string.h>
 
 static const struct {
-    const char *nav, *play;
+    const char *nav, *play, *setup_card, *setup_card_text;
 } kAccountEn = {
     .nav = K("account.nav", "Account"),
     .play = K("account.play", "Go race!"),
+    .setup_card = K("account.setup_card", "Set up online play"),
+    .setup_card_text = K("account.setup_card_text", "Pick a server and register a gamertag. Offline play works without it."),
 };
 MKWMP_STR_TABLE(kAccount, kAccountEn)
 #define kAccount (*kAccount_get_())
@@ -255,11 +259,44 @@ static void build_account(const MkwUiBuilder *b, void *user) {
     inf_page(&ui);
 }
 
-int mkwmp_account_register(int order) {
+// ---- the start screen's welcome step and the home card, while the player is not set up (mkwmp_account_ready). Both
+// open "options", which opens on Account (pages.c's start_entry), where the shared page shows its own welcome.
+static PlatLock g_setup_lock = PLAT_LOCK_INIT;
+static int g_setup_last = -1;   // what the step and the card were last set to; -1: not yet
+static int g_setup_order;
+
+void mkwmp_account_setup_refresh(void) {
+    const MkwUiApi *ui = ui_api();
+    if (!ui) return;
+    const int ready = mkwmp_account_ready();
+    plat_lock(&g_setup_lock);
+    if (g_setup_last != ready) {
+        g_setup_last = ready;
+        if (MKW_UI_HAS(ui, MkwUiApi, welcome) && ui->welcome) {
+            MkwUiWelcome w = {.size = sizeof w, .flags = ready ? MKW_UI_WELCOME_DONE : 0, .id = "online", .page = "options",
+                              .order = 10};
+            ui->welcome(ui->ctx, &w);
+        }
+        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_CARD, .id = "online-setup", UI_TITLE(kAccountEn.setup_card),
+                                UI_SUBTITLE(kAccountEn.setup_card_text), .icon = ui_icon("globe"), .order = g_setup_order,
+                                .flags = ready ? MKW_UI_HIDDEN : 0, .tone = MKW_UI_TONE_WARN, .page = "options"});
+        ui_invalidate();
+    }
+    plat_unlock(&g_setup_lock);
+}
+
+int mkwmp_account_register(int order, int home_order) {
     g_doc_set = 0, g_doc_rev = 0;   // a new UI: the runtime holds no document of ours
     inf_start();
     inf_set_links(MKWMP_COMMUNITY_URL, NULL, open_url);
     inf_set_on_delete(voicedev_mutes_forget);   // posts a job that waits for the server's answer
-    return ui_nav((MkwUiNavItem){.page = "options", .id = "account", UI_LABEL(kAccountEn.nav), .icon = ui_icon("user"),
-                                 .order = order, .build = build_account});
+    const int ok = ui_nav((MkwUiNavItem){.page = "options", .id = "account", UI_LABEL(kAccountEn.nav), .icon = ui_icon("user"),
+                                         .order = order, .build = build_account});
+    plat_lock(&g_setup_lock);
+    g_setup_last = -1;   // the runtime dropped what was registered before
+    g_setup_order = home_order;
+    plat_unlock(&g_setup_lock);
+    online_core_on_change(mkwmp_account_setup_refresh);
+    mkwmp_account_setup_refresh();
+    return ok;
 }

@@ -89,14 +89,13 @@ The mod's pages live in mkw-recomp's **new** interface, which is off by default 
    **Settings › General › Interface** and choose **New (preview)**.
 2. Open **Mods** and make sure **MKWRecompMP** is on. mkw-recomp marks it as a mod with a native plugin (a program of its
    own): it is MKWRecompMP's, the same code the launcher shipped. Restart the game if mkw-recomp asks.
-3. The mod's welcome takes you through the rest, once:
-   - **Server**: **Infinity**, MKWRecompMP's servers, with a gamertag and a PIN;
-   - **Profile**: choose **I already have a PIN for this gamertag** and enter the gamertag and PIN you wrote down
-     (or **Paste** them, on Windows; new players register a gamertag and get their PIN here);
-   - **Privacy**: confirm you are 18 or older and accept the privacy policy, as in the launcher.
+3. The start screen opens **Mods › MKWRecompMP › Options › Account** once, with Infinity's welcome:
+   - **Sign in with Discord**, or under **Other ways to sign in** the gamertag and PIN you wrote down (new players
+     pick a gamertag there);
+   - confirm you are 18 or older and accept the privacy policy.
 
-Everything is under **Mods › MKWRecompMP › Options** afterwards: Profile, Servers, Privacy, Voice & Camera, Notifications,
-Anti-cheat, About. Friends are on the home screen (the dock, and **Y**).
+Everything is under **Mods › MKWRecompMP › Options** afterwards: Account (with the servers and privacy), Voice & Camera,
+Notifications, Anti-cheat, About. Friends are on the home screen (the dock, and **Y**).
 
 ## 5. Play
 

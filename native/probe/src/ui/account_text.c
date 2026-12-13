@@ -6,6 +6,7 @@
 
 #include "../online/account.h"
 #include "../online/core.h"
+#include "../mkwmp_pin.h"
 #include "discord_link.h"
 #include "ui.h"
 
@@ -142,4 +143,12 @@ void mkwmp_account_where(const struct OnlineSnapshot *s, char *out, size_t cap) 
     seatapi_untag(s->accounts, base, sizeof base);
     if (s->identity_name[0]) snprintf(out, cap, "%s", s->identity_name);
     else account_server_host(base[0] ? base : s->server, out, cap);
+}
+
+int mkwmp_account_ready(void) {
+    char pin[MKWMP_PIN_MAX], name[64], consent[8];   // a PIN or a device key
+    if (!online_core_setting_get("pin", pin, sizeof pin)) pin[0] = 0;
+    if (!online_core_setting_get("pin_name", name, sizeof name)) name[0] = 0;
+    if (!online_core_setting_get("consent18", consent, sizeof consent)) consent[0] = 0;
+    return seatapi_name_ok(name) && seatapi_pin_ok(pin) && !strcmp(consent, "1");
 }

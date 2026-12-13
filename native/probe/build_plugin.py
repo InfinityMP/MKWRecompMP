@@ -105,9 +105,6 @@ NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/races.c", "online/report.c", 
 # rectangles (ui/canvas.c). They call the camera library's loader (camlib.c), the log and the name hash.
 NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c"]
 NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
-# M3, welcome: the first-run page (server, gamertag with its PIN shown once, consent), the home card while online play
-# is not set up (ui/page_welcome.c) and its consent rows (ui/consent.c). The policy itself is Options > Account's.
-NATIVE_UI = NATIVE_UI + ["ui/consent.c", "ui/page_welcome.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > About with the
 # update card (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
 NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
@@ -278,7 +275,6 @@ def test_ui(zig, lib):
     test_servers(zig, windows, target, out_dir)
     test_friends_online(zig, windows, target, out_dir)
     test_voice_page(zig, windows, target, out_dir)
-    test_welcome(zig, windows, target, out_dir)
     test_strings(zig, windows, target, out_dir)
 
 
@@ -300,46 +296,6 @@ def test_strings(zig, windows, target, out_dir):
         bad = pathlib.Path(tmp) / "catalogs"
         bad.mkdir()
         run([str(exe), str(I18N), str(bad)], env=test_env(tmp))
-
-
-def test_welcome(zig, windows, target, out_dir):
-    """tests/test_welcome.c for the host (M3): the welcome page with its consent rows and the home card
-    (ui/page_welcome.c, ui/consent.c) against the fake "ui" extension and a fake seat server (tests/fake_seat.py)
-    on 127.0.0.1: never a real one. Every file is under a temporary folder."""
-    import os
-    import tempfile
-    import time
-    exe = out_dir / ("test_welcome.exe" if windows else "test_welcome")
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
-         str(HERE / "tests" / "test_welcome.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
-        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
-    with tempfile.TemporaryDirectory() as tmp:
-        ports = []
-        fakes = []
-        try:
-            for script in ("fake_seat.py",):
-                portfile = pathlib.Path(tmp) / ("port-" + script)
-                fakes.append(subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / script), str(portfile)]))
-                ports.append(portfile)
-            for portfile in ports:
-                for _ in range(200):
-                    if portfile.exists() and portfile.read_text():
-                        break
-                    time.sleep(0.05)
-                else:
-                    sys.exit("build_plugin.py: a fake server did not start")
-            work = pathlib.Path(tmp) / "work"
-            work.mkdir()
-            env = test_env(work)
-            cmd = [str(exe), f"http://127.0.0.1:{ports[0].read_text()}", str(work)]
-            print("+", " ".join(cmd), flush=True)
-            r = subprocess.run(cmd, env=env)
-            if r.returncode:
-                sys.exit(r.returncode)
-        finally:
-            for fake in fakes:
-                fake.kill()
 
 
 def test_voice_page(zig, windows, target, out_dir):

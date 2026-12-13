@@ -75,8 +75,6 @@
     "src/ui/canvas.c",
     "src/ui/page_voice.c",
     "src/ui/page_camera_test.c",
-    "src/ui/consent.c",
-    "src/ui/page_welcome.c",
     "../../npln/mod-core/src/online/update.c",
     "src/ui/page_about.c",
     "../../npln/mod-core/src/updater/upd_semver.c",

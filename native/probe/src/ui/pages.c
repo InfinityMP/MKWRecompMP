@@ -21,7 +21,6 @@
 #include "page_friends.h"
 #include "page_lobby.h"
 #include "page_online.h"
-#include "page_welcome.h"
 #include "page_whatsnew.h"
 #include "page_support.h"
 #include "page_voice.h"
@@ -57,7 +56,7 @@ static const char kOnlineTitle[] = K("pages.online", "Online");
 static void *user_of(const Coming *c) { return (void *)(uintptr_t)c; }
 
 // The providers of online play (online/providers.h): Infinity's community servers alone since 2.0.7. The choice is
-// shown (in the welcome flow) only while there is more than one, so a provider added to this list brings its row back.
+// shown only while there is more than one, so a provider added to this list brings its row back.
 static const OnlineProvider kProviders[] = {{.id = "mkwmp", .name = "Infinity"}};
 
 // The server list's setup (online/servers.c): its files in <mod folder>/data, the default directory, the providers.
@@ -86,7 +85,8 @@ int mkwmp_ui_pages_register(void) {
     // knows the servers the player has a profile on (the core runs by now: ui.c starts it before the pages)
     servers_on_selected = account_server_selected;
     account_sync();
-    mkwmp_account_register(5);         // options/account: NPLN's shared Account page (npln infinity/inf_page.c)
+    mkwmp_account_register(5, -10);    // options/account: NPLN's shared Account page (npln infinity/inf_page.c), with
+                                       // the first-run welcome; the welcome step and the WARN home card open it
     servers_setup();                   // the server list's files, default directory and providers (no page of its own)
     mkwmp_page_anticheat_register(55); // options/anticheat: the real-time cheat checks' switch
     mkwmp_page_whatsnew_register(65);  // options/whatsnew: the changelog, a card per release, and "whatsnew-notes"
@@ -112,7 +112,6 @@ int mkwmp_ui_pages_register(void) {
     mkwmp_page_friends_register(50, 20);   // M4: replaces "friends", its dock item and options/notifications; adds online/friends, the side entry
     mkwmp_page_online_register(10);        // M5: replaces online/status; adds online/lobby, races, voice (placeholders)
     mkwmp_page_lobby_register(30, 40);     // M6: replaces online/lobby and online/races (same ids); adds "player", "race", "report"
-    mkwmp_page_welcome_register(-10);       // M3: the page "welcome", its welcome step and the WARN home card
     mkwmp_page_voice_register(40, 50);     // M7: replaces options/voice and online/voice (after M5's); adds "camera-test"
     return 1;
 }

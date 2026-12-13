@@ -8,7 +8,7 @@
 //   - pure: every error code of the seat server (rust/seat/src/http.rs) to its result and to the line the pages
 //     show; every result has a line; the key a server's profile is kept under;
 //   - seatapi.c: ping, profile_get, the sign-in's privacy fields, privacy_get, privacy_put;
-//   - the account by its calls (Options > Account is NPLN's shared page; the welcome page makes the same calls): no
+//   - the account by its calls (Options > Account is NPLN's shared page, with the first-run welcome): no
 //     server, a name that is no name, Register (the PIN shown once), Show PIN, the check, each refusal of the server as
 //     its line words it, a PIN the player has (wrong, right, a purged profile restored, one someone else took), a
 //     server that does not answer (the PIN kept), the PIN per server, the consent the server keeps, Sign Out, Delete,
@@ -76,7 +76,7 @@ static int done(int queued) {
     return 0;
 }
 
-// The line a page shows for how the last action ended (welcome, privacy: mkwmp_account_result_line), with the server
+// The line a page shows for how the last action ended (mkwmp_account_result_line), with the server
 // as they name it.
 static const char *said(void) {
     static char line[400];
@@ -320,7 +320,7 @@ static void test_seatapi(void) {
     printf("seatapi: ping %d ms, profile_get, privacy_get and privacy_put, the sign-in's privacy fields\n", ms);
 }
 
-// ---- the account by its calls (Options > Account is NPLN's shared page; the welcome page makes the same calls)
+// ---- the account by its calls (Options > Account is NPLN's shared page, with the first-run welcome)
 static void start(uint32_t host, const char *server) {
     fake_ui_reset(host, NULL);
     if (server) fake_ui_setting("server", server);
@@ -421,6 +421,7 @@ static void test_flow(void) {
     assert(done(account_use_pin("Ghost_9", "123456")) == ACCOUNT_RESTORED);
     EXPECT_TEXT(said(), "Ghost_9 had expired on the server: it is registered again with your PIN.");
     assert(setting_is("pin_name", "Ghost_9") && setting_is("pin", "123456") && setting_is("consent18", "0"));
+    assert(!mkwmp_account_ready());   // a gamertag and its PIN, no consent yet: not set up (the shared page's welcome)
     SeatApiProfile profile;
     assert(seatapi_profile_get(g_server, "Ghost_9", &profile).status == 200 && profile.registered);
     assert(done(account_use_pin("T_lapsed", "123456")) == ACCOUNT_E_EXPIRED_TAKEN);
@@ -433,6 +434,7 @@ static void test_flow(void) {
     assert(done(account_set_consent(1, NULL)) == ACCOUNT_CONSENT_STORED);
     s = snap();
     assert(s.consent && s.acct.privacy_known && s.acct.privacy_accepted && setting_is("consent18", "1"));
+    assert(mkwmp_account_ready());    // name, PIN and consent: set up
     assert(setting_is(slot_key(g_server, "consent"), "1") && setting_is(slot_key(g_server, "privacy"), s.acct.privacy_version));
     char old_version[80];
     snprintf(old_version, sizeof old_version, "%s", s.acct.privacy_version);
@@ -452,6 +454,7 @@ static void test_flow(void) {
     mkwmp_online_seat(NULL);
     assert(done(account_set_consent(1, s.acct.privacy_version)) == ACCOUNT_CONSENT_STORED && snap().consent);
     assert(done(account_set_consent(0, NULL)) == ACCOUNT_CONSENT_WITHDRAWN && !snap().consent && setting_is("consent18", "0"));
+    assert(!mkwmp_account_ready());
     server_config("{\"legacy\":true}");   // a server that keeps none: here alone
     assert(done(account_set_consent(1, NULL)) == ACCOUNT_CONSENT_HERE && snap().consent && setting_is("consent18", "1"));
     assert(done(account_check()) == ACCOUNT_SIGNED_IN && snap().consent && !snap().acct.privacy_known);   // and left alone

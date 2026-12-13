@@ -99,7 +99,7 @@ class ModCatalogs(unittest.TestCase):
         self.assertNotIn("es-419", codes)                              # reads es.json by the runtime's chain
 
     def test_every_key_of_the_sources_is_in_english_with_its_text_and_nothing_else(self):
-        self.assertGreater(len(self.c.keys), 600)
+        self.assertGreater(len(self.c.keys), 560)   # ~580 since the mod's own welcome went
         self.assertEqual(self.c.keys, self.cat["en"])
         for key in self.c.keys:
             self.assertRegex(key, m.KEY)
@@ -176,7 +176,7 @@ class ModCatalogs(unittest.TestCase):
                 ours = {k for k, o in origin.items() if o == "ours"}
                 self.assertEqual(ours, set(m.read_ours(lang)))          # src/<lang>.json is exactly what is ours
                 self.assertGreater(len(ours), 300)
-                self.assertGreater(len(origin) - len(ours), 220)   # ~240 since Options > Servers went
+                self.assertGreater(len(origin) - len(ours), 190)   # ~205 since the mod's own welcome went
                 cat = m.read_catalog(lang)
                 for key, o in origin.items():
                     if o == "launcher":

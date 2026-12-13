@@ -28,9 +28,9 @@ void mkwmp_online_hacks(const char *text);
 int mkwmp_online_lines(int game, char *hacks, size_t hcap, char *title, size_t tcap, char *text, size_t xcap);
 // The player picked Online Play in the game (backend_plugin.c, npln_on_online_click; the game's thread, returns at
 // once). online: the game is online now, as name (the gamertag): a toast "Playing as {name} on Infinity", and the
-// setup is fixed for this run (online/core.h). Not online and online play not set up (page_welcome.h
-// mkwmp_welcome_ready): a toast that says so, and the overlay opens on the tab Online with the page "welcome" (server,
-// gamertag, consent) over it. Not online but set up (the server or the seat did not answer): nothing more here.
+// setup is fixed for this run (online/core.h). Not online and the player not set up (account_text.h
+// mkwmp_account_ready): a toast that says so, and the overlay opens on the tab Online with the page "options" over it
+// (on Account: sign-in, gamertag, consent). Not online but set up (the server or the seat did not answer): nothing more.
 void mkwmp_online_play_clicked(int online, const char *name);
 
 #endif

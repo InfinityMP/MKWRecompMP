@@ -65,13 +65,12 @@ static const char kRegistered[] =
     "page player content \"Player\"\n"
     "page race content \"Race\"\n"
     "page report content \"Report Abuse\"\n"
-    "page welcome content \"Welcome to MKWRecompMP\"\n"
     "page camera-test content \"Camera test\"\n"
     "tab online \"Online\" icon=globe page=online order=0\n"
-    "home online-setup card \"Set up online play\" \"Pick a server and register a gamertag. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
+    "home online-setup card \"Set up online play\" \"Pick a server and register a gamertag. Offline play works without it.\" icon=globe page=options order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
     "home friends-y shortcut \"Friends\" icon=friends page=friends order=0 button=y\n";
-enum { N_REGISTERED = 29 };
+enum { N_REGISTERED = 28 };
 
 // Waits (at most 5 s) until the core's state says so.
 static int wait_state(int (*done)(const OnlineSnapshot *s)) {
@@ -266,9 +265,15 @@ static void test_ui(uint32_t host) {
     assert(!fake_ui_has(MKW_UI_NAV_ITEM, "options/servers") && !fake_ui_has(MKW_UI_PAGE, "hidden-servers"));
     // Options > Account also has the privacy policy and the consent (its Privacy part): no entry "privacy", no page
     assert(!fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy") && !fake_ui_has(MKW_UI_PAGE, "privacy"));
-    // the page welcome is M3's (tests/test_welcome.c): here only that it builds
-    assert(fake_ui_build(MKW_UI_PAGE, "welcome", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Welcome to MKWRecompMP\"\n", 27));
-    assert(fake_ui_activate(MKW_UI_HOME_ITEM, "online-setup", page, sizeof page) && !strcmp(page, "welcome"));
+    // a fresh install lands on Options > Account (NPLN's shared page shows its own welcome while signed out): the start
+    // screen's welcome step and the home card open "options", which opens on Account; the mod has no welcome page of its own
+    {
+        uint32_t flags = 0;
+        assert(fake_ui_welcome("online", &flags, page, sizeof page) && !strcmp(page, "options") &&
+               !(flags & (MKW_UI_WELCOME_DONE | MKW_UI_WELCOME_REQUIRED)));
+    }
+    assert(fake_ui_activate(MKW_UI_HOME_ITEM, "online-setup", page, sizeof page) && !strcmp(page, "options"));
+    assert(!fake_ui_has(MKW_UI_PAGE, "welcome"));
     // options/voice and the camera test are M7's (tests/test_voice_page.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/voice", 1, g_text, sizeof g_text) >= 1 &&
            !strncmp(g_text, "section \"Voice\"\n", 16));
@@ -278,11 +283,6 @@ static void test_ui(uint32_t host) {
     // tests/test_page_online.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1 &&
            !strncmp(g_text, "section \"Notifications\"\n", 24));
-    // Infinity is the only provider (Nextendo removed in 2.0.7): a play_on=nextendo left by an older version still plays
-    // on Infinity: the welcome offers no other network
-    fake_ui_setting("play_on", "nextendo");
-    assert(fake_ui_build(MKW_UI_PAGE, "welcome", 1, g_text, sizeof g_text) >= 2 && !strstr(g_text, "Nextendo"));
-    fake_ui_setting("play_on", "mkwmp");
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Status\"\n", 17));
     // the page is a drawer here (the runtime took the Y shortcut): its header has the title, the content does not; the
     // overlay's entry keeps its section
@@ -380,7 +380,7 @@ static void test_ui(uint32_t host) {
     // on_close: the worker is gone and so is every registration, taken away by the mod itself before it returns
     int logs = fake_ui_log_count();
     assert(fake_ui_close() == 1);
-    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "29 registration(s) removed"));
+    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "28 registration(s) removed"));
     assert(fake_ui_count(MKW_UI_ANY) == 0 && !mkwmp_ui_running() && !online_core_running() && online_core_threads() == 0);
     assert(!ui_toast(MKW_UI_TONE_INFO, NULL, "late", NULL) && !ui_page((MkwUiPage){.layout = 2, .id = "late"}));
     assert(fake_ui_close() == 0);   // the runtime forgot the callback: nothing is called twice
@@ -388,7 +388,9 @@ static void test_ui(uint32_t host) {
 
     // the player turns the mod on again (the start screen calls mkw_ui_init again): everything is back
     assert(mkwmp_ui_start(ui, "1.7.0-test") && fake_ui_dump(g_text, sizeof g_text) == N_REGISTERED);
-    {   // the settings above (server, name, PIN, consent) are an online setup: the welcome's card is hidden now (M3)
+    {   // the settings above (name, PIN, consent) are an online setup: the card is hidden and the welcome step done now
+        uint32_t flags = 0;
+        assert(fake_ui_welcome("online", &flags, page, sizeof page) && !strcmp(page, "options") && (flags & MKW_UI_WELCOME_DONE));
         char hidden[sizeof kRegistered + 16];
         const char *card_end = strstr(kRegistered, "tone=warn\n");
         assert(card_end);
@@ -561,7 +563,7 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(strstr(g_text, "row_action about.account \"Account in this profile\" \"Luz\"\n"));
     // Play or Quit: on_close leaves nothing; the mod enabled again: mkw_ui_init again
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
-    assert(strstr(fake_ui_last_log(), "29 registration(s) removed"));
+    assert(strstr(fake_ui_last_log(), "28 registration(s) removed"));
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && fake_ui_count(MKW_UI_ANY) == N_REGISTERED);
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
     printf("library: mkw_ui_init without a plugin API registers %d, on_close removes them, twice\n", N_REGISTERED);
