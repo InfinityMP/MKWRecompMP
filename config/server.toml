@@ -82,7 +82,7 @@ beholder_url = ""
 [identity]
 # Whose accounts players use. Unset: this server's own ([registry], [privacy]). Set: an Identity Provider's
 # (https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md): seats take its tokens
-# addressed to [announce] endpoint (required), and [registry] keeps only this server's own bans. Guide: docs/HOSTING.md, section 5.
+# addressed to [announce] endpoint (required), and [registry] keeps only this server's own bans. Guide: docs/HOSTING.md, section 4.
 # url = "https://id.example.net"           # its public URL, the tokens' issuer
 # internal_url = "http://127.0.0.1:7999"   # same machine: call it here (it then sees each player's address)
 
