@@ -1,6 +1,9 @@
 //! MKW on the shared NPLN engine: MKWMP's identity ([`PRODUCT`]) and the game's rules ([`WorldRules`]).
 
 pub mod referee;
+pub mod vr;
+
+use std::sync::Arc;
 
 use lobby::value::{Document, Fields, Value};
 use lobby::wire::{self, Msg};
@@ -57,8 +60,29 @@ fn own_player_static(name: &str, writer: &str, ussid: u32) -> Option<bool> {
     Some(id == writer || id.parse::<u32>().is_ok_and(|n| n == ussid))
 }
 
-/// MKW's rules.
-pub struct WorldRules;
+/// MKW's rules, with every player's VR.
+#[derive(Debug)]
+pub struct WorldRules {
+    vr: Arc<vr::Store>,
+}
+
+impl Default for WorldRules {
+    /// Ratings kept only while the server runs.
+    fn default() -> Self {
+        Self::new(vr::Store::memory())
+    }
+}
+
+impl WorldRules {
+    pub fn new(vr: vr::Store) -> Self {
+        Self { vr: Arc::new(vr) }
+    }
+
+    /// Where the ratings are.
+    pub fn ratings(&self) -> &vr::Store {
+        &self.vr
+    }
+}
 
 impl GameRules for WorldRules {
     fn default_tenant(&self) -> &str {
@@ -117,15 +141,21 @@ impl GameRules for WorldRules {
         npln_147(build)
     }
 
-    fn session(&self, lobby: &str, _mode: &str, build: Option<&'static str>) -> Box<dyn SessionRules> {
+    /// A room's matches (the game creates every room as `Private24`) never change anyone's VR.
+    fn session(&self, lobby: &str, mode: &str, build: Option<&'static str>) -> Box<dyn SessionRules> {
         let mut referee = Referee::new(lobby);
         referee.session_count = npln_147(build);
+        referee.rated = mode != self.default_room_mode();
+        referee.store = Some(self.vr.clone());
         Box::new(WorldSession { referee })
     }
 
     /// `PlayerStatic/<n>` carries the name others see: only the member it is named after may write it, so nobody puts a
     /// name or a station id on another seat.
+    ///
+    /// Every write names its writer and member number: that is how the referee learns which user a result's ussid is.
     fn may_write(&self, name: &str, writer: &str, ussid: u32) -> bool {
+        self.vr.note_member(ussid, writer);
         own_player_static(name, writer, ussid).unwrap_or(true)
     }
 
@@ -145,17 +175,23 @@ impl GameRules for WorldRules {
         }
     }
 
-    /// The rating document: 1500 is the game's own default. 1.8.0 also reads the other fields unguarded, and a missing
-    /// RatingCoefficient would read 0.0. 1.0.0 gets exactly what it always did.
-    fn stored_document(&self, _name: &str, build: Option<&str>) -> Fields {
-        let fields = Fields::new().with("Rating", Value::Double(1500.0));
-        if !npln_147(build) {
+    /// A rating profile (`@@drppr_ga_scopes/<scope>/@@drppr_ga_users/<user>/@@drppr_ga_profiles/Data`, the player's own or
+    /// another's): that user's VR in that scope; any other name, a new player's. 1.8.0 also reads the other fields
+    /// unguarded, and a missing RatingCoefficient would read 0.0.
+    ///
+    /// The game reads its profiles on the way into the online menu, before anything says its version (no ticket yet,
+    /// and none at all after a server restart): an unknown version gets every field. Only a known 1.0.0 gets `Rating`
+    /// alone, as it always did (its reader looks keys up by name and asks for no other).
+    fn stored_document(&self, name: &str, build: Option<&str>) -> Fields {
+        let r = vr::profile_of(name).map(|(scope, user)| self.vr.get(user, scope)).unwrap_or_default();
+        let fields = Fields::new().with("Rating", Value::Double(r.rating));
+        if build == Some(GAME_100) {
             return fields;
         }
         fields
-            .with("RaceCount", Value::Int(0))
-            .with("RatingDisplay", Value::Int(1500))
-            .with("RatingCoefficient", Value::Double(1.0))
+            .with("RaceCount", Value::Int(r.races))
+            .with("RatingDisplay", Value::Int(vr::shown(r.rating)))
+            .with("RatingCoefficient", Value::Double(vr::COEFFICIENT))
             .with("DriverId", Value::Int(0))
             .with("StickerId", Value::Int(0))
     }
@@ -197,14 +233,14 @@ mod tests {
         // uuid5(URL, "mkwmp-user/" + lowercase name): what the mod computes too (native/probe/src/uuid5.h).
         let want = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, b"mkwmp-user/alex").to_string();
         assert_eq!(lobby::users::ticket_user_id("Alex"), want);
-        assert_eq!(WorldRules.user_id(TENANT, &want), want, "whole, as always");
+        assert_eq!(WorldRules::default().user_id(TENANT, &want), want, "whole, as always");
         assert_eq!(lobby::users::second_local_token(), "eyJhbGciOiJub25lIn0.eyJzdWIiOiJta3dtcC1sb2NhbC0yIiwiaXNzIjoibWt3bXAifQ.");
     }
 
     #[test]
     fn versions_from_attributes() {
         let p = |attrs: Fields| Msg::new().bytes(1, "u").msg(2, &attrs.encode()).into_bytes();
-        let of = |attrs: &Fields| WorldRules.build_of(&p(attrs.clone()));
+        let of = |attrs: &Fields| WorldRules::default().build_of(&p(attrs.clone()));
         let v100 = Fields::new().with("rom_id", Value::str("cv1")).with("batching_key", Value::str("cv1_world0")).with("course_id", Value::Int(3));
         assert_eq!(of(&v100), Some(GAME_100));
         let v180 = v100.with("rom_id", Value::str("cv13")).with("npln_user_id", Value::str("abc")).with("clutch_id", Value::str(""));
@@ -220,8 +256,8 @@ mod tests {
         let mut no_rom = v180;
         no_rom.remove("rom_id");
         assert_eq!(of(&no_rom), Some(GAME_180));
-        assert_eq!(WorldRules.build_of(&Msg::new().bytes(1, "u").into_bytes()), None);
-        assert_eq!(WorldRules.build_of(b""), None);
+        assert_eq!(WorldRules::default().build_of(&Msg::new().bytes(1, "u").into_bytes()), None);
+        assert_eq!(WorldRules::default().build_of(b""), None);
     }
 
     /// Released mods (1.9.x) keep a ticket in 520 bytes and cut a longer one without a word.
@@ -243,27 +279,98 @@ mod tests {
 
     #[test]
     fn modes_and_rating_documents() {
-        assert!(!WorldRules.supports_mode("Clutch24") && !WorldRules.supports_mode("ClutchSurvival24") && WorldRules.supports_mode("Normal24"));
-        let doc = |g| WorldRules.stored_document("n", g);
-        assert_eq!(doc(Some(GAME_100)), doc(None));
-        assert_eq!(doc(None), Fields::new().with("Rating", Value::Double(1500.0)));
-        assert!(doc(Some(GAME_180)).contains("RatingCoefficient"));
+        assert!(!WorldRules::default().supports_mode("Clutch24") && !WorldRules::default().supports_mode("ClutchSurvival24") && WorldRules::default().supports_mode("Normal24"));
+        let doc = |g| WorldRules::default().stored_document("n", g);
+        assert_eq!(doc(Some(GAME_100)), Fields::new().with("Rating", Value::Double(1500.0)));
+        // An unknown version (the menu's first read, before any ticket) gets every field, as 1.8.0 and 1.9.0 do.
+        assert_eq!(doc(None), doc(Some(GAME_190)));
+        assert_eq!(doc(None), doc(Some(GAME_180)));
+        assert_eq!(
+            doc(None),
+            Fields::new()
+                .with("Rating", Value::Double(1500.0))
+                .with("RaceCount", Value::Int(0))
+                .with("RatingDisplay", Value::Int(4500))
+                .with("RatingCoefficient", Value::Double(1.0))
+                .with("DriverId", Value::Int(0))
+                .with("StickerId", Value::Int(0))
+        );
+    }
+
+    #[test]
+    fn each_profile_is_its_user_s_own() {
+        let rules = WorldRules::default();
+        let (a, b) = ("a1b2c3d4-0000-5000-8000-00000000000a", "a1b2c3d4-0000-5000-8000-00000000000b");
+        let name = |scope: &str, uid: &str| format!("@@drppr_ga_scopes/{scope}/@@drppr_ga_users/{uid}/@@drppr_ga_profiles/Data");
+        rules.ratings().set(a, "normal", vr::Rating { rating: 1612.4, races: 3, updated: 1 });
+        rules.ratings().set(b, "survival", vr::Rating { rating: 990.0, races: 9, updated: 1 });
+        let get = |n: &str, f: &str| rules.stored_document(n, None).get(f).cloned();
+        assert_eq!(get(&name("normal", a), "Rating"), Some(Value::Double(1612.4)));
+        assert_eq!(get(&name("normal", a), "RatingDisplay"), Some(Value::Int(4837)));
+        assert_eq!(get(&name("normal", a), "RaceCount"), Some(Value::Int(3)));
+        // the same user's other scopes, and another user's profile (the lobby's rating list), are their own
+        assert_eq!(get(&name("battle", a), "Rating"), Some(Value::Double(1500.0)));
+        assert_eq!(get(&name("normal", b), "Rating"), Some(Value::Double(1500.0)));
+        assert_eq!(get(&name("survival", b), "RaceCount"), Some(Value::Int(9)));
+        assert_eq!(rules.stored_document(&name("normal", a), Some(GAME_100)), Fields::new().with("Rating", Value::Double(1612.4)));
+    }
+
+    /// Two players race (index 0 = ussid 1 first) in a lobby of `mode`: the final ratings.
+    fn race_in(rules: &WorldRules, mode: &str) -> Fields {
+        let mut s = rules.session("lobby", mode, Some(GAME_190));
+        let request = Fields::new()
+            .with("ussid_map", Value::Map(Fields::new().with("0", Value::Int(1)).with("1", Value::Int(2))))
+            .with("mode", Value::str("normal"))
+            .with("rating_enabled", Value::Bool(true))
+            .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(2))));
+        for (u, user) in [(1, "ua"), (2, "ub")] {
+            assert!(rules.may_write(&format!("docs/@@RefereeRequest/{u}/Request/k"), user, u));
+        }
+        let id = s.on_write("docs/@@RefereeRequest/1/Request/k", &request, &[1, 2], 0.0)[0].name.rsplit('/').next().unwrap().to_owned();
+        let order = Fields::new().with("result", Value::List(vec![Value::Int(0), Value::Int(1)]));
+        s.on_write(&format!("docs/@@RefereeReport/{id}/User/1"), &order, &[1, 2], 1.0);
+        let done = s.on_write(&format!("docs/@@RefereeReport/{id}/User/2"), &order, &[1, 2], 2.0);
+        assert_eq!(done[0].fields.get("status"), Some(&Value::Int(1)));
+        done[0].fields.get("ratings").and_then(Value::entries).unwrap().clone()
+    }
+
+    #[test]
+    fn public_races_rate_and_rooms_do_not() {
+        let rules = WorldRules::default();
+        let room = race_in(&rules, "Private24");
+        assert_eq!((room.get("1"), room.get("2")), (Some(&Value::Double(1500.0)), Some(&Value::Double(1500.0))));
+        assert_eq!(rules.ratings().get("ua", "normal"), vr::Rating::default());
+        let public = race_in(&rules, "Normal24");
+        assert_eq!((public.get("1"), public.get("2")), (Some(&Value::Double(1516.0)), Some(&Value::Double(1484.0))));
+        assert_eq!(rules.ratings().get("ua", "normal").races, 1);
+        // a room after that shows the players their ratings, unchanged
+        let room = race_in(&rules, "Private24");
+        assert_eq!(room.get("1"), Some(&Value::Double(1516.0)));
+        assert_eq!(rules.ratings().get("ua", "normal").races, 1);
+    }
+
+    #[test]
+    fn writes_tell_which_user_a_member_number_is() {
+        let rules = WorldRules::default();
+        assert!(rules.may_write("docs/@@RefereeRequest/7/Request/k", "uid-7", 7));
+        assert_eq!(rules.ratings().user_of(7).as_deref(), Some("uid-7"));
+        assert_eq!(rules.ratings().user_of(8), None);
     }
 
     #[test]
     fn a_player_static_is_its_own_member_s() {
         for (name, own) in [("docs/PlayerStatic/7", true), ("docs/PlayerStatic/uid", true), ("docs/PlayerStatic/8", false)] {
-            assert_eq!(WorldRules.may_write(name, "uid", 7), own, "{name}");
-            assert_eq!(WorldRules.name_field(name, "uid", 7), own.then_some("name"), "{name}");
+            assert_eq!(WorldRules::default().may_write(name, "uid", 7), own, "{name}");
+            assert_eq!(WorldRules::default().name_field(name, "uid", 7), own.then_some("name"), "{name}");
         }
-        assert!(WorldRules.may_write("docs/Companion/7", "uid", 8));
-        assert_eq!(WorldRules.name_field("docs/Companion/7", "uid", 7), None);
+        assert!(WorldRules::default().may_write("docs/Companion/7", "uid", 8));
+        assert_eq!(WorldRules::default().name_field("docs/Companion/7", "uid", 7), None);
     }
 
     #[test]
     fn a_room_gets_the_group_rule_once() {
-        let once = WorldRules.room_attributes("Private24", Fields::new().with("rom_id", Value::str("cv13")).encode().into_bytes());
+        let once = WorldRules::default().room_attributes("Private24", Fields::new().with("rom_id", Value::str("cv13")).encode().into_bytes());
         assert_eq!(Fields::decode(&once).unwrap().get("rule"), Some(&Value::Int(3)));
-        assert_eq!(WorldRules.room_attributes("Private24", once.clone()), once);
+        assert_eq!(WorldRules::default().room_attributes("Private24", once.clone()), once);
     }
 }

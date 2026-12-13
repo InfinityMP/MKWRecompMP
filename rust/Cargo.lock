@@ -974,6 +974,7 @@ dependencies = [
  "ed25519-dalek",
  "lobby",
  "product",
+ "rusqlite",
  "serde_json",
  "ticket",
  "tokio",

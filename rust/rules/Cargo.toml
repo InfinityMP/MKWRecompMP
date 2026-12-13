@@ -9,6 +9,8 @@ license.workspace = true
 product.workspace = true
 lobby.workspace = true
 uuid = { version = "1", features = ["v5"] }
+# Every player's VR (vr.db): the version the NPLN services already build, SQLite compiled in.
+rusqlite = { version = "0.32", features = ["bundled"] }
 
 [dev-dependencies]
 lobby = { workspace = true, features = ["testkit"] }
