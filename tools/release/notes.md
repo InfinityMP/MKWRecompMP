@@ -1,3 +1,20 @@
+**MKWRecompMP 2.0.8**: everyone online races on the same courses, fewer broken races, and results the players agree on.
+
+**Races and lobbies**
+
+- **Classic Grand Prix and Classic VS are always on online.** These switches in mkw-recomp's Settings › Hacks decide whether a race after the first is on the next course or on the road to it. Two players with different settings could end up loading different races. The mod now turns both on when you go online, and turns them back on if you switch one off while online. They stay on afterwards; you can switch them off again offline.
+- **No more joining in the middle of a race.** Players who joined a race already underway made it break for everyone else. Now you join a race only in its first seconds. Later, the game keeps your place and you race as soon as the current race ends.
+- **Places and VR the players agree on.** A place is shown once most of the players still racing agree on it, so one slow or wrong report no longer fixes the order for everyone. Two players on one PC (split screen) both keep their result.
+- **Friends list asks the server less often,** and a wrong sign-in is no longer retried every minute.
+
+**Hosting a server?**
+
+- **Choose whether newcomers can join mid-race.** `join_at_start_secs` in `[lobby.policy]`: unset is 5 seconds, 0 is never, 900 is the whole race. See `config/server.toml`.
+- **Your own settings in `server.local.toml`.** The Docker image merges it into `server.toml` on every start, lists your server in the public directory (`MKWMP_ANNOUNCE`) and serves your privacy policy. Thanks to Filippo Scatigna.
+- **On Unraid** the server is an app in Community Applications.
+
+---
+
 **MKWRecompMP 2.0.7**: sign in with Discord, a new Account page, join lobbies mid-race, and VR the server keeps.
 
 **Your account**

@@ -2,6 +2,14 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.8 — 2026-12-14
+
+- **Classic Grand Prix and Classic VS on online** (`MKW_CLASSIC_GP`, `MKW_CLASSIC_VS`): two players who differ load different courses for the same race. Going online, and once a second while online, the mod turns an off switch on with `settings_set` (Hacks tab) and draws one blank overlay frame so the queued change applies; one try per switch per going online, logged. They stay on afterwards.
+- **Lobby: a race takes newcomers only in its first 5 s** (npln 2b0f395): mid-race joins raised races with a mid-race disconnection from 18% to 34% on 2026-12-13. A later search waits, its seat kept, and is seated when the race ends. `[lobby.policy] join_at_start_secs` (npln 4f0747f): unset 5, 0 none, 900 the whole race.
+- **Referee**: only the race's own players count; a place is published once more than half of the active players' reports agree, and published places never move; a pair the reporters split on goes in race-player index order; a seat's `ussid_map` is kept by index, so a split-screen seat keeps both players.
+- **Friends** (npln 03ba81b): the long poll answers only a change to the player's own list; polls at least 5 s apart; a refused sign-in backs off 1 to 30 min.
+- **Server image**: `server host --beholder/--region/--privacy`, `server.local.toml` merged into `server.toml` on every start (#38, Filippo Scatigna). Unraid: an app in Community Applications (#40).
+
 ## 2.0.7 — 2026-12-13
 
 - **Sign in with Discord** (npln ad85b42 to 56c0d88). Options › Account is NPLN's shared Account page: Join with Discord (OAuth through the Identity Provider: the browser's `/link` page, a short code and a QR code for another device), Choose a gamertag (the Discord handle, editable), Our rules (the privacy policy in the runtime's drawer, the 18+ consent). The PIN is a hidden key; each device gets its own device key (`d.<8hex>.<32hex>`, MKWMP_PIN_MAX 48). Where the Identity Provider has Discord sign-in it is the only way in: no gamertag + PIN sign-in, and a gamertag made with a PIN lands on Link Discord (the Identity Provider's link mode, npln 5cfdc95) with Sign out. A Discord account that has a gamertag already offers Sign in as that one. An Identity Provider without Discord keeps the gamertag + PIN flow.
