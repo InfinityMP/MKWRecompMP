@@ -17,8 +17,9 @@
 //! - Indices are bit positions in the game's race-player mask, which has holes where seats left or joined: any value
 //!   of the request's `ussid_map` counts, even one at `total_player_count` or above.
 //! - The result stays open, merging the reported order, until the order is complete AND every
-//!   player has reported. Then status 1 + `ratings` {"<ussid>": number}. Finalizing on the first
-//!   complete report breaks a slower device still a second from its own end (0x9b928162).
+//!   player has reported. With a `ussid_map`, "every player" is its players, whatever `total_player_count` says (it can
+//!   still count a seat that left in the intermission). Then status 1 + `ratings` {"<ussid>": number}. Finalizing on
+//!   the first complete report breaks a slower device still a second from its own end (0x9b928162).
 //! - A complete order whose remaining reporters are gone is finalized after [`GRACE_SECS`].
 //! - No result waits on lists that never come (live 2026-12-13, race 225285611: every device listed only the first
 //!   four of 14): once the order stops moving for [`idle_secs`], the result is final with the order so far and every
@@ -141,9 +142,14 @@ impl Match {
         if parts.is_empty() { "-".to_owned() } else { parts.join(", ") }
     }
 
-    /// Every player is either in the order or retired (a retired player without a known
-    /// index still counts).
+    /// Every player is either in the order or retired. With a `ussid_map`, its players are the match: a seat the
+    /// request's `total_player_count` counts but no mapped member holds can never be listed (live 2026-12-14, match
+    /// 3770564897_1_0_1_ba570: a seat that left in the intermission was still in the count of 7, 6 mapped, and the
+    /// result waited for the idle deadline). Without one, `total` (a retired player without a known index counts).
     fn complete(&self) -> bool {
+        if !self.index_of.is_empty() {
+            return self.index_of.iter().all(|(u, i)| self.retired.contains(u) || self.order.contains(i));
+        }
         let retired_unplaced = self
             .retired
             .iter()
@@ -152,7 +158,11 @@ impl Match {
         self.order.len() + retired_unplaced >= self.total
     }
 
+    /// Every player still here reported; with a `ussid_map`, its players (see [`Match::complete`]).
     fn reported_by_all(&self) -> bool {
+        if !self.index_of.is_empty() {
+            return self.index_of.keys().all(|u| self.retired.contains(u) || self.reporters.contains(u));
+        }
         self.players.iter().filter(|u| !self.retired.contains(u)).all(|u| self.reporters.contains(u))
             && self.reporters.len() + self.retired.len() >= self.total
     }
@@ -369,6 +379,9 @@ impl Referee {
         if players.is_empty() {
             players.extend(members.iter().copied());
         }
+        if !index_of.is_empty() && index_of.len() != total {
+            eprintln!("referee: match {key}: total_player_count {total}, {} mapped; the mapped players are the match", index_of.len());
+        }
         let id = Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("mkwmp-referee/{}/{key}", self.salt).as_bytes());
         let name = format!("{RESULT}{id}");
         let m = Match {
@@ -550,6 +563,24 @@ mod tests {
         let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[0]), &[], 2, 2.0).unwrap();
         assert_eq!(status(&v), 1);
         assert_eq!(v.doc.fields.get("result"), Some(&Value::List(vec![Value::Int(0), Value::Int(1)])));
+    }
+
+    /// Live 2026-12-14, match 3770564897_1_0_1_ba570: ussid 8 left in the intermission, the request still said 7
+    /// players, 6 mapped. All six reported the same full list: final then, not at the idle deadline.
+    #[test]
+    fn a_seat_counted_but_not_mapped_is_not_waited_for() {
+        let mut r = Referee::new("lobby-a");
+        let map = [(0, 3), (1, 6), (3, 9), (5, 10), (6, 11), (7, 12)];
+        let id = r.on_write("docs/@@RefereeRequest/3/Request/k", &request(7, &map), &[3, 6, 9, 10, 11, 12], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        let list = [7, 1, 5, 3, 6, 0];
+        let mut last = None;
+        for (k, u) in [3, 6, 9, 10, 11, 12].into_iter().enumerate() {
+            last = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&list), &[], k as u64 + 1, k as f64 + 1.0);
+        }
+        let v = last.unwrap();
+        assert_eq!(status(&v), 1);
+        assert_eq!(v.doc.fields.get("result"), Some(&report(&list).get("result").unwrap().clone()));
     }
 
     #[test]
