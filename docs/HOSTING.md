@@ -69,7 +69,7 @@ Install Docker with its Compose plugin ([Docker's guide](https://docs.docker.com
     nano .env                         # MKWMP_PUBLIC_IP, the name, the seat count; public or private (1.3)
     docker compose up -d
 
-On Unraid, install it from Apps instead: search for MKWRecompMP. The template has the settings of `.env` and keeps the data in `/mnt/user/appdata/mkwrecompmp`; the rest of this section applies, with `docker exec mkwrecompmp-server` in place of `docker compose exec server`.
+On Unraid, install it from Apps instead: search for MKWRecompMP. The template has the settings of `.env`, and the volume is the folder `/mnt/user/appdata/mkwrecompmp`: `privacy.md` goes there, and the backup is that folder. Updates come from the Docker tab. In this section's commands, `docker exec mkwrecompmp-server` takes the place of `docker compose exec server`, and `docker logs -f mkwrecompmp-server` of `docker compose logs -f server`. For HTTPS, see the reverse proxy paragraph of 1.4.
 
 - `MKWMP_PUBLIC_IP` is the IPv4 address players reach the machine at: your public IP (a VM's public IPv4), or the LAN address for a LAN party. The game takes an address, not a host name.
 - The first start creates, in the `mkwmp-data` volume:
