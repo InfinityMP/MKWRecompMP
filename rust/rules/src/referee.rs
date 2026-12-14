@@ -8,8 +8,13 @@
 //!   own report and request (`WorldRules::may_write`): nobody reports for another seat.
 //! - Every pair of players is decided by the reporters' majority ([`pair_score`]): who of the two most reporters saw
 //!   ahead. A pair the reporters split on (two players out at almost the same moment, live in knockout tours) is a
-//!   tie. The order is the players by their pairs won ([`consensus`]), and the VR comes from the same pairs. One device
-//!   that lies is outvoted; two devices that disagree make a tie of it, never a win.
+//!   tie. The VR comes from those pairs: one device that lies is outvoted; two devices that disagree make a tie of it,
+//!   never a win.
+//! - The published `result` is append-only. The game ranks a player at its place the first time a result lists it and
+//!   never looks at it again (1.9.0 `0x243df40`, 1.8.0 `0x240dd14`), so a place once published never moves; players
+//!   listed for the first time follow, in the order of their pairs won ([`consensus`]).
+//! - Indices are bit positions in the game's race-player mask, which has holes where seats left or joined: any value
+//!   of the request's `ussid_map` counts, even one at `total_player_count` or above.
 //! - The result stays open, merging the reported order, until the order is complete AND every
 //!   player has reported. Then status 1 + `ratings` {"<ussid>": number}. Finalizing on the first
 //!   complete report breaks a slower device still a second from its own end (0x9b928162).
@@ -46,6 +51,8 @@ pub const IDLE_SECS_RACE: f64 = 60.0;
 /// The same for battle and knockout (and a request naming no mode): their eliminations come a section or a round
 /// apart, so a minute of quiet is no end there.
 pub const IDLE_SECS_OTHER: f64 = 150.0;
+/// Slots of the game's result list (and of its race-player mask).
+const MAX_PLAYERS: i64 = 24;
 
 /// How long `m`'s order may stand still before the result is final with what it has.
 fn idle_secs(m: &Match) -> f64 {
@@ -57,7 +64,8 @@ struct Match {
     key: String,
     /// Players in the match (`option.total_player_count`).
     total: usize,
-    /// Finish / elimination order (0-based race-player indices): the reports' [`consensus`].
+    /// Finish / elimination order as published (race-player indices): append-only, each newcomer in the reports'
+    /// [`consensus`] order. The VR follows the consensus pairs, not this.
     order: Vec<i64>,
     /// ussids that reported.
     reporters: HashSet<u32>,
@@ -85,6 +93,14 @@ struct Match {
 }
 
 impl Match {
+    /// A race-player index of this match: a value of the request's `ussid_map`, else any slot of the game's 24. The
+    /// indices are bit positions in the game's race-player mask, which has holes where a seat left or joined, so an
+    /// index may be `total` or more (`total` = the mask's popcount; live 2026-12-14: index 6 of 6 players, dropped
+    /// from every report by a 0..total check, then placed last).
+    fn is_index(&self, index: i64) -> bool {
+        if self.index_of.is_empty() { (0..MAX_PLAYERS).contains(&index) } else { self.index_of.values().any(|&i| i == index) }
+    }
+
     fn retired_indices(&self) -> Vec<i64> {
         let mut out: Vec<i64> = self.retired.iter().filter_map(|u| self.index_of.get(u).copied()).collect();
         out.sort_unstable();
@@ -360,7 +376,7 @@ impl Referee {
         }
         let mut list: Vec<i64> = Vec::new();
         for index in fields.get("result").map(Value::int_list).unwrap_or_default() {
-            if (0..m.total as i64).contains(&index) && !list.contains(&index) {
+            if m.is_index(index) && !list.contains(&index) {
                 list.push(index);
             }
         }
@@ -374,10 +390,14 @@ impl Referee {
         if contested && !m.contested {
             eprintln!("referee: match {}: reports disagree, split pairs are ties ({})", m.key, m.reports_line());
         }
-        if order != m.order {
+        // Append-only: the game ranks a player at its place the first time a result lists it, and never again
+        // (0x243df40 in 1.9.0), so a published place never moves; newly listed players follow, in the consensus order.
+        let new: Vec<i64> = order.into_iter().filter(|i| !m.order.contains(i)).collect();
+        if !new.is_empty() {
+            m.order.extend(new);
             m.moved_at = Some(mono);
         }
-        (m.order, m.contested) = (order, contested);
+        m.contested = contested;
         Self::settle(m, mono);
         m.conclude(self.store.as_deref(), self.rated, now);
         Some(Verdict { doc: m.document(&name, now, session_count), opened: false, final_: m.final_ })
@@ -607,16 +627,76 @@ mod tests {
         (v.doc.fields.get("ratings").and_then(Value::entries).unwrap().clone(), order)
     }
 
-    /// The first to report used to decide: a device that lists itself first, before the others report, is outvoted.
+    /// A device that lists itself first, before the others report, is outvoted in the VR. Its places were published
+    /// first, and the game keeps a place it has accepted, so the published order stays.
     #[test]
     fn a_device_that_lies_about_the_order_is_outvoted() {
         let store = Arc::new(Store::memory());
         // ussid 30 (index 2) came last, reports itself first, and reports before anyone else
         let (got, order) = rated_race(&store, &[(30, &[2, 0, 1]), (10, &[0, 1, 2]), (20, &[0, 1, 2])]);
-        assert_eq!(order, vec![0, 1, 2]);
+        assert_eq!(order, vec![2, 0, 1]);
         let want = vr::elo(&[(1500.0, 0), (1500.0, 1), (1500.0, 2)]);
         assert_eq!((rating(&got, "10"), rating(&got, "20"), rating(&got, "30")), (want[0], want[1], want[2]));
         assert!(rating(&got, "30") < 1500.0, "the liar loses VR");
+    }
+
+    /// Live 2026-12-14 (match 2202790597): six players at indices {0,1,2,4,5,6} (a hole at 3). Index 6 is the
+    /// popcount or above, and a 0..total check dropped it from every report, so the list never completed and the
+    /// deadline put it last. It counts now, at the place it finished.
+    #[test]
+    fn an_index_past_the_player_count_counts() {
+        let map: Vec<(i64, i64)> = [0, 1, 2, 4, 5, 6].iter().map(|&i| (i, (i + 1) * 10)).collect();
+        let mut r = Referee::new("lobby-g");
+        let req = request(6, &map).with("mode", Value::str("normal"));
+        let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        let list = [2, 6, 0, 1, 5, 4];
+        let mut last = None;
+        for (t, (_, u)) in map.iter().enumerate() {
+            last = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&list), &[], t as u64 + 1, t as f64 + 1.0);
+        }
+        let v = last.unwrap();
+        assert_eq!(status(&v), 1, "complete without the deadline");
+        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), list.to_vec());
+        // an index the request does not name is still ignored
+        let mut r = Referee::new("lobby-g");
+        let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        let v = r.on_write(&format!("{REPORT}{id}/User/10"), &report(&[3, 2, 7]), &[], 1, 1.0).unwrap();
+        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), vec![2]);
+    }
+
+    /// A late reporter whose majority would put a player ahead of places already published: the published order stays
+    /// (the game keeps the first place it accepted for a player), newly listed players only follow, and the VR still
+    /// follows the reporters' majority.
+    #[test]
+    fn published_places_never_move() {
+        let store = Arc::new(Store::memory());
+        let map: Vec<(i64, i64)> = (0..4).map(|i| (i, (i + 1) * 10)).collect();
+        for (i, u) in &map {
+            store.note_member(*u as u32, &format!("u{i}"));
+        }
+        let mut r = Referee::new("lobby-p");
+        r.rated = true;
+        r.store = Some(store.clone());
+        let req = request(4, &map).with("mode", Value::str("normal")).with("rating_enabled", Value::Bool(true));
+        let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        let result = |v: &Verdict| v.doc.fields.get("result").map(Value::int_list).unwrap();
+        // the first device saw 1 then 0
+        let v = r.on_write(&format!("{REPORT}{id}/User/10"), &report(&[1, 0]), &[], 1, 1.0).unwrap();
+        assert_eq!(result(&v), vec![1, 0]);
+        // the other three saw 0 ahead of 1: the majority, but [1, 0] is published; 2 and 3 follow
+        r.on_write(&format!("{REPORT}{id}/User/20"), &report(&[0, 1, 2]), &[], 2, 2.0).unwrap();
+        let v = r.on_write(&format!("{REPORT}{id}/User/30"), &report(&[0, 1, 2, 3]), &[], 3, 3.0).unwrap();
+        assert_eq!(result(&v), vec![1, 0, 2, 3]);
+        assert_eq!(status(&v), 0);
+        // the last reporter: complete and everyone reported, final
+        let v = r.on_write(&format!("{REPORT}{id}/User/40"), &report(&[0, 1, 2, 3]), &[], 4, 4.0).unwrap();
+        assert_eq!(status(&v), 1);
+        assert_eq!(result(&v), vec![1, 0, 2, 3]);
+        let ratings = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
+        assert!(rating(ratings, "10") > rating(ratings, "20"), "VR: index 0 beat index 1 by the majority");
     }
 
     /// Two players who disagree: nobody can tell who lies, so it is a tie (equal ratings: nobody moves); never a win.
