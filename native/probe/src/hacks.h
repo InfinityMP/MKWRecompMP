@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
 // No online play with mkw-recomp's cheating hacks (the user's rule, 2026-11-28). Only what can be used to cheat counts:
 // Turbo, Freeze keys, a fixed seed ("Same randomness every time"), an input script, a logic rate other than 60. Unlock
-// everything, Skip movies, Straight to, Classic GP / VS stay allowed.
+// everything, Skip movies, Straight to stay allowed. Classic GP / VS are turned on online (hacks_classic_enforce).
 //
 // Every runtime: the settings are read with the runtime's cfg_get (g_rt) when the player goes online, then about once a
 // second while online. Plugin API 6 also has hacks_lock: locked while online, the runtime neutralises the live hacks
@@ -66,6 +66,20 @@ unsigned hacks_going_online(void);
 unsigned hacks_watch(void);
 // The player left online (or was made to): the runtime's hacks are unlocked.
 void hacks_offline(void);
+
+// ---- Classic Grand Prix and Classic VS (MKW_CLASSIC_GP, MKW_CLASSIC_VS), on for everyone online (the user's rule,
+// 2026-12-14). They change which course a race after the first is on (the course itself, not the road to it): two
+// players who differ would load different races. So online they are always on. Allowed going online
+// (hacks_going_online 0), and in hacks_watch, a switch that is off is turned on in Settings > Hacks with
+// MkwPluginApi.settings_set (it stays on afterwards; the runtime applies it live to later races). One try per switch
+// for each time online it is seen off (a runtime without the row, or an environment that pins it, is not asked every
+// second); logged once per try.
+enum { HACKS_TAB = 6 };   // settings_tabs' order: the Hacks tab
+#define HACKS_CLASSIC_GP MKWMP_CFG("CLASSIC_GP")
+#define HACKS_CLASSIC_VS MKWMP_CFG("CLASSIC_VS")
+// set: MkwPluginApi.settings_set (API 6), or NULL (nothing is turned on). apply: makes a queued set happen (from
+// another thread settings_set only queues it for the next frame the mod's overlay draws), or NULL.
+void hacks_set_classic(int (*set)(int tab, const char *id, const char *value), void (*apply)(void));
 
 #ifdef __cplusplus
 }

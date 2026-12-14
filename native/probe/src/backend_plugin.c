@@ -419,6 +419,14 @@ static void hacks_card(unsigned mask) {
     mkwmp_online_hacks(hacks_refusal_text(mask, 1, text, sizeof text) ? text : NULL);
 }
 
+// hacks.h: Classic GP / VS turned on from a game or worker thread. settings_set only queues it there; the runtime applies
+// the queue at the next frame a mod's overlay draws, so one blank frame of ours (it hides itself) makes it happen.
+static void classic_frame(const MkwOverlay *o, void *user) {
+    (void)o, (void)user;
+    g_api->overlay_show(classic_frame, 0);
+}
+static void classic_apply(void) { g_api->overlay_show(classic_frame, 1); }
+
 // npln.c: the player opened Online Play (the game's thread; never waits: the check is a job of the core's worker)
 static void online_requested(void) { update_check_once(); }
 
@@ -639,6 +647,12 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
             hacks_set_native(1, hacks_card);
             hacks_card(hacks_preview());
         }
+        // Classic Grand Prix and VS: on for everyone online (plugin API 6's settings_set; overlay_set only from here)
+        const int has_set = api->size >= offsetof(MkwPluginApi, settings_set) + sizeof api->settings_set && api->settings_set;
+        const int has_frame = has_set && api->overlay_set && api->overlay_show && api->overlay_set(classic_frame, NULL);
+        hacks_set_classic(has_set ? api->settings_set : NULL, has_frame ? classic_apply : NULL);
+        mkwmp_log("hacks: Classic Grand Prix and Classic VS are turned on when going online%s",
+                  !has_set ? ": not on this runtime (no settings_set, plugin API 6)" : !has_frame ? " (no overlay frame: on at the next menu frame)" : "");
     }
     if (g_active) {
         use_camera(api, api_version);   // the GameChat camera: 1.8.0 on plugin API 3, else off (logged)

@@ -169,11 +169,45 @@ void hacks_offline(void) {
     g_locked = 0;
 }
 
+// ---- Classic Grand Prix and VS: on for everyone online
+static int (*g_set)(int, const char *, const char *);
+static void (*g_apply)(void);
+static volatile unsigned g_classic_tried;   // the switches turned on since they were last seen on
+
+void hacks_set_classic(int (*set)(int, const char *, const char *), void (*apply)(void)) {
+    g_set = set;
+    g_apply = apply;
+    g_classic_tried = 0;
+}
+
+// The switches it asked the runtime to turn on (bit 1 Grand Prix, 2 VS)
+static unsigned classic_enforce(int fresh) {
+    static const char *const keys[2] = {HACKS_CLASSIC_GP, HACKS_CLASSIC_VS};
+    if (!g_set || !g_rt.cfg_get) return 0;
+    if (fresh) g_classic_tried = 0;   // each going online tries again
+    unsigned turned = 0;
+    for (unsigned i = 0; i < 2; ++i) {
+        const unsigned bit = 1u << i;
+        if (hacks_cfg_bool(g_rt.cfg_get(keys[i]))) {
+            g_classic_tried &= ~bit;
+            continue;
+        }
+        if (g_classic_tried & bit) continue;
+        g_classic_tried |= bit;
+        const int r = g_set(HACKS_TAB, keys[i], "1");
+        mkwmp_log("hacks: %s off: turned on for online play%s", keys[i], r ? " (refused by the runtime)" : "");
+        if (!r) turned |= bit;
+    }
+    if (turned && g_apply) g_apply();
+    return turned;
+}
+
 unsigned hacks_going_online(void) {
     const unsigned mask = decide_now();
     if (!mask) {
         if (g_shown && g_report) g_report(0);   // what was refused is allowed again
         g_shown = 0;
+        classic_enforce(1);
         return 0;
     }
     hacks_offline();
@@ -183,7 +217,10 @@ unsigned hacks_going_online(void) {
 
 unsigned hacks_watch(void) {
     const unsigned mask = decide_now();
-    if (!mask) return 0;
+    if (!mask) {
+        classic_enforce(0);   // the player switched one off while online
+        return 0;
+    }
     hacks_offline();
     refused(mask, "online refused (the online session ends)");
     return mask;
