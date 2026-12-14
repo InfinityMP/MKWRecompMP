@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.9 — 2026-12-14
+
+- **Only mods at or above a minimum get a seat** (npln ef2241c). The mod sends `modVersion` when it joins (`seatapi_set_mod_version`). The seat server refuses an older mod, or one that sends none (every mod up to 2.0.8), with 403 `UPDATE_REQUIRED`, and names the minimum as `minModVersion` in `GET /seat/v1/status`. The minimum is the highest of: the server's own release (`seat::modver::deny_mods_older_than_server`, always on in this server), `[seats] min_mod_version`, and `[seats] latest_mod_url` (GitHub's latest release, read every 10 minutes). Semver order: `-rc.N` sits below its release. `[seats] allow_dev_mods` lets `dev` builds in on test hosts. Seated players keep their seat.
+- **Update to play online**: when the seat is refused with `UPDATE_REQUIRED`, the mod opens the drawer `update-required` over the game (at most once a minute). It shows why, then the update card with its Update button, and checks for the newest release if it doesn't know it yet.
+
 ## 2.0.8 — 2026-12-14
 
 - **Classic Grand Prix and Classic VS on online** (`MKW_CLASSIC_GP`, `MKW_CLASSIC_VS`): two players who differ load different courses for the same race. Going online, and once a second while online, the mod turns an off switch on with `settings_set` (Hacks tab) and draws one blank overlay frame so the queued change applies; one try per switch per going online, logged. They stay on afterwards.

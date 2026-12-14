@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "mkwmp"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "axum",
  "bytes",
@@ -962,6 +962,7 @@ dependencies = [
  "rcgen",
  "rustls",
  "rustls-pki-types",
+ "seat",
  "serde_json",
  "tokio",
  "tokio-rustls",
@@ -969,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "mkwmp-rules"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",

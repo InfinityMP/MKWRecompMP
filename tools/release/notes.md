@@ -1,3 +1,15 @@
+**MKWRecompMP 2.0.9**: online play now needs the newest version of the mod.
+
+**Playing online**
+
+- **Only the newest MKWRecompMP plays online.** A server now gives no seat to a mod older than its own version. If your mod is out of date when you go online, the mod opens **Update to play online**: it says why, with the **Update** button right there. Update, start the game again and you're back online. Offline play always works.
+- **Everyone online plays the same version,** so a fix in a new version reaches every race at once.
+
+**Hosting a server?**
+
+- **Your server only takes mods of its own version or newer.** Update the server with each release. To follow the newest release without redeploying, set `[seats] latest_mod_url = "https://api.github.com/repos/InfinityMP/MKWRecompMP/releases/latest"`; `[seats] min_mod_version` adds a fixed minimum. Test servers can let development builds in with `[seats] allow_dev_mods = true`. See docs/HOSTING.md.
+
+---
 **MKWRecompMP 2.0.8**: everyone online races on the same courses, fewer broken races, and results the players agree on.
 
 **Races and lobbies**
