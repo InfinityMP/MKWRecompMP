@@ -78,8 +78,9 @@ struct Match {
     contested: bool,
     /// ussids of the match (request `users` / `ussid_map` values, else the lobby's members).
     players: BTreeSet<u32>,
-    /// ussid -> race-player index, from the request's `ussid_map`.
-    index_of: HashMap<u32, i64>,
+    /// Race-player index -> ussid, the request's `ussid_map` as sent. Keyed by index: a split-screen seat is one
+    /// ussid with two race players, so a ussid may hold more than one index.
+    seat_of: BTreeMap<i64, u32>,
     /// ussids that left mid-match.
     retired: BTreeSet<u32>,
     complete_at: Option<f64>,
@@ -101,40 +102,33 @@ impl Match {
     /// index may be `total` or more (`total` = the mask's popcount; live 2026-12-14: index 6 of 6 players, dropped
     /// from every report by a 0..total check, then placed last).
     fn is_index(&self, index: i64) -> bool {
-        if self.index_of.is_empty() { (0..MAX_PLAYERS).contains(&index) } else { self.index_of.values().any(|&i| i == index) }
+        if self.seat_of.is_empty() { (0..MAX_PLAYERS).contains(&index) } else { self.seat_of.contains_key(&index) }
+    }
+
+    /// The race-player indices of `ussid`'s seat (two for a split-screen seat), lowest first.
+    fn indices_of(&self, ussid: u32) -> impl Iterator<Item = i64> + '_ {
+        self.seat_of.iter().filter(move |(_, &u)| u == ussid).map(|(&i, _)| i)
     }
 
     fn retired_indices(&self) -> Vec<i64> {
-        let mut out: Vec<i64> = self.retired.iter().filter_map(|u| self.index_of.get(u).copied()).collect();
-        out.sort_unstable();
-        out.retain(|i| !self.order.contains(i));
-        out
+        self.seat_of.iter().filter(|(i, u)| self.retired.contains(u) && !self.order.contains(i)).map(|(&i, _)| i).collect()
     }
 
     /// The final result's tail: the retired players, then the players still here whom no list named (a result made
     /// final by the idle deadline), each by index.
     fn unplaced_indices(&self) -> Vec<i64> {
         let mut out = self.retired_indices();
-        let mut unlisted: Vec<i64> = self
-            .index_of
-            .iter()
-            .filter(|(u, i)| !self.retired.contains(u) && !self.order.contains(i))
-            .map(|(_, &i)| i)
-            .collect();
-        unlisted.sort_unstable();
-        unlisted.dedup();
-        out.extend(unlisted.into_iter().filter(|i| !out.contains(i)).collect::<Vec<_>>());
+        out.extend(self.seat_of.iter().filter(|(i, u)| !self.retired.contains(u) && !self.order.contains(i)).map(|(&i, _)| i));
         out
     }
 
     /// For the log: each unplaced index with its ussid and whether it left or is still here ("2=54 here, 5=20 left"),
     /// so a stuck tail can be matched to the room's mesh host.
     fn unplaced_line(&self) -> String {
-        let ussid_of: HashMap<i64, u32> = self.index_of.iter().map(|(&u, &i)| (i, u)).collect();
         let parts: Vec<String> = self
             .unplaced_indices()
             .into_iter()
-            .map(|i| match ussid_of.get(&i) {
+            .map(|i| match self.seat_of.get(&i) {
                 Some(u) => format!("{i}={u} {}", if self.retired.contains(u) { "left" } else { "here" }),
                 None => format!("{i}=?"),
             })
@@ -145,23 +139,19 @@ impl Match {
     /// Every player is either in the order or retired. With a `ussid_map`, its players are the match: a seat the
     /// request's `total_player_count` counts but no mapped member holds can never be listed (live 2026-12-14, match
     /// 3770564897_1_0_1_ba570: a seat that left in the intermission was still in the count of 7, 6 mapped, and the
-    /// result waited for the idle deadline). Without one, `total` (a retired player without a known index counts).
+    /// result waited for the idle deadline). Every mapped index counts, both of a split-screen seat's. Without a map,
+    /// `total` (a retired player counts, its index unknown).
     fn complete(&self) -> bool {
-        if !self.index_of.is_empty() {
-            return self.index_of.iter().all(|(u, i)| self.retired.contains(u) || self.order.contains(i));
+        if !self.seat_of.is_empty() {
+            return self.seat_of.iter().all(|(i, u)| self.retired.contains(u) || self.order.contains(i));
         }
-        let retired_unplaced = self
-            .retired
-            .iter()
-            .filter(|u| self.index_of.get(u).map_or(true, |i| !self.order.contains(i)))
-            .count();
-        self.order.len() + retired_unplaced >= self.total
+        self.order.len() + self.retired.len() >= self.total
     }
 
-    /// Every player still here reported; with a `ussid_map`, its players (see [`Match::complete`]).
+    /// Every player still here reported; with a `ussid_map`, its seats (see [`Match::complete`]), one report each.
     fn reported_by_all(&self) -> bool {
-        if !self.index_of.is_empty() {
-            return self.index_of.keys().all(|u| self.retired.contains(u) || self.reporters.contains(u));
+        if !self.seat_of.is_empty() {
+            return self.seat_of.values().all(|u| self.retired.contains(u) || self.reporters.contains(u));
         }
         self.players.iter().filter(|u| !self.retired.contains(u)).all(|u| self.reporters.contains(u))
             && self.reporters.len() + self.retired.len() >= self.total
@@ -182,12 +172,13 @@ impl Match {
         let mut out: BTreeMap<u32, f64> = self.players.iter().map(|&u| (u, current(user(u).as_deref()).rating)).collect();
         let changes = rated && self.rating_enabled && self.scope.is_some_and(|s| vr::RATED_SCOPES.contains(&s));
         if let (true, Some(store)) = (changes, store) {
-            // a player nobody listed (one who left) loses to everyone listed, and ties the others like it
+            // a player nobody listed (one who left) loses to everyone listed, and ties the others like it; a
+            // split-screen seat is one account, rated by its lowest index
             let field: Vec<(u32, String, vr::Rating, i64)> = self
                 .players
                 .iter()
                 .filter_map(|&u| {
-                    let index = *self.index_of.get(&u)?;
+                    let index = self.indices_of(u).next()?;
                     let user = user(u)?;
                     let old = current(Some(&user));
                     Some((u, user, old, index))
@@ -219,7 +210,7 @@ impl Match {
         let active: BTreeMap<u32, (usize, Vec<i64>)> =
             self.reports.iter().filter(|(u, _)| !self.retired.contains(u)).map(|(u, r)| (*u, r.clone())).collect();
         let n = self.players.iter().filter(|u| !self.retired.contains(u)).count().max(1);
-        let mut everyone: Vec<i64> = self.index_of.values().chain(self.order.iter()).copied().collect();
+        let mut everyone: Vec<i64> = self.seat_of.keys().chain(self.order.iter()).copied().collect();
         everyone.sort_unstable();
         everyone.dedup();
         while let Some(x) = self.order.iter().copied().find(|i| !self.published.contains(i)) {
@@ -365,13 +356,13 @@ impl Referee {
             .and_then(|n| usize::try_from(n).ok())
             .filter(|&n| n > 0)
             .unwrap_or(members.len().max(2));
-        let mut index_of = HashMap::new();
+        let mut seat_of = BTreeMap::new();
         let mut players: BTreeSet<u32> = fields.get("users").map(Value::int_list).unwrap_or_default()
             .into_iter().filter_map(|u| u32::try_from(u).ok()).collect();
         if let Some(map) = fields.get("ussid_map").and_then(Value::entries) {
             for (index, ussid) in &map.0 {
                 if let (Ok(i), Some(u)) = (index.parse::<i64>(), ussid.as_int().and_then(|u| u32::try_from(u).ok())) {
-                    index_of.insert(u, i);
+                    seat_of.insert(i, u);
                     players.insert(u);
                 }
             }
@@ -379,8 +370,8 @@ impl Referee {
         if players.is_empty() {
             players.extend(members.iter().copied());
         }
-        if !index_of.is_empty() && index_of.len() != total {
-            eprintln!("referee: match {key}: total_player_count {total}, {} mapped; the mapped players are the match", index_of.len());
+        if !seat_of.is_empty() && seat_of.len() != total {
+            eprintln!("referee: match {key}: total_player_count {total}, {} mapped; the mapped players are the match", seat_of.len());
         }
         let id = Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("mkwmp-referee/{}/{key}", self.salt).as_bytes());
         let name = format!("{RESULT}{id}");
@@ -393,7 +384,7 @@ impl Referee {
             reports: BTreeMap::new(),
             contested: false,
             players,
-            index_of,
+            seat_of,
             retired: BTreeSet::new(),
             complete_at: None,
             moved_at: None,
@@ -581,6 +572,32 @@ mod tests {
         let v = last.unwrap();
         assert_eq!(status(&v), 1);
         assert_eq!(v.doc.fields.get("result"), Some(&report(&list).get("result").unwrap().clone()));
+    }
+
+    /// A split-screen seat: one ussid, two race players. Both indices are listed, waited for and placed; when the seat
+    /// leaves, both go last.
+    #[test]
+    fn a_split_screen_seat_has_two_indices() {
+        let map = [(0, 1), (1, 2), (2, 2)];
+        let ints = |l: &[i64]| Some(Value::List(l.iter().map(|&i| Value::Int(i)).collect()));
+        let mut r = Referee::new("lobby-a");
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &request(3, &map), &[1, 2], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        // index 1 still racing: not complete, even though both seats reported
+        r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[2, 0]), &[], 1, 1.0).unwrap();
+        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[2, 0]), &[], 2, 2.0).unwrap();
+        assert_eq!(status(&v), 0);
+        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[2, 0, 1]), &[], 3, 3.0).unwrap();
+        assert_eq!(status(&v), 1);
+        assert_eq!(v.doc.fields.get("result"), ints(&[2, 0, 1]).as_ref());
+
+        let mut r = Referee::new("lobby-a");
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &request(3, &map), &[1, 2], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        r.retire(2, 1, 1.0);
+        let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[0]), &[], 2, 2.0).unwrap();
+        assert_eq!(status(&v), 1);
+        assert_eq!(v.doc.fields.get("result"), ints(&[0, 1, 2]).as_ref());
     }
 
     #[test]
