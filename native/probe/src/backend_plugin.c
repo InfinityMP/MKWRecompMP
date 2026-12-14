@@ -295,6 +295,7 @@ static int decide_settings(const MkwPluginApi *api) {
     // (seatd_watch_friends below), because in native mode the mod's own friends service holds both
     c.watch_friends = 0;
     c.lang_pt = lang_pt;
+    seatapi_set_mod_version(MKWMP_VERSION);   // a server that lets only its newest release online checks it at the join
     seatd_start(&c);
     launcher_set_direct(seatd_request);
     char mode[16] = "";

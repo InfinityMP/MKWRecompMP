@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 mkwmp-rules = { path = "../rules" }
 npln-server.workspace = true
+seat = { path = "../../npln/rust/seat" }
 tokio.workspace = true
 
 [dev-dependencies]

@@ -491,6 +491,8 @@
  "updates.installed_text": "Naciśnij Graj: gra uruchomi się w nowej wersji.",
  "updates.live_text": "Pobieranie, sprawdzanie i instalowanie aktualizacji. Potem mkw-recomp sam się zamknie i otworzy ponownie.",
  "updates.live_text_open": "Pobieranie, sprawdzanie i instalowanie aktualizacji. Gra pozostaje w tym czasie otwarta.",
+ "updates.need_text": "Do gry online potrzebujesz najnowszej wersji MKWRecompMP. Zaktualizuj poniżej, a potem uruchom grę ponownie. Nadal możesz grać offline.",
+ "updates.need_title": "Zaktualizuj, aby grać online",
  "updates.no_package": "To wydanie nie zawiera pakietu, który mod może zainstalować sam. Zaktualizuj MKWRecompMP tak, jak został zainstalowany.",
  "updates.no_updater": "W folderze moda nie ma jego aktualizatora. Zainstaluj MKWRecompMP ponownie, aby zaktualizować.",
  "updates.required": "Zaktualizuj MKWRecompMP, aby grać online",

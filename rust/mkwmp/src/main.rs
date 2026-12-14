@@ -6,5 +6,7 @@
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let rules = mkwmp_rules::WorldRules::new(mkwmp_rules::vr::for_command(&args));
+    // The mod and the server are released together with one version: a mod older than this server gets no seat.
+    seat::modver::deny_mods_older_than_server();
     npln_server::run(mkwmp_rules::PRODUCT, std::sync::Arc::new(rules)).await
 }

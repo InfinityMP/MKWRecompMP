@@ -245,5 +245,7 @@
  "voice.test_mic_desc": "Toont hoe luid je microfoon is. Er wordt niets verstuurd.",
  "voice.unknown_player": "Onbekende speler",
  "voice.voice_on_desc": "Praat met je vrienden in een privékamer. Spraak is er alleen daar: een race via matchmaking heeft geen spraak.",
- "voice.you": "%s (jij)"
+ "voice.you": "%s (jij)",
+ "updates.need_title": "Update om online te spelen",
+ "updates.need_text": "Je hebt de nieuwste versie van MKWRecompMP nodig om online te spelen. Update hieronder en start het spel daarna opnieuw. Offline spelen kan nog steeds."
 }

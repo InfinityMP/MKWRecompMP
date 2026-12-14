@@ -432,6 +432,10 @@ static void discord_required(void) {
 
 int mkwmp_discord_link_shown(void) { return plat_load(&g_link_shown); }
 
+void mkwmp_community_show_page(const char *page_id) {
+    if (page_id) show_page(page_id);
+}
+
 int mkwmp_page_community_register(void) {
     for (int i = 0; i < SPOTS; i++) plat_store(&g_spots[i].hidden, 1);
     register_entries(plat_load(&g_logo));

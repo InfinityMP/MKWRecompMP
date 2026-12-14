@@ -245,5 +245,7 @@
  "voice.test_mic_desc": "Mostra o volume do teu microfone. Nada é enviado.",
  "voice.unknown_player": "Jogador desconhecido",
  "voice.voice_on_desc": "Fala com os amigos numa sala privada. A voz só existe aí: uma corrida em sala pública não a tem.",
- "voice.you": "%s (tu)"
+ "voice.you": "%s (tu)",
+ "updates.need_title": "Atualiza para jogar online",
+ "updates.need_text": "Precisas da versão mais recente do MKWRecompMP para jogar online. Atualiza abaixo e depois abre o jogo outra vez. Ainda podes jogar offline."
 }

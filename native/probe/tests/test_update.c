@@ -24,6 +24,7 @@
 #include "../src/online/update.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
+#include "../src/ui/page_about.h"
 #include "../src/ui/page_whatsnew.h"
 #include "../src/ui/ui.h"
 #include "../src/updater/upd_semver.h"
@@ -564,6 +565,19 @@ int main(int argc, char **argv) {
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && hits() == asked + 1);
     assert(registered("toast mod-update info \"MKWRecompMP update available\" \"A new update for MKWRecompMP (version 1.1.0) is available. Update it in "
                       "the mod's options: Mods > MKWRecompMP > Options > About.\" page=options\n", 1));
+    // the server refused the seat (UPDATE_REQUIRED): the page "update-required" opens by itself, says why and offers
+    // the update; asked again at once (the game retries), it does not open again
+    int checks = hits();
+    mkwmp_about_update_required();
+    assert(fake_ui_opened() && !strcmp(fake_ui_opened(), "update-required"));
+    assert(fake_ui_build(MKW_UI_PAGE, "update-required", 1, g_text, sizeof g_text) > 0);
+    assert(strstr(g_text, "card need.why \"Update to play online\" \"You need the latest version of MKWRecompMP to play online."));
+    assert(strstr(g_text, "card upd.available \"Version 1.1.0 is available\"") && strstr(g_text, "button upd.install"));
+    assert(!strstr(g_text, "upd.required"));
+    assert(hits() == checks);   // the newest release was known: not asked again
+    assert(ui_open("options"));
+    mkwmp_about_update_required();
+    assert(!strcmp(fake_ui_opened(), "options"));
     char opens[64];
     assert(fake_ui_activate(MKW_UI_TOAST, "mod-update", opens, sizeof opens) && !strcmp(opens, "options"));
     assert(ui_remove(MKW_UI_TOAST, "mod-update") == 1);

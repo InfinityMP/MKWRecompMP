@@ -9,6 +9,7 @@
 #include "../online/core.h"
 #include "account_text.h"   // mkwmp_account_ready
 #include "discord_link.h"
+#include "page_about.h"       // UPDATE_REQUIRED: the page "update-required"
 #include "page_community.h"
 #include "../plat.h"
 
@@ -109,6 +110,7 @@ void mkwmp_online_seat(const SeatdSeat *seat) {
         if (moved || strcmp(was.code, now.code)) ui_toast(MKW_UI_TONE_ERROR, "seat", kOnline.refused, refusal_text(&now));
         if (!strcmp(now.code, "PRIVACY_REQUIRED")) account_consent_sync(1);   // the pages ask for it again
         if (!strcmp(now.code, "DISCORD_REQUIRED")) online_core_discord_required();   // the page "discord-link"
+        if (!strcmp(now.code, "UPDATE_REQUIRED")) mkwmp_about_update_required();     // the page "update-required"
         break;
     case SEATD_SEAT_UNAVAILABLE:
         if (moved) ui_toast(MKW_UI_TONE_WARN, "seat", kOnline.toast_offline, kOnline.unavailable_text);

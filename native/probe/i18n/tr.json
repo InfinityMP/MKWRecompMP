@@ -491,6 +491,8 @@
  "updates.installed_text": "Oyna'ya bas: oyun yeni sürümle başlar.",
  "updates.live_text": "Güncelleme indiriliyor, doğrulanıyor ve yükleniyor. Ardından mkw-recomp kendiliğinden kapanıp yeniden açılır.",
  "updates.live_text_open": "Güncelleme indiriliyor, doğrulanıyor ve yükleniyor. Bu sırada oyun açık kalır.",
+ "updates.need_text": "Çevrim içi oynamak için MKWRecompMP'nin en son sürümü gerekiyor. Aşağıdan güncelle, sonra oyunu yeniden başlat. Çevrim dışı oynamaya devam edebilirsin.",
+ "updates.need_title": "Çevrim içi oynamak için güncelle",
  "updates.no_package": "Bu sürümde modun kendi başına yükleyebileceği bir paket yok. MKWRecompMP'yi nasıl yüklediysen öyle güncelle.",
  "updates.no_updater": "Modun güncelleyicisi klasöründe yok. Güncellemek için MKWRecompMP'yi yeniden yükle.",
  "updates.required": "Çevrimiçi oynamak için MKWRecompMP'yi güncelle",

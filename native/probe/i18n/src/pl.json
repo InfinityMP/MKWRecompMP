@@ -245,5 +245,7 @@
  "voice.test_mic_desc": "Pokazuje, jak głośny jest twój mikrofon. Nic nie jest nigdzie wysyłane.",
  "voice.unknown_player": "Nieznany gracz",
  "voice.voice_on_desc": "Rozmawiaj ze znajomymi w prywatnym pokoju. Głos działa tylko tam: w wyścigu z losowymi graczami go nie ma.",
- "voice.you": "%s (ty)"
+ "voice.you": "%s (ty)",
+ "updates.need_title": "Zaktualizuj, aby grać online",
+ "updates.need_text": "Do gry online potrzebujesz najnowszej wersji MKWRecompMP. Zaktualizuj poniżej, a potem uruchom grę ponownie. Nadal możesz grać offline."
 }

@@ -337,6 +337,9 @@ fn seat_call(port: u16, method: &str, path: &str, bearer: Option<&str>, body: &s
     serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
 }
 
+/// The mod's version a seat asks with: the server's own (a mod older than the server gets no seat).
+const MOD: &str = env!("CARGO_PKG_VERSION");
+
 #[tokio::test(flavor = "multi_thread")]
 async fn roster_sync_ends_a_dropped_seat() {
     let (lobby, cert) = start_with(true);
@@ -344,7 +347,7 @@ async fn roster_sync_ends_a_dropped_seat() {
     let mut tickets = vec![];
     for (name, friend) in [("Ana", "bia"), ("Bia", "ana")] {
         let pin = seat_call(p, "POST", "/seat/v1/profiles", None, &format!(r#"{{"name":"{name}"}}"#))["pin"].as_str().unwrap().to_string();
-        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}","friends":["{friend}"]}}"#));
+        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}","friends":["{friend}"],"modVersion":"{MOD}"}}"#));
         let ticket = v["ticket"]["token"].as_str().expect("seated with a ticket").to_string();
         tickets.push((v["sessionId"].as_str().unwrap().to_string(), v["sessionKey"].as_str().unwrap().to_string(), ticket));
     }
@@ -373,10 +376,18 @@ async fn voice_relay_gives_matchmade_lobbies_no_voice() {
     use gateway::voice;
     let (lobby, cert) = start_with(true);
     let p = lobby.seat_port;
+    // a mod older than this server, or one that says no version (every mod before 2.0.9), gets no seat
+    let pin = seat_call(p, "POST", "/seat/v1/profiles", None, r#"{"name":"Old"}"#)["pin"].as_str().unwrap().to_string();
+    for extra in ["", r#","modVersion":"1.0.0""#, r#","modVersion":"dev""#] {
+        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"Old","pin":"{pin}"{extra}}}"#));
+        assert_eq!(v["error"]["code"], "UPDATE_REQUIRED", "{extra}: {v}");
+    }
+    let s = seat_call(p, "GET", "/seat/v1/status", None, "");
+    assert_eq!(s["minModVersion"], MOD);
     let mut tickets = vec![];
     for name in ["Vox", "Ear"] {
         let pin = seat_call(p, "POST", "/seat/v1/profiles", None, &format!(r#"{{"name":"{name}"}}"#))["pin"].as_str().unwrap().to_string();
-        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}"}}"#));
+        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}","modVersion":"{MOD}"}}"#));
         tickets.push(v["ticket"]["token"].as_str().expect("seated with a ticket").to_string());
     }
     let udp = |t: &str| {

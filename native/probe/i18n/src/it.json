@@ -245,5 +245,7 @@
  "voice.test_mic_desc": "Mostra il livello del tuo microfono. Non viene inviato nulla.",
  "voice.unknown_player": "Giocatore sconosciuto",
  "voice.voice_on_desc": "Parla con gli amici in una stanza privata. La voce esiste solo lì: nelle gare con matchmaking non c'è.",
- "voice.you": "%s (tu)"
+ "voice.you": "%s (tu)",
+ "updates.need_title": "Aggiorna per giocare online",
+ "updates.need_text": "Ti serve l'ultima versione di MKWRecompMP per giocare online. Aggiorna qui sotto, poi riavvia il gioco. Puoi ancora giocare offline."
 }

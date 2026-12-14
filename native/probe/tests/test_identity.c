@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
     assert(argc == 5);
     const char *server = argv[1], *idp = argv[2], *own = argv[3];
     plat_set_home(argv[4]);
+    seatapi_set_mod_version("dev");   // the servers take "dev" ([seats] allow_dev_mods in test_identity.py)
     char accounts[300], where[300], pin[MKWMP_PIN_MAX], bia_pin[SEATAPI_PIN_LEN + 1];
     assert(seatapi_accounts_base(server, idp, accounts, sizeof accounts) && seatapi_is_identity(accounts));
 
@@ -175,6 +176,13 @@ int main(int argc, char **argv) {
     // ---- a released mod: the name and the PIN to the game server
     SeatApiView v;
     char old_pin[SEATAPI_PIN_LEN + 1];
+    seatapi_set_mod_version(NULL);   // a mod from before the version check says none: no seat
+    SeatApiResult old = seatapi_join(server, "Ana_1", pin, &v);
+    assert(old.status == 403 && !strcmp(old.code, "UPDATE_REQUIRED"));
+    seatapi_set_mod_version("1.0.0");   // older than the server: no seat
+    assert(seatapi_join(server, "Ana_1", pin, &v).status == 403);
+    seatapi_set_mod_version("dev");
+    printf("an outdated mod: no seat (UPDATE_REQUIRED: %s)\n", old.message);
     assert(seatapi_join(server, "Ana_1", pin, &v).status == 201 && !strcmp(v.state, "seated") && v.ticket[0]);
     assert(seatapi_leave(server, v.session_id, v.session_key).status / 100 == 2);
     assert(seatapi_register(server, "Old_1", old_pin).status == 201);

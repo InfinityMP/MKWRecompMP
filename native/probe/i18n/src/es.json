@@ -245,5 +245,7 @@
  "voice.test_mic_desc": "Muestra el nivel de tu micrófono. No se envía nada a ningún sitio.",
  "voice.unknown_player": "Jugador desconocido",
  "voice.voice_on_desc": "Habla con tus amigos en una sala privada. La voz solo existe allí: las carreras con emparejamiento no tienen.",
- "voice.you": "%s (tú)"
+ "voice.you": "%s (tú)",
+ "updates.need_title": "Actualiza para jugar en línea",
+ "updates.need_text": "Necesitas la última versión de MKWRecompMP para jugar en línea. Actualiza abajo y luego vuelve a iniciar el juego. Puedes seguir jugando sin conexión."
 }

@@ -246,5 +246,7 @@
  "voice.test_mic_desc": "Mikrofonunun ne kadar yüksek olduğunu gösterir. Hiçbir yere bir şey gönderilmez.",
  "voice.unknown_player": "Bilinmeyen oyuncu",
  "voice.voice_on_desc": "Özel odada arkadaşlarınla konuş. Ses yalnızca orada vardır: eşleştirmeli yarışta yoktur.",
- "voice.you": "%s (sen)"
+ "voice.you": "%s (sen)",
+ "updates.need_title": "Çevrim içi oynamak için güncelle",
+ "updates.need_text": "Çevrim içi oynamak için MKWRecompMP'nin en son sürümü gerekiyor. Aşağıdan güncelle, sonra oyunu yeniden başlat. Çevrim dışı oynamaya devam edebilirsin."
 }

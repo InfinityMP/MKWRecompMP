@@ -41,6 +41,7 @@ bind = "127.0.0.1:0"
 capacity = 4
 bind = "127.0.0.1:{port}"
 lobby_endpoint = "127.0.0.1:8905"
+allow_dev_mods = true   # the test's mod says "dev": a mod older than the server, or that says nothing, gets no seat
 [registry]
 file = "{name}.db"
 [ticket]

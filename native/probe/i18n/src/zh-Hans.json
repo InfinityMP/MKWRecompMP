@@ -246,5 +246,7 @@
  "voice.test_mic_desc": "显示麦克风的音量大小。不会发送任何内容。",
  "voice.unknown_player": "未知玩家",
  "voice.voice_on_desc": "在私人房间中和好友通话。语音只在那里可用：匹配比赛中没有语音。",
- "voice.you": "%s（你）"
+ "voice.you": "%s（你）",
+ "updates.need_title": "更新后才能在线游玩",
+ "updates.need_text": "在线游玩需要最新版本的 MKWRecompMP。请在下方更新，然后重新启动游戏。离线游玩不受影响。"
 }

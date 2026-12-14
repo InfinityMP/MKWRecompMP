@@ -7,6 +7,7 @@
 
 #include "../online/core.h"
 #include "../online/update.h"
+#include "../plat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -225,11 +226,44 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     if (b->row_action(b, "about.account", kAbout.account, line, kAbout.account_desc)) online_core_reload();
 }
 
+// The page "update-required": opened by itself when the server refuses the seat to an outdated mod
+// (mkwmp_about_update_required): why, then the same update card as Options > About, with its Update button.
+static const char *const kNeedTitle = K("updates.need_title", "Update to play online");
+static const char *const kNeedText = K("updates.need_text", "You need the latest version of MKWRecompMP to play online. "
+                                                             "Update below, then start the game again. You can still play offline.");
+
+static void build_required(const MkwUiBuilder *b, void *user) {
+    (void)user;
+    if (!ui_builder_ok(b)) return;
+    UpdateView v;
+    update_view(&v);
+    MkwUiIcon shield = ui_icon("shield");
+    b->card(b, "need.why", mkwmp_str(kNeedTitle), mkwmp_str(kNeedText), &shield, MKW_UI_TONE_WARN);
+    v.online_blocked = 0;   // the card above says it
+    build_update(b, &v);
+}
+
+enum { REQUIRED_EVERY_MS = 60 * 1000 };
+static uint64_t g_required_at;
+
+void mkwmp_about_update_required(void) {
+    uint64_t now = plat_ms(), at = __atomic_load_n(&g_required_at, __ATOMIC_SEQ_CST);
+    if (at && now - at < REQUIRED_EVERY_MS) return;   // the game asks again at once: one page, not one per try
+    if (!__atomic_compare_exchange_n(&g_required_at, &at, now, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) return;
+    UpdateView v;
+    update_view(&v);
+    // the Update button needs the newest release known: ask now unless that answer is here or coming
+    if (!v.checking && v.state != UPDATE_AVAILABLE && v.state != UPDATE_STARTED && v.state != UPDATE_INSTALLED) update_check();
+    mkwmp_community_show_page("update-required");
+}
+
 int mkwmp_page_about_register(int order) {
     g_home = 0;
     update_on_change(on_change);
     update_on_found(on_found);
     update_set_restart(mkwmp_ui_host() == MKW_UI_HOST_LAUNCHER);
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "update-required", UI_TITLE(kNeedTitle), .build = build_required,
+                        .present = MKW_UI_PRESENT_DRAWER, .icon = ui_icon("download")});
     int ok = ui_nav((MkwUiNavItem){.page = "options", .id = "about", UI_LABEL(kAboutEn.title), .icon = ui_icon("info"),
                                    .order = order, .build = build_about});
     update_start(mkwmp_ui_version(), mkwmp_ui_mod_dir(),

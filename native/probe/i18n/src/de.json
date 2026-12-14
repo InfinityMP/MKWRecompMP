@@ -245,5 +245,7 @@
  "voice.test_mic_desc": "Zeigt, wie laut dein Mikrofon ist. Es wird nichts gesendet.",
  "voice.unknown_player": "Unbekannter Spieler",
  "voice.voice_on_desc": "Sprich mit deinen Freunden in einem privaten Raum. Sprachchat gibt es nur dort: In einem öffentlichen Rennen gibt es keinen.",
- "voice.you": "%s (du)"
+ "voice.you": "%s (du)",
+ "updates.need_title": "Aktualisieren, um online zu spielen",
+ "updates.need_text": "Du brauchst die neueste Version von MKWRecompMP, um online zu spielen. Aktualisiere unten und starte das Spiel dann neu. Offline spielen geht weiterhin."
 }

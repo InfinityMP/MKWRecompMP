@@ -13,5 +13,9 @@
 // Registers the sidebar entry options/about (order: its place) and starts online/update.c for this host. 1 done.
 // Called by mkwmp_ui_pages_register after the Options page exists.
 int mkwmp_page_about_register(int order);
+// The seat was refused with UPDATE_REQUIRED (page_online.c, the seat's sink): opens the drawer "update-required" (you
+// need the latest version to play online, and the update card with its Update button) over the game, at most once a
+// minute, and asks for the newest release if it is not known yet. Any thread, returns at once.
+void mkwmp_about_update_required(void);
 
 #endif

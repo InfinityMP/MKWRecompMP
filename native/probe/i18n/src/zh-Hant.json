@@ -246,5 +246,7 @@
  "voice.test_mic_desc": "顯示麥克風的音量大小。不會傳送任何內容。",
  "voice.unknown_player": "未知的玩家",
  "voice.voice_on_desc": "在私人房間和好友通話。語音只在那裡提供：配對比賽中沒有語音。",
- "voice.you": "%s（你）"
+ "voice.you": "%s（你）",
+ "updates.need_title": "更新後才能線上遊玩",
+ "updates.need_text": "線上遊玩需要最新版本的 MKWRecompMP。請在下方更新，然後重新啟動遊戲。離線遊玩不受影響。"
 }

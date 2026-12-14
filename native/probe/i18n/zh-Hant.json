@@ -491,6 +491,8 @@
  "updates.installed_text": "按「開始遊戲」：遊戲將以新版本啟動。",
  "updates.live_text": "正在下載、驗證並安裝更新。完成後，mkw-recomp 會自動關閉並重新開啟。",
  "updates.live_text_open": "正在下載、驗證並安裝更新。在此期間遊戲保持開啟。",
+ "updates.need_text": "線上遊玩需要最新版本的 MKWRecompMP。請在下方更新，然後重新啟動遊戲。離線遊玩不受影響。",
+ "updates.need_title": "更新後才能線上遊玩",
  "updates.no_package": "這個發行版本沒有模組可以自行安裝的套件。請用你當初安裝 MKWRecompMP 的方式更新。",
  "updates.no_updater": "模組的資料夾裡沒有更新程式。請重新安裝 MKWRecompMP 來更新。",
  "updates.required": "更新 MKWRecompMP 才能線上遊玩",
