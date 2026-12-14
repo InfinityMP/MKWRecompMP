@@ -71,7 +71,7 @@ struct Match {
     published: Vec<i64>,
     /// ussids that reported.
     reporters: HashSet<u32>,
-    /// Each reporter's own list (its longest), with the turn of its first report (ties go to the earlier).
+    /// Each reporter's own list (its longest), with the turn of its first report.
     reports: BTreeMap<u32, (usize, Vec<i64>)>,
     /// Some pair had reporters on both sides (logged once).
     contested: bool,
@@ -275,7 +275,8 @@ fn pair_score(reports: &BTreeMap<u32, (usize, Vec<i64>)>, a: i64, b: i64) -> f64
 }
 
 /// The finish order: every player any report lists, by pairs won against the others (a tie half), best first; equal
-/// scores in the earliest place a report gave them. And whether some pair had reporters on both sides.
+/// scores (a pair the reporters split on) by race-player index, so reporting first wins nothing. And whether some pair
+/// had reporters on both sides.
 fn consensus(reports: &BTreeMap<u32, (usize, Vec<i64>)>) -> (Vec<i64>, bool) {
     let mut players: Vec<i64> = Vec::new();
     for (_, l) in reports.values() {
@@ -286,9 +287,9 @@ fn consensus(reports: &BTreeMap<u32, (usize, Vec<i64>)>) -> (Vec<i64>, bool) {
         }
     }
     let score = |a: i64| players.iter().filter(|&&b| b != a).map(|&b| pair_score(reports, a, b)).sum::<f64>();
-    let first = |a: i64| reports.values().filter_map(|(t, l)| l.iter().position(|&i| i == a).map(|p| (p, *t))).min();
     let mut order = players.clone();
-    order.sort_by(|&a, &b| score(b).total_cmp(&score(a)).then(first(a).cmp(&first(b))));
+    // equal scores (a split pair) by race-player index: neutral, so reporting first wins nothing
+    order.sort_by(|&a, &b| score(b).total_cmp(&score(a)).then(a.cmp(&b)));
     let contested = players.iter().enumerate().any(|(k, &a)| {
         players[k + 1..].iter().any(|&b| ahead(reports, a, b) > 0 && ahead(reports, b, a) > 0)
     });
@@ -749,8 +750,10 @@ mod tests {
     #[test]
     fn two_players_who_disagree_tie() {
         let store = Arc::new(Store::memory());
-        let (got, _) = rated_race(&store, &[(20, &[1, 0]), (10, &[0, 1])]);
+        let (got, order) = rated_race(&store, &[(20, &[1, 0]), (10, &[0, 1])]);
         assert_eq!((rating(&got, "10"), rating(&got, "20")), (vr::START, vr::START));
+        // the screen too: by index, not by who reported first
+        assert_eq!(order, vec![0, 1]);
         // agreeing devices, one still a place short (cumulative lists), agree
         let (got, order) = rated_race(&Arc::new(Store::memory()), &[(10, &[1, 0]), (20, &[1])]);
         assert_eq!(order, vec![1, 0]);
@@ -861,7 +864,8 @@ mod tests {
         assert_eq!(r(&[(1, 0, &[2, 0, 1])]), (vec![2, 0, 1], false));
         // 2 against 1: the majority wins every pair
         assert_eq!(r(&[(1, 0, &[1, 0, 2]), (2, 1, &[0, 1, 2]), (3, 2, &[0, 1, 2])]), (vec![0, 1, 2], true));
-        // 1 against 1: a tie, in the earliest place a report gave
+        // 1 against 1: a tie, by race-player index whoever reported first
+        assert_eq!(r(&[(1, 0, &[1, 0]), (2, 1, &[0, 1])]), (vec![0, 1], true));
         assert_eq!(r(&[(1, 1, &[1, 0]), (2, 0, &[0, 1])]), (vec![0, 1], true));
         // one inserted earlier on one device (live): everyone else keeps the agreed order around it
         let (order, _) = r(&[(1, 0, &[0, 3, 7, 1, 4, 6, 10]), (2, 1, &[0, 3, 7, 11, 1, 4, 6, 10, 2, 5])]);
