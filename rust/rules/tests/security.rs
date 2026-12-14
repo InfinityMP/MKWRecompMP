@@ -84,6 +84,20 @@ fn a_gamesync_token_needs_a_player_who_signed_in_from_that_address() {
     assert_eq!(members(&p, &a, &lobby), 2);
 }
 
+/// Two players behind one address, the second whose sign-in came from another (a carrier NAT): its bearer-less
+/// Gamesync call is refused, and nobody is banned for it.
+#[test]
+fn a_shared_address_bans_nobody() {
+    let p = prod();
+    let (a, _b, lobby) = lobby_of_two(&p);
+    let cid = p.player_from("Cid", "198.51.100.20");
+    let from_ana_ip = p.stranger("203.0.113.1");
+    assert_eq!(p.w.unary(from_ana_ip, ISSUE, None, &Msg::new().bytes(2, &cid.uid).0), Err(code::UNAUTHENTICATED));
+    assert_eq!(members(&p, &a, &lobby), 2, "Ana stays");
+    assert!(sign_in_from(&p.w, &p.ticket("Ana"), Some("203.0.113.1")).is_ok());
+    assert!(sign_in_from(&p.w, &p.ticket("Cid"), Some("203.0.113.1")).is_ok());
+}
+
 #[test]
 fn a_gamesync_token_never_becomes_a_sign_in() {
     let p = prod();
