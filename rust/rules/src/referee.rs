@@ -108,6 +108,21 @@ impl Match {
         out
     }
 
+    /// For the log: each unplaced index with its ussid and whether it left or is still here ("2=54 here, 5=20 left"),
+    /// so a stuck tail can be matched to the room's mesh host.
+    fn unplaced_line(&self) -> String {
+        let ussid_of: HashMap<i64, u32> = self.index_of.iter().map(|(&u, &i)| (i, u)).collect();
+        let parts: Vec<String> = self
+            .unplaced_indices()
+            .into_iter()
+            .map(|i| match ussid_of.get(&i) {
+                Some(u) => format!("{i}={u} {}", if self.retired.contains(u) { "left" } else { "here" }),
+                None => format!("{i}=?"),
+            })
+            .collect();
+        if parts.is_empty() { "-".to_owned() } else { parts.join(", ") }
+    }
+
     /// Every player is either in the order or retired (a retired player without a known
     /// index still counts).
     fn complete(&self) -> bool {
@@ -402,8 +417,8 @@ impl Referee {
             let graced = m.complete_at.is_some_and(|t| mono - t >= GRACE_SECS);
             let idle = m.moved_at.is_some_and(|t| mono - t >= idle_secs(m));
             if idle && !graced {
-                eprintln!("referee: match {}: the order stood still {} s, final with {} of {} listed ({})",
-                          m.key, idle_secs(m), m.order.len(), m.total, m.reports_line());
+                eprintln!("referee: match {}: the order stood still {} s, final with {} of {} listed ({}); unplaced: {}",
+                          m.key, idle_secs(m), m.order.len(), m.total, m.reports_line(), m.unplaced_line());
             }
             if graced || idle {
                 m.final_ = true;
