@@ -1,3 +1,17 @@
+**MKWRecompMP 2.0.10**: a safer online: every player is who their account says.
+
+**Playing online**
+
+- **Only real, signed-in players race.** The server now accepts a player only through their own account's sign-in, so nobody can join under someone else's name or with no name at all.
+- **Pretending to be another player gets you banned** on the spot, account and address.
+- **Fairer races and VR.** One player alone can no longer change race results or anyone's VR, or touch other players' race data.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older. After updating, you sign in once more.
+
+**Hosting a server?**
+
+- **Update your server.** This release closes holes in the lobby's sign-in; servers on 2.0.9 or older should update now.
+
+---
 **MKWRecompMP 2.0.9**: online play now needs the newest version of the mod.
 
 **Playing online**

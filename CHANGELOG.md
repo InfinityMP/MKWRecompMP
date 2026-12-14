@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.10 — 2026-12-14
+
+- **Lobby sign-in hardened** (npln 4956d35, 56fed1e). A player is known only through a seat ticket: the lobby's tokens carry the ticket's name and only such a token names a player where tickets are required; a Gamesync token is never proof for a new sign-in; a connection's user comes from its own token, never from what it asks for. A signed-in client that names another player is banned (profile and address). Connections without a player get nothing but sign-in; a ticket needs a visible name. Messages reach only the sender's own sessions, lobby mates and friends; Room IDs and room cancels are for members only.
+- **Referee**: results are the server's alone, and a member's mesh entry its own; a match's players are lobby members (at most 24, at most 8 open matches per lobby); a rating moves only with two or more reports. Tests: `rust/rules/tests/security.rs`.
+
 ## 2.0.9 — 2026-12-14
 
 - **Only mods at or above a minimum get a seat** (npln ef2241c). The mod sends `modVersion` when it joins (`seatapi_set_mod_version`). The seat server refuses an older mod, or one that sends none (every mod up to 2.0.8), with 403 `UPDATE_REQUIRED`, and names the minimum as `minModVersion` in `GET /seat/v1/status`. The minimum is the highest of: the server's own release (`seat::modver::deny_mods_older_than_server`, always on in this server), `[seats] min_mod_version`, and `[seats] latest_mod_url` (GitHub's latest release, read every 10 minutes). Semver order: `-rc.N` sits below its release. `[seats] allow_dev_mods` lets `dev` builds in on test hosts. Seated players keep their seat.
