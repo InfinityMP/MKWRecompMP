@@ -182,6 +182,18 @@ impl GameRules for WorldRules {
     /// Every write names its writer and member number: that is how the referee learns which user a result's ussid is.
     fn may_write(&self, name: &str, writer: &str, ussid: u32) -> bool {
         self.vr.note_member(ussid, writer);
+        // The referee's results are the server's; a member's mesh entry (`__pus/<uid>`) is that member's alone
+        // (2026-12-14: one member deleted others' entries and published a forged final result).
+        if name.starts_with(referee::RESULT) {
+            eprintln!("referee: {writer} (ussid {ussid}) wrote a result {name}: refused");
+            return false;
+        }
+        if let Some(owner) = name.strip_prefix("docs/__pgn/").and_then(|r| r.split_once("/__pus/")).map(|(_, id)| id.split('/').next().unwrap_or(id)) {
+            if !lobby::users::same_user(owner, writer) {
+                eprintln!("lobby: {writer} (ussid {ussid}) wrote another member's {name}: refused");
+                return false;
+            }
+        }
         let own = own_player_static(name, writer, ussid).or_else(|| own_referee_doc(name, ussid)).unwrap_or(true);
         if !own && name.starts_with("docs/@@Referee") {
             eprintln!("referee: {writer} (ussid {ussid}) wrote another seat's {name}: refused");

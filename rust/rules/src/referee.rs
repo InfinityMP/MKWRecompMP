@@ -55,6 +55,10 @@ pub const IDLE_SECS_RACE: f64 = 60.0;
 pub const IDLE_SECS_OTHER: f64 = 150.0;
 /// Slots of the game's result list (and of its race-player mask).
 const MAX_PLAYERS: i64 = 24;
+/// The most players (and race-player indices) one match takes.
+const MAX_RACE_PLAYERS: usize = MAX_PLAYERS as usize;
+/// The most matches a lobby keeps open at once.
+const MAX_OPEN_MATCHES: usize = 8;
 
 /// How long `m`'s order may stand still before the result is final with what it has.
 fn idle_secs(m: &Match) -> f64 {
@@ -170,7 +174,12 @@ impl Match {
             _ => vr::Rating::default(),
         };
         let mut out: BTreeMap<u32, f64> = self.players.iter().map(|&u| (u, current(user(u).as_deref()).rating)).collect();
-        let changes = rated && self.rating_enabled && self.scope.is_some_and(|s| vr::RATED_SCOPES.contains(&s));
+        // One device alone never moves anyone's rating: at least two players' reports (2026-12-14, one member's fake
+        // matches moved a stranger's VR).
+        let changes = rated
+            && self.rating_enabled
+            && self.reporters.len() >= 2
+            && self.scope.is_some_and(|s| vr::RATED_SCOPES.contains(&s));
         if let (true, Some(store)) = (changes, store) {
             // a player nobody listed (one who left) loses to everyone listed, and ties the others like it; a
             // split-screen seat is one account, rated by its lowest index
@@ -346,6 +355,16 @@ impl Referee {
         let session_count = self.session_count;
         let parts: Vec<&str> = rest.split('/').collect();
         let [_, "Request", key] = parts[..] else { return None };
+        // Bounded: a few open matches per lobby, and the keys answered (a lobby lives for hours, not thousands of races).
+        if key.len() > 128 || self.matches.values().filter(|m| !m.final_).count() >= MAX_OPEN_MATCHES {
+            return None;
+        }
+        if self.answered.len() >= 4096 {
+            self.answered.clear();
+        }
+        if self.matches.len() >= 256 {
+            self.matches.retain(|_, m| !m.final_);
+        }
         if !self.answered.insert(key.to_owned()) {
             return None;
         }
@@ -359,17 +378,31 @@ impl Referee {
         let mut seat_of = BTreeMap::new();
         let mut players: BTreeSet<u32> = fields.get("users").map(Value::int_list).unwrap_or_default()
             .into_iter().filter_map(|u| u32::try_from(u).ok()).collect();
+        // Only the lobby's members are a match's players, at most a full race of them (2026-12-14: a member listed
+        // strangers to move their VR, and hundreds of indices held the lobby lock for seconds).
+        let member = |u: &u32| members.is_empty() || members.contains(u);
+        players.retain(member);
         if let Some(map) = fields.get("ussid_map").and_then(Value::entries) {
             for (index, ussid) in &map.0 {
+                if seat_of.len() >= MAX_RACE_PLAYERS {
+                    break;
+                }
                 if let (Ok(i), Some(u)) = (index.parse::<i64>(), ussid.as_int().and_then(|u| u32::try_from(u).ok())) {
-                    seat_of.insert(i, u);
-                    players.insert(u);
+                    if (0..MAX_RACE_PLAYERS as i64).contains(&i) && member(&u) {
+                        seat_of.insert(i, u);
+                        players.insert(u);
+                    }
                 }
             }
         }
-        if players.is_empty() {
-            players.extend(members.iter().copied());
+        while players.len() > MAX_RACE_PLAYERS {
+            let last = *players.iter().next_back().expect("not empty");
+            players.remove(&last);
         }
+        if players.is_empty() {
+            players.extend(members.iter().copied().take(MAX_RACE_PLAYERS));
+        }
+        let total = total.min(MAX_RACE_PLAYERS);
         if !seat_of.is_empty() && seat_of.len() != total {
             eprintln!("referee: match {key}: total_player_count {total}, {} mapped; the mapped players are the match", seat_of.len());
         }
