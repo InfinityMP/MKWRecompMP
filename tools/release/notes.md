@@ -1,4 +1,18 @@
-**MKWRecompMP 2.0.11**: no more everyone dropping after a race.
+**MKWRecompMP 2.0.12**: races end for everyone, CPUs and friend rooms included.
+
+**Playing online**
+
+- **No more whole lobbies dropping about a minute after a race.** A game leaves the race only once every racer has a place, but the server's result often left racers out (CPUs and players it had not matched to a seat), so every game waited until it gave up. The result now lists every racer.
+- **Friend rooms with CPUs race again after the first race.** Same cause: the CPUs never got a place.
+- **The mod helps a game that missed someone's finish** take the server's result anyway (games 1.8.0 and 1.9.0).
+- **Previous Races is gone.** The mod keeps no history of your races any more, and deletes the old one when it starts.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
+
+**Hosting a server?**
+
+- **Update your server**: the race results fix is in the server.
+
+---**MKWRecompMP 2.0.11**: no more everyone dropping after a race.
 
 **Playing online**
 

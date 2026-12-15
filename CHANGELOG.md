@@ -2,7 +2,9 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
-## Unreleased
+## 2.0.12 — 2026-12-15
+
+- **Lobby (npln 18f5a47, the server live since 2.0.11's hotfixes)**: nobody waits for a lobby that lost half its players since the verdict or sat 180 s between races; each player's connection quality (round trips, message gaps, TURN relay) is logged per lobby member at assignments, late joins and verdicts, and when the mesh host leaves; `[lobby.policy] host_by_connection` (default false) gives a new matchmade lobby's host place to its steadiest connection.
 
 - **Previous Races removed**: the mod no longer keeps your last races; the stored history (`races/races.json`) is deleted on first start.
 - **Race end fallback** (games 1.9.0 and 1.8.0; off on 1.0.0, `MKWMP_NO_RACE_END=1` turns it off): a device takes the server's final result only when it saw every listed racer finish. Once the server's result is final, the mod accepts the server's list for the listed racers this device missed (never the local player, never a racer the list leaves out), and the game ranks them at its next frame. The race timer gets 100 s online. Race masks, the result list and the rule's state are logged (counts and masks) from a worker thread, never from the game's, including once per race whose result the game takes.
