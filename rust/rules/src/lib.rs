@@ -142,6 +142,12 @@ impl GameRules for WorldRules {
         Some(15.0)
     }
 
+    /// Diagnostics, off unless `MKWMP_TRACE_ROOM_DOCS=1`: every document written in a room (`Private24`) logged whole
+    /// ("document (traced)"), to learn why a room never reaches its second race.
+    fn traces_documents(&self, mode: &str) -> bool {
+        mode == self.default_room_mode() && std::env::var("MKWMP_TRACE_ROOM_DOCS").is_ok_and(|v| v == "1")
+    }
+
     /// CANCELLED, as every released lobby answers. The game probably takes the engine's own answer (the ticket as cancelled,
     /// and OK) too, but was never seen to.
     fn cancelled_search_status(&self) -> Option<u32> {
