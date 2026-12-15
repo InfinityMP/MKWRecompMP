@@ -105,9 +105,9 @@ static void sender(void *arg) {
         if (!have) { plat_event_wait(g_wake, wait); continue; }
         if (plat_load(&g_off)) continue;
         RosterSink sink = g_sink;
-        if (sink) {   // native mode: kept by the mod itself (online/lobby.c, online/races.c)
+        if (sink) {   // native mode: kept by the mod itself (online/lobby.c)
             static int said;
-            if (!said) said = 1, mkwmp_log("roster: the mod keeps this session's lobbies itself (Current Lobby, Previous races)");
+            if (!said) said = 1, mkwmp_log("roster: the mod keeps this session's lobbies itself (Current Lobby)");
             it.r.count = it.event == EV_LEFT ? 0 : it.r.count;
             sink(it.event, it.event == EV_MATCH ? it.key : "", &it.r);
             if (it.event == EV_CHANGE) change_at = plat_ms() + CHANGE_MS;
@@ -310,24 +310,24 @@ int roster_install(const struct game_addrs *a) {
         return 0;
     }
     if (!a || !a->ro_update) {
-        mkwmp_log("roster: no addresses of the lobby's member tree for this build: Previous races stay empty");
+        mkwmp_log("roster: no addresses of the lobby's member tree for this build: Current Lobby stays empty");
         return 0;
     }
     if (!g_rt.call || (!g_rt.host_fn_at && !g_rt.call_original) || !game_guard_roster(a)) {
-        mkwmp_log("roster: guard mismatch, the lobby's member tree is NOT read: Previous races stay empty");
+        mkwmp_log("roster: guard mismatch, the lobby's member tree is NOT read: Current Lobby stays empty");
         return 0;
     }
     g_cur.count = 0;
     g_empty_hash = g_last_hash = roster_hash(&g_cur);
     g_wake = plat_event_new(0);
     if (!g_wake) {
-        mkwmp_log("roster: no event for the sender: Previous races stay empty");
+        mkwmp_log("roster: no event for the sender: Current Lobby stays empty");
         return 0;
     }
     g_a = a;   // before the hooks go in: they may run at once
     if (!guesthook_vtable(a->ro_vtable, a->ro_slot, hook_update, &g_orig_update)) {
         g_a = NULL;
-        mkwmp_log("roster: the online race controller could not be hooked: Previous races stay empty");
+        mkwmp_log("roster: the online race controller could not be hooked: Current Lobby stays empty");
         return 0;
     }
     // The match marker. With a table of host functions every slot that holds a sender is changed; an override by
@@ -342,10 +342,10 @@ int roster_install(const struct game_addrs *a) {
         }
     if (!plat_thread_start(sender, NULL)) {
         plat_store(&g_off, 1);   // the hooks stay, and do nothing
-        mkwmp_log("roster: no thread for the sender: Previous races stay empty");
+        mkwmp_log("roster: no thread for the sender: Current Lobby stays empty");
         return 0;
     }
     mkwmp_log("roster: the lobby's members are read after the online race controller's update (match marker: %d of %d "
-              "hooks) and sent to the launcher (Previous races)", ok, want);
+              "hooks) and handed on (Current Lobby)", ok, want);
     return 1;
 }

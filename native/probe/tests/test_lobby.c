@@ -1,17 +1,15 @@
-// The current lobby, Previous Races and Report Abuse in the native UI (work package M6 of
-// docs/native-ui/PHASE3-MOD-ONLINE.md): online/lobby.c, online/races.c, online/report.c and their pages
-// (ui/page_lobby.c, ui/page_races.c, ui/page_report.c) against the fake "ui" extension (fake_ui.h) and a fake seat
-// server on 127.0.0.1 (tests/fake_seat.py: its address is the first argument, an empty folder the second).
+// The current lobby and Report Abuse in the native UI (work package M6 of docs/native-ui/PHASE3-MOD-ONLINE.md):
+// online/lobby.c, online/report.c and their pages (ui/page_lobby.c, ui/page_report.c) against the fake "ui" extension
+// (fake_ui.h) and a fake seat server on 127.0.0.1 (tests/fake_seat.py: its address is the first argument, an empty
+// folder the second).
 //
 //   python native/probe/build_plugin.py --test-ui        (also part of --test on Linux)
 //
 //   - the lobby: a port of the launcher's CurrentLobby tests (who is in it now, a rename within the session, "left",
 //     another server, the caps of a roster, the cheat checks' flags once per rule and race, the report's text);
-//   - the saved races: a port of the launcher's RaceHistory tests with an injected clock (a race per match, only the
-//     last 5, gone at 48 hours on write, at start and on read, a file that is not one, what is wrong in a file, a
-//     file the launcher wrote (v2), a file that cannot be written, the folder used before);
-//   - the pages: Online > Current Lobby, a player, Online > Previous Races, a race, Report Abuse (send, the one that
-//     waits, withdraw, the server's refusals), fed as rosterhook.c and achook.c feed them in native mode.
+//   - the race history of 2.0.11 and older (online/races_cleanup.c): its files and empty folders go at start;
+//   - the pages: Online > Current Lobby, a player, Report Abuse (send, the one that waits, withdraw, the server's
+//     refusals), fed as rosterhook.c and achook.c feed them in native mode.
 // Nothing here talks to a real server, and every file is under the folder given.
 #undef NDEBUG
 #include "../src/plat_http.h"
@@ -21,7 +19,7 @@
 #include "../src/online/friendsvc.h"
 #include "../src/online/lobby.h"
 #include "../src/online/datadir.h"
-#include "../src/online/races.h"
+#include "../src/online/races_cleanup.h"
 #include "../src/online/report.h"
 #include "../src/plat.h"
 #include "../src/ui/page_lobby.h"
@@ -31,6 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #ifdef _WIN32
 #define SEP "\\"
@@ -52,8 +51,6 @@ static int64_t test_clock(void) { return g_now; }
 
 static LobbyView LV;
 static LobbyMember M;
-static RaceList RL;
-static RacePlayerHistory H;
 
 #define HAS(needle)                                                                                    \
     do {                                                                                               \
@@ -297,342 +294,51 @@ static void test_lobby_report(void) {
     printf("report (lobby): the id, the names of this session and the network\n");
 }
 
-// ---- the saved races (the launcher's RaceHistoryTests)
-static char g_folder[800], g_file[900];
-static int g_store;
-
-static void new_store(void) {
-    snprintf(g_folder, sizeof g_folder, "%s" SEP "store-%d" SEP RACES_FOLDER, g_root, ++g_store);
-    snprintf(g_file, sizeof g_file, "%s" SEP RACES_FILE, g_folder);
-    races_set_folder(g_folder, NULL);
-    races_forget();
-    lobby_end();
-    assert(lobby_time_parse("2026-11-27T12:00:00Z", &g_now));
-}
+// ---- the race history of 2.0.11 and older: deleted at start (online/races_cleanup.h)
 static int file_there(const char *path) {
     char byte[1];
     return plat_read_file(path, byte, 0) >= 0;
 }
-static void write_file(const char *text, size_t n) { assert(plat_mkdirs(g_folder) && plat_write_private(g_file, text, n)); }
-static int file_has(const char *needle) {
-    static char text[1 << 20];
-    long n = plat_read_file(g_file, text, sizeof text - 1);
-    assert(n >= 0);
-    text[n] = 0;
-    return strstr(text, needle) != NULL;
+static int folder_there(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0;
 }
-#define MATCH(key, net, ...) \
-    (apply_(LOBBY_EV_MATCH, net, (LobbyRow[]){__VA_ARGS__}, (int)(sizeof((LobbyRow[]){__VA_ARGS__}) / sizeof(LobbyRow))), record(key))
-static RaceOutcome record(const char *key) {
-    RaceOutcome o;
-    lobby_view(&LV);
-    races_record(&LV, key, &o);
-    return o;
-}
-static int read_races(int *dropped) { return races_read(&RL, dropped); }
-
-static void test_race_per_match(void) {
-    new_store();
-    int64_t t0 = g_now;
-    RaceOutcome o;
-    lobby_view(&LV);
-    races_record(&LV, "k", &o);
-    assert(!o.saved);                                  // out of a lobby: nothing
-    APPLY(LOBBY_EV_CHANGE, NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
-    assert(!file_there(g_file));                       // a lobby is no race
-
-    g_now += 3 * MIN;
-    RaceOutcome first = MATCH("7_1_0_12_ab", NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0}, {Rin, "Rin", 0});
-    assert(first.saved && first.players == 3 && first.dropped == 0 && !first.save_failed);
-    g_now += 5 * MIN;
-    APPLY(LOBBY_EV_CHANGE, NX, {Ana, "Ana", 1}, {Cheat, "xX_Drift_Xx", 0}, {Rin, "Rin", 0});
-    g_now += 1 * MIN;
-    MATCH("7_2_0_12_ab", NX, {Ana, "Ana", 1}, {Cheat, "xX_Drift_Xx", 0}, {Rin, "Rin", 0});
-    MATCH("7_2_0_12_ab", NX, {Ana, "Ana", 1}, {Cheat, "xX_Drift_Xx", 0});   // said twice: still one race
-    char tmp[920];
-    snprintf(tmp, sizeof tmp, "%s.tmp", g_file);
-    assert(file_there(g_file) && !file_there(tmp));    // one file, no temporary
-
-    int dropped = -1;
-    assert(read_races(&dropped) == 2 && dropped == 0 && RL.n == 2 && RL.loaded);
-    assert(!strcmp(RL.races[0].key, "7_2_0_12_ab") && !strcmp(RL.races[1].key, "7_1_0_12_ab"));   // newest first
-    assert(RL.races[0].time == t0 + 9 * MIN && RL.races[1].time == t0 + 3 * MIN);
-    for (int i = 0; i < 2; i++) assert(!strcmp(RL.races[i].server, "other.example.net"));
-    // this console's player first; the same id, two names in that session: flagged, with when each was first seen
-    const Race *newest = &RL.races[0];
-    assert(newest->n == 2 && !strcmp(newest->players[0].uid, Ana) && newest->players[0].local &&
-           !strcmp(newest->players[1].uid, Cheat) && !strcmp(newest->players[1].name, "xX_Drift_Xx") && !newest->players[1].local);
-    assert(newest->players[1].n_names == 2 && !strcmp(newest->players[1].names[0].name, "Turbo") &&
-           newest->players[1].names[0].first == t0 && !strcmp(newest->players[1].names[1].name, "xX_Drift_Xx") &&
-           newest->players[1].names[1].first == t0 + 8 * MIN);
-    assert(race_renamed(newest) == 1 && race_renamed(&RL.races[1]) == 0 && RL.races[1].n == 3);
-    assert(RL.races[1].players[1].n_names == 1 && RL.races[1].players[1].names[0].first == t0);   // the race before: one name so far
-    assert(newest->id[0] == 'r' && strcmp(newest->id, RL.races[1].id));
-
-    // a player across the stored races: every name, first and last seen, the races newest first
-    assert(races_player(&RL, Cheat, &H) && !H.local && H.n_names == 2 && H.n_sightings == 2 && H.sightings[0].race == 0);
-    assert(!strcmp(H.names[0].name, "Turbo") && H.names[0].first == t0 && H.names[0].last == t0 + 3 * MIN);
-    assert(!strcmp(H.names[1].name, "xX_Drift_Xx") && H.names[1].first == t0 + 8 * MIN && H.names[1].last == t0 + 9 * MIN);
-    assert(races_player(&RL, Ana, &H) && H.local);
-    assert(races_player(&RL, Rin, &H) && H.n_sightings == 1);   // not in the race they left
-    assert(!races_player(&RL, "nobody", &H));
-
-    // the report a player copies
-    assert(races_player(&RL, Cheat, &H));
-    races_report_text(&RL, &H, "1.7.0", g_text, sizeof g_text);
-    char want[400];
-    snprintf(want, sizeof want, "Player ID: %s\nNetwork: MKWRecompMP server other.example.net\nMod: MKWRecompMP 1.7.0\n", Cheat);
-    HAS(want);
-    HAS("Names shown under this Player ID (2):\n- \"Turbo\": first seen 2026-11-27 12:00:00 UTC, last seen 2026-11-27 12:03:00 UTC\n"
-        "- \"xX_Drift_Xx\": first seen 2026-11-27 12:08:00 UTC, last seen 2026-11-27 12:09:00 UTC\n");
-    HAS("Races where this Player ID was seen (2):\n- 2026-11-27 12:09:00 UTC, MKWRecompMP server other.example.net, as \"xX_Drift_Xx\" "
-        "(match key 7_2_0_12_ab)\n- 2026-11-27 12:03:00 UTC, MKWRecompMP server other.example.net, as \"Turbo\" (match key 7_1_0_12_ab)\n");
-    assert(!strstr(g_text, Ana) && !strstr(g_text, "Rin"));
-    snprintf(want, sizeof want, "Player ID %s. Names used: Turbo, xX_Drift_Xx", Cheat);
-    races_report_brief(&H, 500, g_text, sizeof g_text);
-    EXPECT_TEXT(g_text, want);
-    assert(races_report_brief(&H, 12, g_text, sizeof g_text) == 12);
-
-    // the copy the pages show follows
-    static RaceList shown;
-    races_cached(&shown);
-    assert(shown.loaded && shown.n == 2 && shown.rev == races_rev() && !strcmp(shown.races[0].key, "7_2_0_12_ab") &&
-           races_next_due() == t0 + 3 * MIN + RACES_KEEP_MS);
-    printf("races: a match is a race with every name its players showed in that session\n");
+static void put_file(const char *dir, const char *name) {
+    char path[1000];
+    snprintf(path, sizeof path, "%s" SEP "%s", dir, name);
+    assert(plat_mkdirs(dir) && plat_write_private(path, "{\"v\":2,\"races\":[]}", 19));
 }
 
-static void test_last_5(void) {
-    new_store();
-    char key[8];
-    for (int i = 0; i < 7; i++) {
-        g_now += 1 * MIN;
-        snprintf(key, sizeof key, "k%d", i);
-        assert(MATCH(key, NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0}).dropped == (i >= 5));
-    }
-    assert(read_races(NULL) == 5);
-    for (int i = 0; i < 5; i++) {
-        snprintf(key, sizeof key, "k%d", 6 - i);
-        assert(!strcmp(RL.races[i].key, key));
-    }
-    assert(!file_has("\"k1\"") && file_has("\"k2\""));
-    // a match without a key is a race of its own every time; an MKWMP server is another network
-    g_now += 1 * MIN;
-    MATCH("", MK, {Ana, "Ana", 1});
-    MATCH("", MK, {Ana, "Ana", 1});
-    assert(read_races(NULL) == 5 && !RL.races[0].key[0] && !RL.races[1].key[0] && !strcmp(RL.races[2].key, "k6") &&
-           !strcmp(RL.races[4].key, "k4"));
-    assert(!strcmp(RL.races[0].server, "mkw.example.net"));
-    assert(strcmp(RL.races[0].id, RL.races[1].id));    // the same millisecond: two ids
-    // the same key on another network is another race
-    MATCH("k6", MK, {Ana, "Ana", 1});
-    assert(read_races(NULL) == 5 && !strcmp(RL.races[0].key, "k6") && !strcmp(RL.races[0].server, MK) && !strcmp(RL.races[3].key, "k6") &&
-           !strcmp(RL.races[3].server, NX));
-    printf("races: only the last 5 are kept\n");
-}
-
-static void test_48_hours(void) {
-    new_store();
-    MATCH("a", NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
-    g_now += 1 * HOUR;
-    MATCH("b", NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
-    int dropped;
-    g_now += 47 * HOUR - 1000;
-    assert(read_races(&dropped) == 2 && dropped == 0);
-    g_now += 2000;   // "a" is 48 hours old: gone, from the file too
-    assert(read_races(&dropped) == 1 && dropped == 1 && !strcmp(RL.races[0].key, "b"));
-    assert(!file_has("\"a\"") && file_has("\"b\""));
-    assert(read_races(&dropped) == 1 && dropped == 0);   // said once
-    // on write: a race that turned 48 hours old goes when the next one is written
-    g_now += 1 * HOUR - 2000;
-    RaceOutcome o = MATCH("c", NX, {Ana, "Ana", 1});
-    assert(o.saved && o.dropped == 0);
-    g_now += 2000;
-    o = MATCH("d", NX, {Ana, "Ana", 1});
-    assert(o.saved && o.dropped == 1 && !file_has("\"b\"") && file_has("\"c\"") && file_has("\"d\""));
-    g_now += 48 * HOUR;
-    assert(read_races(&dropped) == 0 && dropped == 2 && RL.n == 0);
-    assert(!file_there(g_file));                       // no race left: no file
-    static RaceList shown;
-    races_cached(&shown);
-    assert(shown.n == 0 && races_next_due() == 0 && !races_player(&RL, Cheat, &H));
-    printf("races: a race goes when it turns 48 hours old (on read, on write)\n");
-}
-
-static void test_not_a_file(void) {
-    static const char *const kNot[] = {"", "not json", "[1,2,3]", "{\"v\":2}", "{\"v\":2,\"races\":\"many\"}", "{ \"races\": [ {\"id\":\"r1\" "};
-    new_store();
-    int dropped;
-    for (size_t i = 0; i < sizeof kNot / sizeof kNot[0]; i++) {
-        write_file(kNot[i], strlen(kNot[i]));
-        assert(read_races(&dropped) == 0 && dropped == 1 && !file_there(g_file));
-    }
-    // bytes that are not UTF-8 too; and writing goes on
-    write_file("{\"\xff\xfe\":1,\"races\":[]}", 21);
-    assert(read_races(&dropped) == 0 && dropped == 1 && !file_there(g_file));
-    assert(MATCH("k", NX, {Ana, "Ana", 1}).saved && read_races(NULL) == 1);
-    // a file far too large is not ours
-    static char big[RACES_FILE_MAX + 4096];
-    memset(big, ' ', sizeof big);
-    memcpy(big, "{\"races\":[]}", 12);
-    write_file(big, sizeof big);
-    assert(read_races(&dropped) == 0 && dropped == 1 && !file_there(g_file));
-    printf("races: a file that is not one is deleted\n");
-}
-
-static void test_wrong_in_file(void) {
-    new_store();
-    static char text[8192];
-    char t1[28], t0[28], t3[28], t2[28];
-    lobby_time_iso(g_now - 1 * HOUR, t1), lobby_time_iso(g_now, t0), lobby_time_iso(g_now - 72 * HOUR, t3), lobby_time_iso(g_now + 2 * HOUR, t2);
-    // a file someone edited: a good race with odd players, and races that are not ones (or no longer)
-    int n = snprintf(text, sizeof text,
-        "{\"v\":2,\"races\":[\n"
-        " {\"id\":\"r100\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"k\",\n"
-        "  \"players\":[{\"uid\":\"u2\",\"name\":\"Bo\"},\n"
-        "   {\"uid\":\"u1\",\"name\":\"A\\u202E\",\"local\":true,\"names\":[{\"name\":\"A\"},{\"name\":7},{\"name\":\"B\",\"first\":\"x\"},{\"name\":\"A\"}]},\n"
-        "   {\"uid\":\"u1\",\"name\":\"dup\"},{\"uid\":5},{\"uid\":\"a\\u0000b\",\"name\":\"control\"},{\"name\":\"no uid\"},\"text\"]},\n"
-        " {\"id\":\"../client\",\"time\":\"%s\",\"players\":[{\"uid\":\"u1\"}]},\n"
-        " {\"id\":\"r101\",\"players\":[{\"uid\":\"u1\"}]},\n"
-        " {\"id\":\"r102\",\"time\":\"%s\",\"players\":[]},\n"
-        " {\"id\":\"r100\",\"time\":\"%s\",\"players\":[{\"uid\":\"u9\"}]},\n"
-        " {\"id\":\"r103\",\"time\":\"%s\",\"players\":[{\"uid\":\"u1\"}]},\n"
-        " {\"id\":\"r104\",\"time\":\"%s\",\"players\":[{\"uid\":\"u1\"}]},\n"
-        " {\"id\":\"r105\",\"time\":\"%s\",\"network\":\"nextendo\",\"players\":[{\"uid\":\"u1\"}]},\n"
-        " 7]}\n", t1, t0, t0, t0, t3, t2, t0);
-    write_file(text, (size_t)n);
-    int dropped;
-    assert(read_races(&dropped) == 1 && dropped == 8);   // r105: a race on the retired Nextendo provider
-    const Race *race = &RL.races[0];
-    assert(!strcmp(race->id, "r100") && !strcmp(race->server, "other.example.net") && !strcmp(race->key, "k") &&
-           race->time == g_now - 1 * HOUR);
-    // this console's player first; a name loses what cannot be shown; the name shown is always one of the names
-    assert(race->n == 2 && !strcmp(race->players[0].uid, "u1") && !strcmp(race->players[0].name, "A") && race->players[0].local &&
-           !strcmp(race->players[1].uid, "u2") && !strcmp(race->players[1].name, "Bo") && !race->players[1].local);
-    assert(race->players[0].n_names == 2 && !strcmp(race->players[0].names[0].name, "A") && !strcmp(race->players[0].names[1].name, "B"));
-    assert(race->players[1].n_names == 1 && !strcmp(race->players[1].names[0].name, "Bo") && race->players[1].names[0].first == race->time);
-    // the file now holds what was kept, and only that
-    assert(read_races(&dropped) == 1 && dropped == 0 && !strcmp(RL.races[0].id, "r100") && !file_has("r104") && !file_has("dup"));
-    printf("races: what is wrong in the file is left out, and the rest is checked again\n");
-}
-
-// A file as the launcher writes it (v2: indented, a byte order mark allowed, times with seven digits and an offset):
-// what the one-time import brings over is read as it is.
-static void test_launcher_file(void) {
-    new_store();
-    static char text[4096];
-    int n = snprintf(text, sizeof text,
-        "\xEF\xBB\xBF{\r\n  \"v\": 2,\r\n  \"races\": [\r\n    {\r\n      \"id\": \"r1795780000000\",\r\n"
-        "      \"time\": \"2026-11-27T11:46:40.000Z\",\r\n      \"network\": \"mkwmp\",\r\n      \"server\": \"mkw.example.net\",\r\n"
-        "      \"key\": \"7_1_0_12_ab\",\r\n      \"players\": [\r\n        {\r\n          \"uid\": \"%s\",\r\n          \"name\": \"Ana\",\r\n"
-        "          \"local\": true,\r\n          \"names\": [ { \"name\": \"Ana\", \"first\": \"2026-11-27T11:40:00.0000000+00:00\" } ]\r\n        },\r\n"
-        "        {\r\n          \"uid\": \"%s\",\r\n          \"name\": \"J\\u00F6rg \\\"x\\\"\",\r\n          \"local\": false,\r\n"
-        "          \"names\": [ { \"name\": \"Turbo\", \"first\": \"2026-11-27T11:40:00.000Z\" },\r\n"
-        "                     { \"name\": \"J\xC3\xB6rg \\\"x\\\"\", \"first\": \"2026-11-27T11:45:00.000Z\" } ]\r\n        }\r\n      ]\r\n    }\r\n  ]\r\n}\r\n",
-        Ana, Cheat);
-    write_file(text, (size_t)n);
-    int dropped;
-    assert(read_races(&dropped) == 1 && dropped == 0 && file_there(g_file));
-    const Race *race = &RL.races[0];
-    assert(!strcmp(race->id, "r1795780000000") && race->time == 1795780000000ll &&
-           !strcmp(race->server, "mkw.example.net") && !strcmp(race->key, "7_1_0_12_ab") && race->n == 2);
-    assert(!strcmp(race->players[0].uid, Ana) && race->players[0].local && race->players[0].names[0].first == race->time - 400000);
-    assert(!strcmp(race->players[1].name, "J\xC3\xB6rg \"x\"") && race->players[1].n_names == 2 && race_renamed(race) == 1);
-    // written again by the mod (a new race), it is still that file: read back whole
-    g_now += 5 * MIN;
-    assert(MATCH("7_2_0_12_ab", MK, {Ana, "Ana", 1}, {Cheat, "J\xC3\xB6rg \"x\"", 0}).saved);
-    assert(file_has("\"v\": 2") && read_races(&dropped) == 2 && dropped == 0 && !strcmp(RL.races[1].id, "r1795780000000") &&
-           !strcmp(RL.races[1].players[1].name, "J\xC3\xB6rg \"x\"") && !strcmp(RL.races[0].players[1].name, "J\xC3\xB6rg \"x\""));
-    printf("races: a file the launcher wrote (v2) is read as it is\n");
-}
-
-static void test_cannot_write(void) {
-    new_store();
-    char blocked[800];
-    snprintf(blocked, sizeof blocked, "%s" SEP "blocked", g_root);
-    assert(plat_write_private(blocked, "a file where the folder should be", 33));
-    races_set_folder(blocked, NULL);
-    RaceOutcome first = MATCH("a", NX, {Ana, "Ana", 1});
-    assert(first.saved && first.save_failed);
-    assert(!MATCH("b", NX, {Ana, "Ana", 1}).save_failed);   // said once
-    assert(read_races(NULL) == 0);
-    printf("races: a file that cannot be written is said once\n");
-}
-
-static void test_start(void) {
-    new_store();
-    RacePrune pr;
-    races_prune(&pr);
-    assert(pr.kept == 0 && pr.dropped == 0 && pr.files == 0);   // no folder yet: nothing
-    // four races in the folder in use
-    char key[8];
-    for (int i = 0; i < 4; i++) {
-        g_now += 10 * MIN;
-        snprintf(key, sizeof key, "n%d", i);
-        MATCH(key, NX, {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
-    }
-    // the folder used before it: a race from three days ago, one from an hour ago, and one the new folder has too
-    char old[800], old_file[900], t3[28], t1[28], tn[28];
-    static char text[4096];
-    snprintf(old, sizeof old, "%s" SEP "store-%d" SEP "before" SEP RACES_FOLDER, g_root, g_store);
-    snprintf(old_file, sizeof old_file, "%s" SEP RACES_FILE, old);
-    lobby_time_iso(g_now - 72 * HOUR, t3), lobby_time_iso(g_now - 1 * HOUR, t1), lobby_time_iso(g_now - 2 * HOUR, tn);
-    int n = snprintf(text, sizeof text,
-        "{\"v\":2,\"races\":[{\"id\":\"r3\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"old\",\"players\":[{\"uid\":\"u1\"}]},"
-        "{\"id\":\"r2\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"before\",\"players\":[{\"uid\":\"u1\",\"name\":\"Uno\",\"local\":true}]},"
-        "{\"id\":\"r1\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"other.example.net\",\"key\":\"n2\",\"players\":[{\"uid\":\"u1\"}]}]}",
-        t3, t1, tn);
-    assert(plat_mkdirs(old) && plat_write_private(old_file, text, (size_t)n));
-    races_set_folder(g_folder, old);
-    races_forget();
-    races_prune(&pr);
-    // kept: the four and the one from an hour ago; gone: the three-day-old race and the match stored twice; the old file
-    assert(pr.kept == 5 && pr.dropped == 2 && pr.files == 1 && !file_there(old_file));
-    assert(read_races(NULL) == 5 && !strcmp(RL.races[0].key, "n3") && !strcmp(RL.races[4].key, "before") &&
-           !strcmp(RL.races[4].players[0].name, "Uno"));
-    // the next start: nothing to do
-    races_prune(&pr);
-    assert(pr.kept == 5 && pr.dropped == 0 && pr.files == 0);
-    // a full new folder and an old one again: the newest 5 of both stay
-    g_now += 10 * MIN;
-    lobby_time_iso(g_now, t1);
-    n = snprintf(text, sizeof text, "{\"v\":2,\"races\":[{\"id\":\"r9\",\"time\":\"%s\",\"network\":\"mkwmp\",\"server\":\"mkw.example.net\",\"key\":\"late\",\"players\":[{\"uid\":\"u1\"}]}]}", t1);
-    assert(plat_write_private(old_file, text, (size_t)n));
-    races_prune(&pr);
-    assert(pr.kept == 5 && pr.dropped == 1 && pr.files == 1 && !file_there(old_file));
-    assert(read_races(NULL) == 5 && !strcmp(RL.races[0].key, "late") && !strcmp(RL.races[4].key, "n0"));
-    // two days later: none left, and no file
-    g_now += 48 * HOUR;
-    races_prune(&pr);
-    assert(pr.kept == 0 && pr.dropped == 5 && pr.files == 0 && !file_there(g_file));
-    // "Clear History"
-    g_now += 1 * MIN;
-    MATCH("x", NX, {Ana, "Ana", 1});
-    MATCH("y", NX, {Ana, "Ana", 1});
-    assert(races_clear() == 2 && !file_there(g_file) && read_races(NULL) == 0 && races_clear() == 0);
-    printf("races: at start only the last 5 races of 48 hours stay, the folder used before is brought over; clear\n");
-}
-
-static void test_private(void) {
-    assert(races_is_private("C:\\data\\mkwmp\\races\\races.json") && races_is_private("/home/a/.local/share/mkwmp/races/notes.txt") &&
-           races_is_private("Races/x") && races_is_private("races.json.tmp") && races_is_private("bundle/RACES.JSON") &&
-           races_is_private("old/lobby-2026-11-17-12-00-00.json"));
-    assert(!races_is_private("") && !races_is_private(NULL) && !races_is_private("mkwmp.log") && !races_is_private("races/sub/mkw.log") &&
-           !races_is_private("braces/x") && !races_is_private("lobby-ca.pem"));
-    // where the file goes by default: MKWMP_DATA_DIR (the build sets it for every test), else the runtime's folder for
-    // the mod's files with the user's data folder as the one used before
-    char dir[900], old[900], env[900];
-    races_set_folder(NULL, NULL);
-    mkwmp_data_dir_set(NULL);
-    assert(plat_getenv("MKWMP_DATA_DIR", env, sizeof env) && env[0]);   // never the user's own folder in a test
-    assert(races_folder(dir, sizeof dir, old, sizeof old) && !strncmp(dir, env, strlen(env)) && strstr(dir, RACES_FOLDER) && !old[0]);
+static void test_cleanup(void) {
+    char data[700], runtime[700], own[800], other[800], path[900];
+    snprintf(data, sizeof data, "%s" SEP "cleanup-data", g_root);
+    snprintf(runtime, sizeof runtime, "%s" SEP "cleanup-runtime", g_root);
+    snprintf(own, sizeof own, "%s" SEP "races", data);
+    snprintf(other, sizeof other, "%s" SEP "races", runtime);
+    mkwmp_data_dir_set(data);
+    assert(races_cleanup_now(NULL) == 0 && races_cleanup_now(runtime) == 0);   // nothing there: nothing done
+    // the mod's data folder (with what a write left) and the runtime's folder for the mod's files
+    put_file(own, "races.json");
+    put_file(own, "races.json.tmp");
+    put_file(other, "races.json");
+    assert(races_cleanup_now(runtime) == 3 && !folder_there(own) && !folder_there(other));
+    assert(folder_there(data) && races_cleanup_now(runtime) == 0);
+    // a races folder that holds anything else stays, with that file; the runtime's folder named as the data folder
+    // is cleaned once
+    put_file(own, "races.json");
+    put_file(own, "notes.txt");
+    assert(races_cleanup_now(data) == 1 && folder_there(own));
+    snprintf(path, sizeof path, "%s" SEP "notes.txt", own);
+    assert(file_there(path));
+    snprintf(path, sizeof path, "%s" SEP "races.json", own);
+    assert(!file_there(path));
     mkwmp_data_dir_set(g_root);
-    printf("races: its paths are private; the file is under MKWMP_DATA_DIR when that is set\n");
+    printf("cleanup: the old race history's files and empty folders go, nothing else\n");
 }
 
 // ---- the pages
 static int build(uint32_t kind, const char *id, int opened) { return fake_ui_build(kind, id, opened, g_text, sizeof g_text); }
 #define LOBBY(opened) build(MKW_UI_NAV_ITEM, "online/lobby", (opened))
-#define RACES(opened) build(MKW_UI_NAV_ITEM, "online/races", (opened))
 #define PAGE(id, opened) build(MKW_UI_PAGE, (id), (opened))
 static int account_read(void) {
     OnlineSnapshot s;
@@ -666,31 +372,28 @@ static void roster(int event, const char *key, const LobbyRow *rows, int n) {
 static void test_pages(void) {
     char want[4096], host[64];
     snprintf(host, sizeof host, "%s", g_server + 7);
-    new_store();
-    lobby_set_clock(NULL), races_set_clock(NULL);      // the pages run on the system's clock
-    races_set_folder(g_folder, NULL);
+    lobby_end();
+    lobby_set_clock(NULL);   // the pages run on the system's clock
+    // a race history an older version left in the mod's data folder: gone at start, on the core's worker
+    char races_dir[700], races_file[800];
+    snprintf(races_dir, sizeof races_dir, "%s" SEP "races", g_root);
+    snprintf(races_file, sizeof races_file, "%s" SEP "races.json", races_dir);
+    put_file(races_dir, "races.json");
 
     // ---- the default server, no gamertag: the lobby's entry names the server, nothing to report to
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
-    assert(fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") && fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_PAGE, "player") &&
-           fake_ui_has(MKW_UI_PAGE, "race") && fake_ui_has(MKW_UI_PAGE, "report") && fake_ui_refusals() == 0);
+    assert(fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") && !fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_PAGE, "player") &&
+           !fake_ui_has(MKW_UI_PAGE, "race") && fake_ui_has(MKW_UI_PAGE, "report") && fake_ui_refusals() == 0);
+    WAIT(!file_there(races_file) && !folder_there(races_dir));
     WAIT(account_read());
     assert(LOBBY(1) == 2);
     EXPECT_TEXT(g_text, "section \"Current Lobby\"\n"
                         "text dim \"You're not in an online lobby. While you play online, the players in your lobby are listed here.\"\n");
-    WAIT((RACES(1), !strstr(g_text, "busy")));
-    EXPECT_TEXT(g_text, "section \"Previous Races\"\n"
-                        "text dim \"The players of your online races: the last 5 races, kept for 48 hours on this device. Nothing is sent "
-                        "anywhere: you choose whether to copy a report.\"\n"
-                        "list_begin rc.list \"No online races in the last 48 hours. The players of your next online races will be listed here.\"\n"
-                        "list_end\n");
     PAGE("report", 1);
     HAS("text warn \"Register your gamertag and accept the server's privacy policy to report a player");
     PAGE("player", 1);
     HAS("section \"Player\"\n");
-    PAGE("race", 1);
-    HAS("text warn \"This race is no longer saved on this device. Only the last 5 races are kept, for 48 hours.\"\n");
     // a lobby there: named as the server's, and nobody can be reported to its host without a gamertag
     ROSTER(ROSTER_EV_CHANGE, "", {Ana, "Ana", 1}, {Cheat, "Turbo", 0});
     LOBBY(0);
@@ -877,72 +580,13 @@ static void test_pages(void) {
     HAS("row_action lb.report \"Report Abuse\"\n");
     printf("pages: Report Abuse filled in from a player, the server's refusals, the report that waits, withdrawn\n");
 
-    // ---- a match starts: a race is kept (the last 5, 48 hours), and Previous Races shows it
+    // ---- a match starts: the lobby says who races, and nothing of it is written anywhere
     ROSTER(ROSTER_EV_MATCH, "7_1_0_12_ab", {Cheat, "Turbo", 0}, {Ana, "Luz", 1}, {Rin, "", 0});
-    assert(file_there(g_file));
-    static RaceList shown;
-    races_cached(&shown);
-    assert(shown.n == 1 && !strcmp(shown.races[0].key, "7_1_0_12_ab") && !strcmp(shown.races[0].server, host));
-    char item[64], at[28];
-    lobby_time_text(shown.races[0].time, at);
-    snprintf(item, sizeof item, "rc.%s", shown.races[0].id);
-    WAIT((RACES(1), strstr(g_text, item)));
-    snprintf(want, sizeof want, "list_begin rc.list \"No online races in the last 48 hours. The players of your next online races will be listed here.\"\n"
-             "list_item %s \"%s\" \"MKWRecompMP server" DOT "%s" DOT "Players: 3" DOT "Name changes: 1\" icon=flag badge=1\nlist_end\n"
-             "row_action rc.clear \"Clear History\"\n", item, at, host);
-    HAS(want);
-    fake_ui_press(item);
-    RACES(0);
-    assert(!strcmp(fake_ui_opened(), "race"));
-    PAGE("race", 1);
-    snprintf(want, sizeof want, "section \"%s\"\ntext dim \"MKWRecompMP server" DOT "%s\"\ntext dim \"Match 7_1_0_12_ab\"\nsection \"PLAYERS" DOT "3\"\n"
-             "list_begin rc.players\nlist_item rc.p0 \"Luz\" \"You\" icon=avatar\n"
-             "list_item rc.p1 \"Turbo\" \"Used 2 names" DOT "Rafa" DOT "Turbo\" icon=avatar\nlist_item rc.p2 \"(no name)\" \"\" icon=avatar\nlist_end\n", at, host);
-    EXPECT_TEXT(g_text, want);
-    // a player of a saved race: the names with when they were seen, the races, the same two reports
-    fake_ui_press("rc.p1");
-    PAGE("race", 0);
-    assert(!strcmp(fake_ui_opened(), "player"));
-    PAGE("player", 1);
-    snprintf(want, sizeof want, "section \"Turbo\"\ntext warn \"This player used 2 different names with the same Player ID.\"\n"
-             "row_action pl.id \"Player ID\" \"%s\"\nsection \"NAMES" DOT "2\"\nlist_begin pl.names \"(no name)\"\nlist_item pl.n0 \"Rafa\" \"First seen ", Cheat);
-    HAS(want);
-    snprintf(want, sizeof want, "section \"RACES" DOT "1\"\nlist_begin pl.races\nlist_item pl.%s \"%s\" \"MKWRecompMP server" DOT "%s, as \\\"Turbo\\\"\"\nlist_end\n"
-             "button pl.report \"Report to the Server's Host\" primary\n", shown.races[0].id, at, host);
-    if (!strstr(g_text, want)) {   // the fake may write the quotes as they are
-        snprintf(want, sizeof want, "section \"RACES" DOT "1\"\nlist_begin pl.races\nlist_item pl.%s \"%s\" \"MKWRecompMP server" DOT "%s, as \"Turbo\"\"\nlist_end\n"
-                 "button pl.report \"Report to the Server's Host\" primary\n", shown.races[0].id, at, host);
-        HAS(want);
-    }
-    fake_ui_press("pl.report");
-    PAGE("player", 0);
-    assert(!strcmp(fake_ui_opened(), "report"));
-    PAGE("report", 1);
-    WAIT((PAGE("report", 0), report()->loaded == 1 && !report()->busy));
-    snprintf(want, sizeof want, "row_text rp.details \"Details\" \"Player ID %s. Names used: Rafa, Turbo\" cap=256", Cheat);
-    HAS(want);
-    HAS("row_text rp.name \"Player\" \"Turbo\"");
-    // the same match said again is the same race; the next one is a second
-    ROSTER(ROSTER_EV_MATCH, "7_1_0_12_ab", {Cheat, "Turbo", 0}, {Ana, "Luz", 1});
-    ROSTER(ROSTER_EV_MATCH, "7_2_0_12_ab", {Cheat, "Turbo", 0}, {Ana, "Luz", 1});
-    WAIT((RACES(0), races_cached(&shown), shown.n == 2));
-    RACES(0);
-    HAS(DOT "Players: 2" DOT "Name changes: 1\" icon=flag badge=1\n");
+    LOBBY(0);
+    HAS("section \"PLAYERS" DOT "3\"\n");
+    HAS("list_item lb.p1 \"Turbo\" \"Suspicious behavior\" icon=avatar\n");
+    assert(!folder_there(races_dir));
     assert(!strstr(fake_ui_last_log(), "Turbo") && !strstr(fake_ui_last_log(), Cheat));
-    // Clear History: a second press, then nothing is left, on disk either
-    fake_ui_press("rc.clear");
-    RACES(0);
-    RACES(0);
-    HAS("row_action rc.clear \"Press again to clear\"\n");
-    assert(file_there(g_file));
-    fake_ui_press("rc.clear");
-    RACES(0);
-    WAIT((RACES(0), strstr(g_text, "list_begin rc.list \"History cleared\"\nlist_end\n")));
-    assert(!file_there(g_file) && !strstr(g_text, "rc.clear"));
-    PAGE("race", 0);
-    HAS("text warn \"This race is no longer saved on this device.");
-    PAGE("player", 0);
-    HAS("text warn \"This player is no longer in the saved races.\"\n");
     // the player leaves online: the lobby is forgotten
     ROSTER(ROSTER_EV_LEFT, "", {Ana, "", 0});
     LOBBY(0);
@@ -950,7 +594,7 @@ static void test_pages(void) {
     assert(lobby_known() == 0);
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0 && online_core_threads() == 0);
     mkwmp_lobby_roster(ROSTER_EV_LEFT, "", NULL);   // told after the close: nothing breaks
-    printf("pages: a match is a race kept, Previous Races, a race, its player, Clear History\n");
+    printf("pages: a match changes only the lobby, nothing is kept\n");
 }
 
 int main(int argc, char **argv) {
@@ -969,15 +613,7 @@ int main(int argc, char **argv) {
     test_lobby();
     test_flags();
     test_lobby_report();
-    test_race_per_match();
-    test_last_5();
-    test_48_hours();
-    test_not_a_file();
-    test_wrong_in_file();
-    test_launcher_file();
-    test_cannot_write();
-    test_start();
-    test_private();
+    test_cleanup();
     test_pages();
     printf("test_lobby: OK\n");
     return 0;

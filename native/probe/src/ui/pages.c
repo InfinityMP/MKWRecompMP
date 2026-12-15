@@ -110,8 +110,8 @@ int mkwmp_ui_pages_register(void) {
     ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", UI_TITLE(kFriends.label), .icon = ui_icon("friends"),
                             .page = "friends"});
     mkwmp_page_friends_register(50, 20);   // M4: replaces "friends", its dock item and options/notifications; adds online/friends, the side entry
-    mkwmp_page_online_register(10);        // M5: replaces online/status; adds online/lobby, races, voice (placeholders)
-    mkwmp_page_lobby_register(30, 40);     // M6: replaces online/lobby and online/races (same ids); adds "player", "race", "report"
+    mkwmp_page_online_register(10);        // M5: replaces online/status; adds online/lobby, voice (placeholders)
+    mkwmp_page_lobby_register(30);         // M6: replaces online/lobby (same id); adds "player", "report"
     mkwmp_page_voice_register(40, 50);     // M7: replaces options/voice and online/voice (after M5's); adds "camera-test"
     return 1;
 }

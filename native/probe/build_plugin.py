@@ -96,11 +96,10 @@ NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
 # (ui/page_friends.c). M5, the page "online" behind the overlay's tab: status, seat and queue, the hacks card
 # (ui/page_online.c).
 NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_friends.c", "ui/discord_avatar.c", "ui/page_online.c"]
-# M6, the lobby, the saved races and reports: the current lobby in memory (online/lobby.c), Previous Races, the last 5
-# for 48 hours in races/races.json (online/races.c), Report Abuse (online/report.c), and their pages: Online > Current
-# Lobby and "player" (ui/page_lobby.c, which rosterhook.c and achook.c feed in native mode), Online > Previous Races
-# and "race" (ui/page_races.c), "report" (ui/page_report.c)
-NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/races.c", "online/report.c", "ui/page_lobby.c", "ui/page_races.c",
+# M6, the lobby and reports: the current lobby in memory (online/lobby.c), Report Abuse (online/report.c), and their
+# pages: Online > Current Lobby and "player" (ui/page_lobby.c, which rosterhook.c and achook.c feed in native mode),
+# "report" (ui/page_report.c); the start's removal of the race history 2.0.11 and older kept (online/races_cleanup.c)
+NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/report.c", "online/races_cleanup.c", "ui/page_lobby.c",
                          "ui/page_report.c"]
 # M7, voice and camera: the voice library's device lists, tests, room and mutes (online/voicedev.c), Options > Voice &
 # Camera and Online > Voice (ui/page_voice.c), the camera test page (ui/page_camera_test.c) and the canvases' shared

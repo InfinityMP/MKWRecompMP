@@ -1,10 +1,11 @@
-// Current Lobby and the page of one player, and the hooks' way into the mod's own lobby and race store: see
-// page_lobby.h. A build copies the lobby (only when it changed) and formats text: no request, no file, no wait.
+// Current Lobby and the page of one player, and the hooks' way into the mod's own lobby: see page_lobby.h. A build
+// copies the lobby (only when it changed) and formats text: no request, no file, no wait.
 #include "page_lobby.h"
 
 #include "../online/account.h"
 #include "../online/core.h"
 #include "../online/lobby.h"
+#include "../online/races_cleanup.h"
 #include "../online/report.h"
 #include "../plat.h"
 
@@ -36,8 +37,8 @@ static int copy_text(const char *text) {
 // English, one table for the two pages (the menu language comes from strings.h).
 static const struct {
     const char *title, *empty, *mkwmp, *players, *you, *no_name, *cheat_flag, *used_names, *report, *report_desc,
-        *report_waiting, *player, *gone, *race_gone, *id, *id_desc, *id_copy_desc, *id_copied, *copy_failed, *warn, *cheat,
-        *names, *first_seen, *seen, *races, *as, *host, *host_caption, *copy, *copy_mkwmp, *copied,
+        *report_waiting, *player, *gone, *id, *id_desc, *id_copy_desc, *id_copied, *copy_failed, *warn, *cheat,
+        *names, *first_seen, *host, *host_caption, *copy, *copy_mkwmp, *copied,
         *copied_mkwmp, *no_clipboard, *renamed_title, *renamed_body, *cheat_body, *cheat_low,
         *thunder_many, *thunder_early, *speed, *other;
 } kLobbyEn = {
@@ -54,7 +55,6 @@ static const struct {
     .report_waiting = K("lobby.report_waiting", "1 waiting"),
     .player = K("lobby.player", "Player"),
     .gone = K("lobby.gone", "This player is no longer in your lobby."),
-    .race_gone = K("lobby.race_gone", "This player is no longer in the saved races."),
     .id = K("lobby.id", "Player ID"),
     .id_desc = K("lobby.id_desc", "Given by the server. It stays the same when the player changes their name."),
     .id_copy_desc = K("lobby.id_copy_desc", "Given by the server. It stays the same when the player changes their name. Press to copy it."),
@@ -64,9 +64,6 @@ static const struct {
     .cheat = K("lobby.cheat", "The cheat checks flagged this player in this online session:"),
     .names = K("lobby.names", "NAMES" DOT "%d"),
     .first_seen = K("lobby.first_seen", "First seen %s"),
-    .seen = K("lobby.seen", "First seen %s" DOT "Last seen %s"),
-    .races = K("lobby.races", "RACES" DOT "%d"),
-    .as = K("lobby.as", "%s, as %s"),
     .host = K("lobby.host", "Report to the Server's Host"),
     .host_caption = K("lobby.host_caption", "Opens Report Abuse with this player's name and Player ID filled in. You choose whether to send it."),
     .copy = K("lobby.copy", "Copy Report"),
@@ -148,7 +145,6 @@ static void row_detail(int local, int cheat, const LobbyName *names, int n_names
 
 // ---- the hooks' side: rosters and flags, in the process (rosterhook.c's and achook.c's worker threads)
 static PlatLock g_feed = PLAT_LOCK_INIT;   // one roster or flag at a time
-static LobbyView g_fed;                    // g_feed held
 static struct { char key[12]; int count; } g_flag_counts[32];
 
 static void network_now(char *server, size_t cap) {
@@ -162,26 +158,19 @@ void mkwmp_lobby_roster(int event, const char *key, const Roster *r) {
     LobbyOutcome o;
     char server[LOBBY_SERVER_CAP];
     int n = 0;
+    (void)key;   // the match's key: nothing keeps races any more
     for (; r && event != ROSTER_EV_LEFT && n < r->count && n < LOBBY_MEMBERS_MAX; n++)
         rows[n] = (LobbyRow){.uid = r->rows[n].uid, .name = r->rows[n].name, .local = r->rows[n].local};
     network_now(server, sizeof server);
     plat_lock(&g_feed);
     lobby_apply(event == ROSTER_EV_LEFT ? LOBBY_EV_LEFT : event == ROSTER_EV_MATCH ? LOBBY_EV_MATCH : LOBBY_EV_CHANGE, rows, n,
                 server, &o);
-    RaceOutcome race = {0};
-    if (o.match) {   // Previous Races: who raced, the last 5 races, 48 hours
-        lobby_view(&g_fed);
-        races_record(&g_fed, key, &race);
-    }
     plat_unlock(&g_feed);
     // Counts only: the log goes into bug reports.
     if (o.started) online_core_log("lobby: an online session started (%d players)", o.members);
     if (o.match) online_core_log("lobby: a match started (%d players)", o.members);
     if (o.ended) online_core_log("lobby: the online session ended");
     if (o.dropped > 0 && (o.started || o.match)) online_core_log("lobby: %d members without an id were left out", o.dropped);
-    if (race.saved && race.dropped > 0)
-        online_core_log("previous races: %d older races deleted (the last %d are kept, 48 hours)", race.dropped, RACES_MAX);
-    if (race.save_failed) online_core_log("previous races: the race could not be saved");
     // Said at once, so the player can report it while it happens.
     for (int i = 0; i < o.n_renames && i < LOBBY_RENAMES_MAX; i++) {
         char title[160], body[200];
@@ -190,7 +179,7 @@ void mkwmp_lobby_roster(int event, const char *key, const Roster *r) {
         ui_toast(MKW_UI_TONE_WARN, NULL, title, body);
     }
     if (o.n_renames > 0) online_core_log("lobby: %d player(s) showed another name under the same id", o.n_renames);
-    if (o.changed || race.saved) ui_invalidate();
+    if (o.changed) ui_invalidate();
 }
 
 void mkwmp_lobby_flag(const AcFlagOut *f) {
@@ -269,12 +258,11 @@ static void build_lobby(const MkwUiBuilder *b, void *user) {
 }
 
 // ---- the page "player"
-enum { FROM_NONE, FROM_LOBBY, FROM_RACES };
+enum { FROM_NONE, FROM_LOBBY };
 enum { NOTE_NONE, NOTE_ID_COPIED, NOTE_REPORT_COPIED, NOTE_COPY_FAILED };
 static struct {
     int from;
     char handle[12];                  // FROM_LOBBY
-    char uid[LOBBY_UID_CAP];          // FROM_RACES
     char last_name[LOBBY_NAME_CAP];   // the name last shown, once they are gone
     int note;
     char note_server[LOBBY_SERVER_CAP];
@@ -284,13 +272,6 @@ void mkwmp_page_player_open_member(const char *handle) {
     memset(&P, 0, sizeof P);
     P.from = FROM_LOBBY;
     snprintf(P.handle, sizeof P.handle, "%s", handle ? handle : "");
-    ui_open("player");
-}
-
-void mkwmp_page_player_open_race(const char *uid) {
-    memset(&P, 0, sizeof P);
-    P.from = FROM_RACES;
-    snprintf(P.uid, sizeof P.uid, "%s", uid ? uid : "");
     ui_open("player");
 }
 
@@ -378,101 +359,44 @@ static void build_player_lobby(const MkwUiBuilder *b) {
     note_line(b);
 }
 
-static void build_player_races(const MkwUiBuilder *b) {
-    static RacePlayerHistory H;   // the UI thread's
-    const RaceList *l = mkwmp_races_shown(b->opened);
-    char line[400], first[28], last[28], shown[LOBBY_NAME_CAP + 4];
-    int found = l->loaded && races_player(l, P.uid, &H);
-    if (found) {
-        const RacePlayer *latest = &l->races[H.sightings[0].race].players[H.sightings[0].player];
-        if (latest->name[0]) snprintf(P.last_name, sizeof P.last_name, "%s", latest->name);
-        b->section(b, latest->name[0] ? latest->name : kLobby.no_name);
-    } else {
-        b->section(b, P.last_name[0] ? P.last_name : kLobby.player);
-    }
-    if (!l->loaded) return;
-    if (!found) {
-        b->text(b, MKW_UI_TONE_WARN, kLobby.race_gone);
-        return;
-    }
-    const Race *newest = &l->races[H.sightings[0].race];
-    const RacePlayer *latest = &newest->players[H.sightings[0].player];
-    if (H.local) b->text(b, MKW_UI_TONE_DIM, kLobby.you);
-    if (H.n_names > 1) {
-        snprintf(line, sizeof line, kLobby.warn, H.n_names);
-        b->text(b, MKW_UI_TONE_WARN, line);
-    }
-    id_row(b, H.uid);
-    snprintf(line, sizeof line, kLobby.names, H.n_names);
-    b->section(b, line);
-    b->list_begin(b, "pl.names", kLobby.no_name);
-    for (int i = 0; i < H.n_names; i++) {
-        char id[24];
-        lobby_time_text(H.names[i].first, first);
-        lobby_time_text(H.names[i].last, last);
-        snprintf(line, sizeof line, kLobby.seen, first, last);
-        snprintf(id, sizeof id, "pl.n%d", i);
-        b->list_item(b, id, H.names[i].name, line, NULL, MKW_UI_BADGE_NONE, NULL, 0);
-    }
-    b->list_end(b);
-    snprintf(line, sizeof line, kLobby.races, H.n_sightings);
-    b->section(b, line);
-    b->list_begin(b, "pl.races", NULL);
-    const char *open = NULL;
-    for (int i = 0; i < H.n_sightings; i++) {
-        const Race *race = &l->races[H.sightings[i].race];
-        const RacePlayer *as = &race->players[H.sightings[i].player];
-        char id[40], network[LOBBY_SERVER_CAP + 32];
-        network_label(race->server, network, sizeof network);
-        if (as->name[0]) snprintf(shown, sizeof shown, "\"%s\"", as->name);
-        else snprintf(shown, sizeof shown, "%s", kLobby.no_name);
-        snprintf(line, sizeof line, kLobby.as, network, shown);
-        lobby_time_text(race->time, first);
-        snprintf(id, sizeof id, "pl.%s", race->id);
-        if (b->list_item(b, id, first, line, NULL, MKW_UI_BADGE_NONE, NULL, 0) == 1) open = race->id;
-    }
-    b->list_end(b);
-    if (open) {
-        mkwmp_page_race_open(open);
-        return;
-    }
-    if (H.local) return;
-    if (mkwmp_can_report_to_host(newest->server, latest->name, H.local)) {
-        if (b->button(b, "pl.report", kLobby.host, MKW_UI_BUTTON_PRIMARY)) {
-            races_report_brief(&H, SEATAPI_REPORT_DETAILS_MAX, g_text, sizeof g_text);
-            mkwmp_page_report_open(latest->name, g_text);
-            return;
-        }
-        b->text(b, MKW_UI_TONE_DIM, kLobby.host_caption);
-    }
-    if (!can_copy()) {
-        b->text(b, MKW_UI_TONE_DIM, kLobby.no_clipboard);
-    } else if (b->row_action(b, "pl.copy", kLobby.copy, NULL, kLobby.copy_mkwmp)) {
-        races_report_text(l, &H, mkwmp_ui_version(), g_text, sizeof g_text);
-        copy_note(copy_text(g_text), newest->server);
-    }
-    note_line(b);
-}
-
 static void build_player(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
     if (b->opened) P.note = NOTE_NONE;
     if (P.from == FROM_LOBBY) build_player_lobby(b);
-    else if (P.from == FROM_RACES) build_player_races(b);
     else {
         b->section(b, kLobby.player);
         b->text(b, MKW_UI_TONE_DIM, kLobby.gone);
     }
 }
 
-int mkwmp_page_lobby_register(int lobby_order, int races_order) {
+// ---- the race history of 2.0.11 and older: deleted at start, on the core's worker (never a game thread)
+// The runtime's folder for this mod's files of the player (MkwUiApi.data_dir, added within version 1 of mkw_ui.h:
+// <player folder>/mod-data/<mod folder>), where that history may lie too. 0 when the runtime has none.
+static int runtime_data_dir(char *out, size_t cap) {
+    if (cap) out[0] = 0;
+#ifdef MKW_UI_HAS
+    const MkwUiApi *ui = ui_api();
+    if (ui && MKW_UI_HAS(ui, MkwUiApi, data_dir) && ui->data_dir) return ui->data_dir(ui->ctx, out, cap) && out[0];
+#endif
+    return 0;
+}
+
+static void job_forget_races(void *arg) {
+    char dir[900];
+    (void)arg;
+    if (!runtime_data_dir(dir, sizeof dir)) dir[0] = 0;
+    int n = races_cleanup_now(dir);
+    if (n > 0) online_core_log("lobby: the old race history was deleted (%d files)", n);   // a count only
+}
+
+int mkwmp_page_lobby_register(int lobby_order) {
     memset(&P, 0, sizeof P);
     g_have = 0;
     int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "lobby", UI_LABEL(kLobbyEn.title), .icon = ui_icon("friends"),
                                    .order = lobby_order, .build = build_lobby});
     ok &= ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "player", UI_TITLE(kLobbyEn.player), .build = build_player});
-    ok &= mkwmp_page_races_register(races_order);
     ok &= mkwmp_page_report_register();
+    online_core_post(job_forget_races, NULL);
     return ok;
 }

@@ -1,7 +1,7 @@
 // The page "report" (Report Abuse): see page_lobby.h. A player reported to the host of the MKWMP server in use: who,
 // one of six reasons, optional details (500 characters; a text row holds 255 bytes, so two rows). One report waits
-// for review at a time: while one does, the page shows it and offers to withdraw it. Current Lobby and Previous Races
-// open it with the name and, as the details, the player's id and the names they used; the player reads it, chooses the
+// for review at a time: while one does, the page shows it and offers to withdraw it. A player of Current Lobby
+// opens it with the name and, as the details, the player's id and the names they used; the player reads it, chooses the
 // reason, and sends it or not.
 #include "page_lobby.h"
 #include "account_text.h"

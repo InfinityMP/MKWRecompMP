@@ -4,7 +4,7 @@
 // the launcher's CurrentLobby, LobbyReport and LocalApi.Shown (Mkwmp.Core/Lobby.cs, Net/LocalApi.cs).
 //
 // IN MEMORY ONLY. Nothing of it is written to disk, logged (but counts) or sent anywhere; the player shares it by
-// copying a report (lobby_report_text). A race that starts is kept apart, by online/races.h (the last 5, 48 hours).
+// copying a report (lobby_report_text). Nothing of it is kept once the online session ends.
 //
 // No runtime header, no game, no UI: rosterhook.c's and achook.c's sender threads feed it in native mode (through
 // ui/page_lobby.c), the tests feed it directly. Every function is safe from any thread.

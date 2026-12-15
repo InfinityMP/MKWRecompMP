@@ -24,7 +24,7 @@ static const struct {
         *toast_seated, *toast_seated_text, *toast_offline, *in_game;
     const char *refusal[6];   // DISCORD_REQUIRED: mkwmp_discord_link_text (page_community.c)
     const char *coming;
-    const char *lobby, *lobby_text, *races, *races_text, *voice, *voice_text;
+    const char *lobby, *lobby_text, *voice, *voice_text;
 } kOnlineEn = {
     .status = K("online.status", "Status"),
     .reading = K("online.reading", "Reading..."),
@@ -61,8 +61,6 @@ static const struct {
     .coming = K("online.coming", "Not here yet: it comes with a later version of the mod."),
     .lobby = K("online.lobby", "Current Lobby"),
     .lobby_text = K("online.lobby_text", "The players in your room, while you are in one."),
-    .races = K("online.races", "Previous Races"),
-    .races_text = K("online.races_text", "The players of your last five races, kept for 48 hours on this device."),
     .voice = K("online.voice", "Voice"),
     .voice_text = K("online.voice_text", "Voice chat in a friend room: who talks, and the players you muted."),
 };
@@ -214,7 +212,6 @@ static void build_status(const MkwUiBuilder *b, void *user) {
 typedef struct Later { const char *id, *icon; const char *const *label, *const *text; } Later;
 static const Later kLater[] = {
     {"lobby", "friends", &kOnlineEn.lobby, &kOnlineEn.lobby_text},
-    {"races", "flag", &kOnlineEn.races, &kOnlineEn.races_text},
     {"voice", "mic", &kOnlineEn.voice, &kOnlineEn.voice_text},
 };
 

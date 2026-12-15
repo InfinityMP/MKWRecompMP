@@ -101,7 +101,7 @@ Notifications, Anti-cheat, About. Friends are on the home screen (the dock, and 
 
 Press **Play** and go to **Online Play** in the game, as before. In the game, the menu shortcut (**F1**, or **− and +**
 together on a controller, as set in **Settings › Controls › Menu shortcut**) opens mkw-recomp's menu with the
-**Online** tab: the room, the lobby, previous races and voice chat.
+**Online** tab: the room, the lobby and voice chat.
 
 ## Updates
 

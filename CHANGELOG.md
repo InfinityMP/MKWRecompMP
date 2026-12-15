@@ -2,6 +2,10 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## Unreleased
+
+- **Previous Races removed**: the mod no longer keeps your last races; the stored history (`races/races.json`) is deleted on first start.
+
 ## 2.0.11 — 2026-12-15
 
 - **Referee: a result is published only when it changed** (ff003788). Every report republished its result to every member, about p² updates each (383 per member at 22 players); the games stalled after the race, the host's `__gs/m` never went out, and every older member dropped about 65 s later (0xf6378925). Now 14-20 per member, no drops in big lobbies.

@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
                " \"about.reading\": \"\\u0001about.title\",\n"                           // the mark of a key
                " \"about.not_set_up\": \"\",\n"                                          // "not translated"
                " \"lobby.players\": \"SPIELER \\u00b7 %d\",\n"                           // fine
-               " \"races.row\": \"Spieler: %5d\",\n"                                     // a width the English text does not have
+               " \"online.seated_text\": \"%5d Plaetze.\",\n"                      // a width the English text does not have
                " \"updates.available_text\": \"Du hast %s (100%%).\",\n"                 // fine: %% is text
                " \"bad key!\": \"x\"\n"
                "}\n");
@@ -240,7 +240,7 @@ int main(int argc, char **argv) {
     assert(!strcmp(TR("about.reading", "Reading..."), "Reading..."));
     assert(!strcmp(TR("about.not_set_up", "Not set up"), "Not set up (en.json)"));   // "" is "not translated": the chain goes on
     assert(!strcmp(TR("lobby.players", "PLAYERS \xC2\xB7 %d"), "SPIELER \xC2\xB7 %d"));
-    assert(!strcmp(TR("races.row", "Players: %d"), "Players: %d"));
+    assert(!strcmp(TR("online.seated_text", "%d seats on this server."), "%d seats on this server."));
     assert(!strcmp(TR("updates.available_text", "You have %s."), "Du hast %s (100%%)."));
     assert(!fake_ui_catalog_has("de", "bad key!", NULL));
     fake_ui_set_language("fr");

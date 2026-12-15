@@ -625,7 +625,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         if (api->size >= offsetof(MkwPluginApi, quit) + sizeof api->quit && api->quit)
             update_set_quit(api->quit);   // "Update and restart": the game ends itself, then the updater swaps
         friends_set_source(friendsvc_local_request);   // the service's list, not a second sign-in
-        // the lobby's members and the cheat checks' flags stay in the process: Current Lobby, Previous Races (ui/page_lobby.h)
+        // the lobby's members and the cheat checks' flags stay in the process: Current Lobby (ui/page_lobby.h)
         roster_set_sink(mkwmp_lobby_roster);
         ac_set_sink(mkwmp_lobby_flag);
     } else {

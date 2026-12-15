@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     assert(fake_ui_has(MKW_UI_TAB, "online") && fake_ui_has(MKW_UI_NAV_ITEM, "online/status") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/friends") && fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") &&
-           fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice"));
+           !fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice"));
     ready();
     expect_status("card on.network \"No server chosen\" \"You play offline. Choose a server in Mods > MKWRecompMP > Options > Account.\" icon=globe warn\n");
     // the one-time cleanup on the core's worker: the provider's settings go, play_on is Infinity's
@@ -90,9 +90,8 @@ int main(int argc, char **argv) {
     build();
     assert(!strstr(g_text, "on.hacks"));
     // the entries that come with later packages
-    // (Current Lobby and Previous Races are M6's now: tests/test_lobby.c; here only that they are the page's entries)
+    // (Current Lobby is M6's now: tests/test_lobby.c; here only that it is the page's entry)
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) >= 2 && strstr(g_text, "section \"Current Lobby\"\n"));
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/races", 1, g_text, sizeof g_text) >= 2 && strstr(g_text, "section \"Previous Races\"\n"));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/voice", 1, g_text, sizeof g_text) == 3 && strstr(g_text, "section \"Voice\"\n"));
     assert(fake_ui_close() == 1);
 
