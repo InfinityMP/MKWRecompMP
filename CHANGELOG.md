@@ -2,6 +2,10 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.11 — 2026-12-15
+
+- **Referee: a result is published only when it changed** (ff003788). Every report republished its result to every member, about p² updates each (383 per member at 22 players); the games stalled after the race, the host's `__gs/m` never went out, and every older member dropped about 65 s later (0xf6378925). Now 14-20 per member, no drops in big lobbies.
+- **Lobby: `[lobby.policy] intermission_joins`** (npln 752afa4, default true): false seats newcomers of a filling lobby at the next race's start, never at the verdict or between races; a newcomer seated at the verdict was not taken in by the others, who dropped a minute later. Rooms are not affected. Also `late_join_spacing_secs` (npln 350fb1c, default 0) and `RUST_LOG=info,session_out=debug` diagnostics (npln 6efc527).
 ## 2.0.10 — 2026-12-14
 
 - **Lobby sign-in hardened** (npln 4956d35, 56fed1e). A player is known only through a seat ticket: the lobby's tokens carry the ticket's name and only such a token names a player where tickets are required; a Gamesync token is never proof for a new sign-in; a connection's user comes from its own token, never from what it asks for. A signed-in client that names another player is banned (profile and address). Connections without a player get nothing but sign-in; a ticket needs a visible name. Messages reach only the sender's own sessions, lobby mates and friends; Room IDs and room cancels are for members only.

@@ -1,4 +1,16 @@
-**MKWRecompMP 2.0.10**: a safer online: every player is who their account says.
+**MKWRecompMP 2.0.11**: no more everyone dropping after a race.
+
+**Playing online**
+
+- **Big lobbies no longer drop together after a race.** After the results, the server sent each player hundreds of copies of the same race result; in big lobbies the games stalled and everyone who was already there dropped about a minute later. Each player now gets a result only when it changes.
+- **Newcomers join at the start of the next race**, not right after the results, when they could make everyone else drop.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
+
+**Hosting a server?**
+
+- **Update your server**, and set `[lobby.policy] intermission_joins = false` in `server.toml` so newcomers wait for the next race's start.
+
+---**MKWRecompMP 2.0.10**: a safer online: every player is who their account says.
 
 **Playing online**
 
