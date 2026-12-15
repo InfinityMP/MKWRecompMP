@@ -1,21 +1,24 @@
 // The course vote of online races (games 1.9.0 and 1.8.0; read in both builds' disassembly 2026-12-15, not proven live
-// yet): the four courses offered are never one of the last COURSEVOTE_KEEP raced.
+// yet).
 //
-// The mesh host's game draws the options (node VoteCourse, its update: 0x1d46c10 -> the generator 0x2467280), leaving
-// out (0x2468990) what its lists of recent races name: the last 24 raced courses (g + 0x1f8), and every neighbour on
-// the map of the last 7 destinations (g + 0x1e8). With the roads between the courses (202) that leaves plenty. With
-// Classic VS, always on online, every race is on one of the 30 courses themselves: 0 to 3 are left for 4 options, a
-// slot that gets none keeps what it held, and a lobby races the same few courses over and over.
+// The four courses offered are never one of the last COURSEVOTE_KEEP raced.
+// Online, the mesh host's game draws the options in one call (the enter 0x1d25850 of the node
+// AIGlobalSeqSendVoteElection, through the generator 0x2467280) and sends them to everyone. (2.0.13 hooked the other
+// caller, AIGlobalSeqVoteCourse, which draws only when the game is not in a session: no effect online.) It leaves out
+// (0x2468990) what its lists of recent races name: the last 24 raced courses (g + 0x1f8), and every neighbour on the map
+// of the last 7 destinations (g + 0x1e8). With the roads between the courses (202) that leaves plenty. With Classic VS,
+// always on online, every race is on one of the 30 courses themselves: 0 to 3 are left for 4 options, a slot that gets
+// none keeps what it held, and a lobby races the same few courses over and over.
 //
-// So while that update draws, and only then, the lists are cut: the raced courses to the newest KEEP, the destinations
-// to the newest one (the game takes it as where the lobby is now; its neighbours are never left out). Only a list's
-// head and count change, never a course in it, and they are put back after the update, for the game's other readers.
-// Emptying the lists instead would be worse: the game prefers courses at a certain distance from the current one and
-// would go back and forth between a few (simulated with its own rule). KEEP must leave the generator enough: it skips
-// up to 5 courses per option at random, so fewer than 9 can leave a slot empty.
+// So during that call, and only then, the lists are cut: the raced courses to the newest KEEP, the destinations to the
+// newest one (the game takes it as where the lobby is now; its neighbours are never left out). Only a list's head and
+// count change, never a course in it, and they are put back after it, for the game's other readers. Emptying the lists
+// instead would be worse: the game prefers courses at a certain distance from the current one and would go back and
+// forth between a few (simulated with its own rule). KEEP must leave the generator enough: it skips up to 5 courses per
+// option at random, so fewer than 9 can leave a slot empty. Only when the last race was on a course itself, not a road.
 //
-// Only the host's lists count, and the options it draws are sent to everyone: a lobby with mixed mod versions works,
-// and has the fix while its host has it. Only online, and only when the last race was on a course itself, not on a road.
+// A lobby has it while its host has this version. Only online. Nothing is written to a file or the log on the game's
+// thread.
 #ifndef MKWMP_COURSEVOTE_H
 #define MKWMP_COURSEVOTE_H
 
@@ -26,7 +29,7 @@
 
 enum { COURSEVOTE_KEEP = 16 };
 
-// Hook the vote's update (1 installed). Call once the game's code is loaded, while hooks can still go in.
+// Hook the node's enter (1 installed). Call once the game's code is loaded, while hooks can still go in.
 int coursevote_install(const struct game_addrs *a);
 
 // ---- pure logic (tests/test_coursevote.c) --------------------------------------------------------------------------

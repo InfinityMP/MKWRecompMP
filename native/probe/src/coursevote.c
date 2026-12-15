@@ -4,13 +4,14 @@
 #include "log.h"
 #include "plat.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
 enum { L_ITEMS = 0, L_CAP = 8, L_HEAD = 0xc, L_COUNT = 0x10, MAX_CAP = 64, OPTIONS = 4 };
 
 static const struct game_addrs *g_a;
-static uint64_t g_orig;
+static uint64_t g_orig_draw;
 
 static int32_t rds32(const uint8_t *p) { int32_t v; memcpy(&v, p, 4); return v; }
 static uint32_t rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
@@ -49,78 +50,92 @@ void coursevote_uncut(uint8_t *list, const struct coursevote_cut *u) {
     wr32(list + L_HEAD, head), wr32(list + L_COUNT, count);
 }
 
-// ---- what the game's thread saw, for the logging thread (as raceend.c: no file, no log on the game's thread)
-enum { RING = 8 };
+// ---- what the game's thread saw, for the logging thread (no file and no log on the game's thread): lines, each slot
+// taken by an atomic ticket and handed over by its `ready` flag; a full ring drops the line and counts it
+enum { RING = 16 };
 typedef struct {
     volatile int32_t ready;
-    int32_t raced, kept, dests;
-    uint32_t last, opt[OPTIONS];
-} Event;
-static Event g_ring[RING];
+    int32_t seq;
+    char text[220];
+} Line;
+static Line g_ring[RING];
 static volatile int32_t g_ticket, g_lost;
+
+__attribute__((format(printf, 1, 2))) static void say(const char *fmt, ...) {
+    int32_t seq = plat_inc(&g_ticket);
+    Line *e = &g_ring[(uint32_t)seq % RING];
+    if (plat_load(&e->ready)) { plat_inc(&g_lost); return; }
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(e->text, sizeof e->text, fmt, ap);
+    va_end(ap);
+    e->seq = seq;
+    plat_store(&e->ready, 1);
+}
 
 static void logger(void *arg) {
     (void)arg;
-    int32_t next = 0, lost_said = 0;
+    int32_t lost_said = 0;
     for (;;) {
         plat_sleep_ms(500);
-        for (int i = 0; i < RING; i++, next++) {
-            Event *e = &g_ring[(uint32_t)next % RING];
-            if (!plat_load(&e->ready)) continue;
-            mkwmp_log("course vote: options %08x %08x %08x %08x after %08x (last %d of %d races left out, %d of %d "
-                      "places)", e->opt[0], e->opt[1], e->opt[2], e->opt[3], e->last, e->kept, e->raced,
-                      e->dests ? 1 : 0, e->dests);
-            plat_store(&e->ready, 0);
+        for (;;) {
+            Line *next = NULL;
+            for (int i = 0; i < RING; i++)
+                if (plat_load(&g_ring[i].ready) && (!next || g_ring[i].seq < next->seq)) next = &g_ring[i];
+            if (!next) break;
+            mkwmp_log("course vote: %s", next->text);
+            plat_store(&next->ready, 0);
         }
         int32_t lost = plat_load(&g_lost);
-        if (lost != lost_said) mkwmp_log("course vote: %d vote(s) not logged", lost - lost_said), lost_said = lost;
+        if (lost != lost_said) mkwmp_log("course vote: %d line(s) not logged", lost - lost_said), lost_said = lost;
     }
 }
 
-static void hook(Cpu *c) {
+// The node's own class (plugin API: an override sees every indirect caller of the function), while online
+static int ours(uint64_t node, uint64_t vtable) { return g_a && node && probe_online() && rd64(at(node)) == vtable; }
+
+// The courses of the four options (0: none)
+static void options(const struct game_addrs *a, uint64_t node, uint32_t out[OPTIONS]) {
+    uint64_t gen = rd64(at(node + a->cv_gen));
+    for (int i = 0; i < OPTIONS; i++) {
+        uint64_t o = gen ? rd64(at(gen + a->cv_options + 8 * (unsigned)i)) : 0;
+        out[i] = o ? rd32(at(o + 4)) : 0;
+    }
+}
+
+// ---- the options: the host draws them in this one call; on everyone else it does nothing
+static void hook_draw(Cpu *c) {
     const struct game_addrs *a = g_a;
-    uint64_t node = c->x[0];
-    uint64_t g = 0;
-    // the frames in which the options are not made yet, of the vote's own node (plugin API: the override sees every
-    // indirect caller of the function)
-    if (a && node && probe_online() && rd64(at(node)) == a->cv_vtable && !at(node)[a->cv_made]) g = rd64(at(a->re_global));
-    if (!g) { guesthook_original(c, g_orig); return; }
+    uint64_t node = c->x[0], g = a && ours(node, a->cv_vtable) ? rd64(at(a->re_global)) : 0;
+    if (!g) { guesthook_original(c, g_orig_draw); return; }
     uint8_t *raced = at(rd64(at(g + a->cv_raced))), *dests = at(rd64(at(g + a->cv_dests)));
     uint32_t last = coursevote_newest(raced);
+    int32_t n_raced = last ? rds32(raced + L_COUNT) : 0;
     // a race on a course itself is the same id in both lists, a race on a road to it is not
-    if (!last || last != coursevote_newest(dests)) { guesthook_original(c, g_orig); return; }
-    int32_t n_raced = rds32(raced + L_COUNT), n_dests = rds32(dests + L_COUNT);
-    struct coursevote_cut r, d;
-    coursevote_cut(raced, COURSEVOTE_KEEP, &r);
-    coursevote_cut(dests, 1, &d);
-    guesthook_original(c, g_orig);
-    coursevote_uncut(raced, &r);
-    coursevote_uncut(dests, &d);
-    if (!at(node)[a->cv_made]) return;
-    uint32_t opt[OPTIONS], any = 0;
-    for (int i = 0; i < OPTIONS; i++) {
-        uint64_t o = rd64(at(node + a->cv_options + 8 * (unsigned)i));
-        any |= opt[i] = o ? rd32(at(o + 4)) : 0;
-    }
-    if (!any) return;   // not the host: its options come from the host later
-    Event *e = &g_ring[(uint32_t)plat_inc(&g_ticket) % RING];
-    if (plat_load(&e->ready)) { plat_inc(&g_lost); return; }
-    e->raced = n_raced, e->kept = n_raced < COURSEVOTE_KEEP ? n_raced : COURSEVOTE_KEEP, e->dests = n_dests;
-    e->last = last;
-    memcpy(e->opt, opt, sizeof opt);
-    plat_store(&e->ready, 1);
+    int cut = last && last == coursevote_newest(dests);
+    struct coursevote_cut r = {0}, d = {0};
+    uint32_t was[OPTIONS], opt[OPTIONS];
+    options(a, node, was);
+    if (cut) coursevote_cut(raced, COURSEVOTE_KEEP, &r), coursevote_cut(dests, 1, &d);
+    guesthook_original(c, g_orig_draw);
+    if (cut) coursevote_uncut(raced, &r), coursevote_uncut(dests, &d);
+    options(a, node, opt);
+    if (memcmp(was, opt, sizeof was))   // drawn here: this game is the host
+        say("this game is the host: options %08x %08x %08x %08x after %08x (%s, %d races listed)", opt[0], opt[1],
+            opt[2], opt[3], last, r.on ? "the last 16 left out" : cut ? "every race left out" : "the game's own rule",
+            n_raced);
 }
 
 int coursevote_install(const struct game_addrs *a) {
     static int tried;
     if (tried) return g_a != NULL;
     tried = 1;
-    char v[8] = "";
-    if (plat_getenv("MKWMP_NO_COURSE_VOTE", v, sizeof v) && !strcmp(v, "1")) {
-        mkwmp_log("course vote: off (MKWMP_NO_COURSE_VOTE=1): the game's own lists of recent races");
+    char off[8] = "";
+    if (plat_getenv("MKWMP_NO_COURSE_VOTE", off, sizeof off) && !strcmp(off, "1")) {
+        mkwmp_log("course vote: off (MKWMP_NO_COURSE_VOTE=1)");
         return 0;
     }
-    if (!a || !a->cv_update) {
+    if (!a || !a->cv_enter) {
         mkwmp_log("course vote: no addresses for this game build: off");
         return 0;
     }
@@ -133,11 +148,11 @@ int coursevote_install(const struct game_addrs *a) {
         return 0;
     }
     g_a = a;   // before the hook goes in: it may run at once
-    if (!guesthook_vtable(a->cv_vtable, a->cv_slot, hook, &g_orig)) {
+    if (!guesthook_vtable(a->cv_vtable, a->cv_slot, hook_draw, &g_orig_draw)) {
         g_a = NULL;
+        mkwmp_log("course vote: the hook did not go in: off");
         return 0;
     }
-    mkwmp_log("course vote: on: as the host, the options leave out the last %d raced courses and no neighbours",
-              COURSEVOTE_KEEP);
+    mkwmp_log("course vote: on: online, as the host, the options leave out the last %d raced courses", COURSEVOTE_KEEP);
     return 1;
 }

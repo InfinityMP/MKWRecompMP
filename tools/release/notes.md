@@ -1,3 +1,11 @@
+**MKWRecompMP 2.0.14**: the course vote offers fresh courses online.
+
+**Playing online**
+
+- **No more racing the same few courses online.** The four courses in the vote leave out the last 16 raced (games 1.8.0 and 1.9.0). 2.0.13 was meant to do this, but its fix had no effect in online races. The player hosting the lobby needs this version for it to work.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
+
+---
 **MKWRecompMP 2.0.13**: no more racing the same few courses over and over.
 
 **Playing online**

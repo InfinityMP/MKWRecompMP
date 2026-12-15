@@ -253,19 +253,21 @@ static const struct game_addrs kRows[] = {
             {M(0x99c6c0), 0x529124a0}, {M(0x99c6c4), 0x72bec6e0},     // 0xf6378925
         },
         // The course vote (coursevote.h), read 2026-12-15 in 1.9.0 and matched to 1.8.0 (the same code and offsets; not
-        // proven live yet). The vote node's class and its update; the generator, the left-out list and the push.
-        .cv_vtable = M(0x3548ce0), .cv_slot = 29, .cv_update = M(0x1d06c20),
-        .cv_made = 0x29, .cv_options = 0x50, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
+        // proven live yet): SendVoteElection's enter and the generator with its lists.
+        .cv_vtable = M(0x35415b0), .cv_slot = 28, .cv_enter = M(0x1ce5820),
+        .cv_gen = 0x28, .cv_options = 8, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
         .cv_guard = {
-            {M(0x1d06cac), 0x3940a668},   // ldrb w8, [x19, #0x29]: the options are there
-            {M(0x1d06cb4), 0x360003c8},   // tbz w8, #0: not yet, make them
-            {M(0x1d06dcc), 0x360029a0},   // tbz w0, #0: the host draws
-            {M(0x1d06dd4), 0x3900a668},   // strb #1, [x19, #0x29]
-            {M(0x1d07304), 0xaa1403e0},   // x0 = node + 0x48
-            {M(0x1d0730c), 0x941cbb05},   // bl: the generator
-            {M(0x1d07314), 0xa9451262},   // ldp x2, x4, [x19, #0x50]: options 0, 1
-            {M(0x1d07320), 0x91001043},   // add x3, x2, #4: the id
-            {M(0x1d0733c), 0xa9462266},   // ldp x6, x8, [x19, #0x60]: options 2, 3
+            {M(0x1ce583c), 0x97c2c2dd},   // bl: connected to the session?
+            {M(0x1ce5840), 0x360000a0},   // no: nothing to draw
+            {M(0x1ce584c), 0x94326cc9},   // bl: is this the mesh host?
+            {M(0x1ce5850), 0x37000120},   // tbnz: the host draws
+            {M(0x1ce5874), 0xf9401660},   // ldr x0, [x19, #0x28]: the generator
+            {M(0x1ce59cc), 0x941d4155},   // bl: the generator draws
+            {M(0x1ce5a10), 0x941d4140},   // bl: ... a rule's own way
+            {M(0x1ce5984), 0x72b254a8},   // the message "the options" (0x92a5f285)
+            {M(0x1ce5990), 0xa9409102},   // ldp x2, x4, [x8, #8]: options 0, 1
+            {M(0x1ce5994), 0xa941a106},   // ldp x6, x8, [x8, #0x18]: options 2, 3
+            {M(0x1ce599c), 0x91001043},   // add x3, x2, #4: the id
             {M(0x2435f8c), 0xf940f500},   // ldr x0, [g, #0x1e8]: the destinations
             {M(0x2435f90), 0xb9401008},   // ldr w8, [x0, #0x10]: count
             {M(0x2435f98), 0x2941240a},   // ldp w10, w9, [x0, #8]: capacity, head
@@ -512,19 +514,21 @@ static const struct game_addrs kRows[] = {
             {M(0xc3fe00), 0x529124a0}, {M(0xc3fe04), 0x72bec6e0},     // 0xf6378925
         },
         // The course vote (coursevote.h), read 2026-12-15 in 1.9.0 and matched to 1.8.0 (the same code and offsets; not
-        // proven live yet). The vote node's class and its update; the generator, the left-out list and the push.
-        .cv_vtable = M(0x357ae90), .cv_slot = 29, .cv_update = M(0x1d46c10),
-        .cv_made = 0x29, .cv_options = 0x50, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
+        // proven live yet): SendVoteElection's enter and the generator with its lists.
+        .cv_vtable = M(0x3573760), .cv_slot = 28, .cv_enter = M(0x1d25850),
+        .cv_gen = 0x28, .cv_options = 8, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
         .cv_guard = {
-            {M(0x1d46c9c), 0x3940a668},   // ldrb w8, [x19, #0x29]: the options are there
-            {M(0x1d46ca4), 0x360003c8},   // tbz w8, #0: not yet, make them
-            {M(0x1d46dbc), 0x360029a0},   // tbz w0, #0: the host draws
-            {M(0x1d46dc4), 0x3900a668},   // strb #1, [x19, #0x29]
-            {M(0x1d472f4), 0xaa1403e0},   // x0 = node + 0x48
-            {M(0x1d472fc), 0x941c7fe1},   // bl: the generator
-            {M(0x1d47304), 0xa9451262},   // ldp x2, x4, [x19, #0x50]: options 0, 1
-            {M(0x1d47310), 0x91001043},   // add x3, x2, #4: the id
-            {M(0x1d4732c), 0xa9462266},   // ldp x6, x8, [x19, #0x60]: options 2, 3
+            {M(0x1d2586c), 0x97bead31},   // bl: connected to the session?
+            {M(0x1d25870), 0x360000a0},   // no: nothing to draw
+            {M(0x1d2587c), 0x94323335},   // bl: is this the mesh host?
+            {M(0x1d25880), 0x37000120},   // tbnz: the host draws
+            {M(0x1d258a4), 0xf9401660},   // ldr x0, [x19, #0x28]: the generator
+            {M(0x1d259fc), 0x941d0621},   // bl: the generator draws
+            {M(0x1d25a40), 0x941d060c},   // bl: ... a rule's own way
+            {M(0x1d259b4), 0x72b254a8},   // the message "the options" (0x92a5f285)
+            {M(0x1d259c0), 0xa9409102},   // ldp x2, x4, [x8, #8]: options 0, 1
+            {M(0x1d259c4), 0xa941a106},   // ldp x6, x8, [x8, #0x18]: options 2, 3
+            {M(0x1d259cc), 0x91001043},   // add x3, x2, #4: the id
             {M(0x24672ec), 0xf940f500},   // ldr x0, [g, #0x1e8]: the destinations
             {M(0x24672f0), 0xb9401008},   // ldr w8, [x0, #0x10]: count
             {M(0x24672f8), 0x2941240a},   // ldp w10, w9, [x0, #8]: capacity, head
@@ -707,8 +711,8 @@ int game_guard_raceend(const struct game_addrs *a) {
 }
 
 int game_guard_coursevote(const struct game_addrs *a) {
-    if (!a || !a->cv_update || !a->cv_vtable || !a->re_global || !a->cv_raced || !a->cv_dests) return 0;
-    if (!game_guard_slot("course vote", a->cv_vtable, a->cv_slot, a->cv_update)) return 0;
+    if (!a || !a->cv_enter || !a->cv_vtable || !a->re_global) return 0;
+    if (!game_guard_slot("course vote", a->cv_vtable, a->cv_slot, a->cv_enter)) return 0;
     int n = 0;
     for (size_t i = 0; i < sizeof a->cv_guard / sizeof a->cv_guard[0] && a->cv_guard[i].at; i++, n++)
         if (!game_guard_words("course vote", a->cv_guard[i].at, &a->cv_guard[i].word, 1)) return 0;

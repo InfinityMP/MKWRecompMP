@@ -2,6 +2,10 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.14 — 2026-12-15
+
+- **Course vote: no repeats, now online** (games 1.9.0 and 1.8.0; `MKWMP_NO_COURSE_VOTE=1` turns it off): 2.0.13 cut the game's lists of recent races in the node `VoteCourse`, which draws the options only outside a session. Online the mesh host draws them in `SendVoteElection`; the cut (the last 16 races, the current place) now happens there.
+
 ## 2.0.13 — 2026-12-15
 
 - **Course vote: no repeats** (games 1.9.0 and 1.8.0; off on 1.0.0, `MKWMP_NO_COURSE_VOTE=1` turns it off): the mesh host's game leaves out of the four options the last 24 raced courses and every neighbour of the last 7 destinations. With Classic VS (always on online since 2.0.8) that left 0 to 3 of the 30 courses, and lobbies repeated the same few. While the host draws, the mod now cuts the game's two lists to the last 16 races and the current place, then puts them back. Only the host's lists count, so it works in lobbies with mixed versions while the host has it. The options are logged (course ids) from a worker thread.
