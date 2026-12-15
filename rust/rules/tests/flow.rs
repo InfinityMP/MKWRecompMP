@@ -1529,32 +1529,3 @@ fn no_server_setting_changes_how_lobbies_fill() {
     search(&w, &mut c, "Normal24");
     assert_eq!(lobby_name(&mut c), session);
 }
-
-/// 2026-12-15: every device ends its race 70 s after its first finish; a result still open then dropped the whole
-/// lobby together. A public race's result is final 50 s after the first finisher was listed (before the 60 s idle
-/// deadline), with whoever no list named placed last.
-#[test]
-fn a_public_race_is_final_50_s_after_its_first_finish() {
-    let w = World::new(Policy::default());
-    let (mut a, b, [ua, ub], _) = pair(&w, "Normal24");
-    let request = Fields::new()
-        .with("users", Value::List(vec![Value::Int(ua), Value::Int(ub)]))
-        .with("ussid_map", Value::Map(Fields::new().with("0", Value::Int(ua)).with("1", Value::Int(ub))))
-        .with("mode", Value::str("normal"))
-        .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(2))));
-    send_frame(&w, &mut a, Msg::new().bytes(1, "userSessions/current").msg(3, &listen(5, true, "docs/@@RefereeResult")));
-    write(&w, &a, &format!("docs/@@RefereeRequest/{ua}/Request/r1"), request.clone(), None);
-    write(&w, &b, &format!("docs/@@RefereeRequest/{ub}/Request/r1"), request, None);
-    let id = changes(&pushes(&mut a))[0].2.rsplit('/').next().unwrap().to_owned();
-    // B finished first; A's device lists B and never itself (its own finish lost), B's device never reports
-    let first = Fields::new().with("result", Value::List(vec![Value::Int(1)]));
-    write(&w, &a, &format!("docs/@@RefereeReport/{id}/User/{ua}"), first, Some(&["result"]));
-    let results = |p: &mut Player| changes(&pushes(p)).into_iter().filter(|c| c.2.contains("RefereeResult")).collect::<Vec<_>>();
-    assert!(results(&mut a).iter().all(|c| c.3.get("status") == Some(&Value::Int(0))));
-    w.advance(49.0);
-    assert!(results(&mut a).iter().all(|c| c.3.get("status") == Some(&Value::Int(0))), "open 49 s after the first finish");
-    w.advance(1.0);
-    let last = results(&mut a).into_iter().last().expect("the final result");
-    assert_eq!(last.3.get("status"), Some(&Value::Int(1)));
-    assert_eq!(last.3.get("result").map(Value::int_list), Some(vec![1, 0]), "the unlisted racer last");
-}

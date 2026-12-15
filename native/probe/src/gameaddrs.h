@@ -138,13 +138,15 @@ struct game_addrs {
     //   re_vtables: the race rules' classes (the ones whose "someone finished" handler arms the error timer re_timer_id)
     //     and re_slot, the slot of each that holds re_update, their per-frame update (the hooked one); re_slots: what
     //     else every one of them must hold (slot, function; 0 fn: end), so no other rule class is taken for a race's.
-    //   re_consumer(rule, rule + rel.result): the referee-result consumer; re_sess(-1) and re_lookup(session, &id): the
-    //     result document's lookup it makes itself (the document's u32 status at + rel.status).
+    //   re_sess(-1) and re_lookup(session, &id): the result document's lookup the result consumer makes itself (the
+    //     document's u32 status at + rel.status, its list of race-player indices at + rel.d_list, < 0: none).
     //   re_global: the address of the game-state pointer g; the race info RI = [[g + ri_a] + ri_b] + ri_c.
+    //   re_ptable: the address of the player table's root (0xb5e860): header = the chain rel.pt from it; entries as
+    //     kl.t_* (a local player's entry holds a pad index >= 0 at kl.t_local or kl.t_b).
     //   re_timer_id / re_timer_limit: the error the race's "race never ended" timer posts and its limit in frames,
     //     raised online to re_timer_new.
     //   re_guard: instruction words that pin all of it (0 at: end of the list).
-    uint64_t re_vtables[2], re_update, re_consumer, re_sess, re_lookup, re_global;
+    uint64_t re_vtables[2], re_update, re_sess, re_lookup, re_global, re_ptable;
     uint8_t re_slot;
     struct { uint8_t slot; uint64_t fn; } re_slots[6];
     uint32_t re_timer_id, re_timer_limit, re_timer_new;
@@ -153,15 +155,16 @@ struct game_addrs {
         uint16_t gave_up;                   // rule: byte, bit 0 = no result any more (the request timed out)
         uint16_t result;                    // rule: the result (the consumer's x1)
         uint16_t has_id, final_, id;        // result: byte 1 = request id known; byte bit 0 = final; the 16-byte id
-        uint16_t status;                    // result document: u32, 1 = final
-        uint16_t retired;                   // rule: u32 mask of the racers retired
+        uint16_t status, d_list, d_list_n;  // result document: u32 status (1 = final); s32 list[d_list_n]
         uint16_t count, players;            // rule: u32 player count, the player array (8-byte entries)
         uint16_t p_size, p_done, p_eligible;   // player entry: size, "rank taken" byte, "may be ranked" byte
         uint16_t ri_a, ri_b, ri_c;          // g -> RI
-        uint16_t ri_race, ri_out, ri_gone;  // RI: u32 masks: race players, out of the race, disconnected
-        uint16_t t_limit, t_id;             // rule: the error timer's limit (frames) and error id (u32 each)
-    } rel;
-    struct game_guard re_guard[80];
+        uint16_t ri_race, ri_left, ri_out, ri_gone;   // RI: u32 masks (diagnostics but ri_race)
+        uint16_t t_limit, t_count, t_id;    // rule: the error timer's limit and frames counted (frames), error id
+        uint16_t rk_a, rk_b, rk_c;          // [[rule + rk_a] + rk_b] + rk_c != 0: the consumer can rank (diagnostic)
+        uint16_t b18e, g_flags, g_bit;      // diagnostics: a rule byte; g + g_flags u32 bit g_bit
+        uint16_t pt[5];                     // player table: header = [..[[re_ptable] + pt[0]] .. + pt[4]]
+    } rel;    struct game_guard re_guard[80];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions

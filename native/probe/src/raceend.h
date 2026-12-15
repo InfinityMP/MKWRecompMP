@@ -1,22 +1,25 @@
-// The race-end fallback of online races (game 1.9.0; research FINDINGS "Round 2", 2026-12-15).
+// The race-end fallback of online races (game 1.9.0; read in 1.9.0's disassembly 2026-12-15, not proven live yet).
 //
-// A device ends a race only when every racer of its session list is "out" in its race info (RI + 0xc). A racer who
-// departed, or whose RetireRace never reached this device, is never out there, so the race never ends, and the first
-// finisher's "race never ended" timer (70 s, error 0xf6378925) drops every device of the lobby together. The referee's
-// result is not part of that gate. After the update of an online race's rule:
+// A device takes the server's final result (the referee's document, status 1) only when it saw every listed racer
+// finish: its result consumer (0x243df40, run by the rule's update every frame) ranks a listed race player only when
+// that player is "eligible" (players[i] + 5, set by the "finished" event, 0xc40024), and marks the result final only
+// once every race player (RI + 4) is ranked. A racer whose finish never reached this device keeps the result open
+// until the first finisher's "race never ended" timer (70 s, error 0xf6378925) drops every device of the lobby.
+// After the update of an online race's rule:
 //
-//   - once the server's result is final (the result document's status 1) and the game has not taken it as final
-//     (some racer still unranked), every race player not yet out is marked out as the game's own RetireRace does
-//     (RI + 0xc and the rule's retired mask), every race player without a rank is made eligible for one, and the
-//     game's result consumer runs once more: the ranks are taken, and the game's own chain ends the race;
-//   - before that, a race player in the disconnect mask (RI + 0x10) counts as out (RI + 0xc);
-//   - the "race never ended" timer, once armed, gets 150 s instead of 70 s, so a final that comes late still ends the
-//     race before it fires.
+//   - once the server's result is final and the game has not taken it (result + 0xa1 still 0), the mod accepts the
+//     server's list for the racers it missed: every race player the document lists (in range of the rule's player
+//     array) that is neither ranked nor eligible is made eligible. Never the local player (a pad index in its
+//     player-table entry): the game ranks it at its own finish. The game's next update ranks them and takes the
+//     result as final; the mod calls nothing itself.
+//   - the "race never ended" timer, once armed, gets 100 s instead of 70 s.
+//   - diagnostics (masks and counts only) at the timer's arming, the first frame the server's result is final, every
+//     5 s while the game has not taken it, when it takes it, and when the rule is left without having taken it.
 //
 // Online only (probe_online, and the rule's own "the server decides" byte), race modes only (the rule classes whose
-// timer posts 0xf6378925: not battle, not knockout), game 1.9.0 only (gameaddrs.h re_*; every offset guarded). The
-// hook runs on the game's thread: no file, no log there. What it did is counted into a ring that a thread of its own
-// logs from (counts and masks only).
+// timer posts 0xf6378925: not battle, not knockout), game 1.9.0 only (gameaddrs.h re_*; every offset used for a write
+// is guarded). The hook runs on the game's thread: no file, no log there. What it saw is put into a ring that a thread
+// of its own logs from.
 #ifndef MKWMP_RACEEND_H
 #define MKWMP_RACEEND_H
 
@@ -29,17 +32,33 @@
 int raceend_install(const struct game_addrs *a);
 
 // ---- pure logic (tests/test_raceend.c) ----------------------------------------------------------------------------
-// The racers to mark out: with the final result in, every race player not out yet; before it, the race players the
-// game has as disconnected and not out.
-static inline uint32_t raceend_to_mark(uint32_t race, uint32_t out, uint32_t gone, int final_in) {
-    return (final_in ? race : race & gone) & ~out;
+// The race players to make eligible once the server's result is final: in the race, listed by the document (in range
+// of the player array), not ranked yet, not eligible yet, not local. `stray`: the document lists an index at or past
+// the player array's count, which the consumer ranks as player 0 (players[v < count ? v : 0]): player 0 is then left
+// alone, so it is never given that stray entry's rank.
+static inline uint32_t raceend_to_accept(uint32_t race, uint32_t listed, uint32_t done, uint32_t eligible,
+                                         uint32_t local, int stray) {
+    uint32_t m = race & listed & ~done & ~eligible & ~local;
+    return stray ? m & ~1u : m;
 }
 
-// One update's work on a race rule at `rule` (its race info at `ri`), with the final result in or not: marks the
-// racers of raceend_to_mark out (RI out mask; with the final also the rule's retired mask), and with the final makes
-// every race player below the rule's player count without a rank eligible. Returns the bits marked out; *eligible
-// (may be NULL) gets the count of players made eligible. Reads and writes the given memory only.
-uint32_t raceend_apply(const struct raceend_layout *L, uint8_t *rule, uint8_t *ri, int final_in, int *eligible);
+// What one update saw (the masks are bit i = race player i, i < 32).
+struct raceend_snap {
+    uint32_t race, left, out, gone;     // RI + 4, + 8, + 0xc, + 0x10
+    uint32_t done, eligible, local;     // players[i] + 4 bit 0, players[i] + 5 == 1, the local players
+    uint32_t listed;                    // indices the result document lists (in range of the player array)
+    uint32_t count;                     // the player array's count (rule + 0x18)
+    uint32_t t_limit, t_count;          // the error timer: limit, frames counted
+    uint8_t taken, b18e, gflag, doc, status, n_listed, stray, ranker;
+};
+
+// Read what the masks above need. ri: the race info; doc: the result document (NULL: none looked up, the list empty);
+// table: the player table's header (NULL: unknown, every player counts as local); g: the game state (NULL: gflag 0).
+void raceend_read(const struct game_addrs *a, const uint8_t *rule, const uint8_t *ri, const uint8_t *doc,
+                  const uint8_t *table, const uint8_t *g, struct raceend_snap *s);
+
+// Make the players of `mask` eligible (i below the player count). Returns how many.
+int raceend_accept(const struct raceend_layout *L, uint8_t *rule, uint32_t mask);
 
 // The hook's work after the game's update of `rule` (tests call it with a fake runtime; c is the guest thread's CPU).
 void raceend_after_update(Cpu *c, uint64_t rule);

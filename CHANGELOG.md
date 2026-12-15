@@ -5,8 +5,8 @@ What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP
 ## Unreleased
 
 - **Previous Races removed**: the mod no longer keeps your last races; the stored history (`races/races.json`) is deleted on first start.
-- **Race end fallback** (game 1.9.0; off on 1.8.0 and 1.0.0, `MKWMP_NO_RACE_END=1` turns it off): a public race ended on a device only once every racer was out there; a racer who left, or whose retirement never arrived, kept it running until the 70 s race timer dropped the whole lobby (0xf6378925). Online, disconnected racers now count as out, and once the referee's result is final every racer not yet out is marked out and the result is taken again, so the race ends. The race timer gets 150 s online. Masks and counts are logged from a worker thread, never from the game's.
-- **Referee: a race is final 50 s after its first finish**: a public race's result (scope `normal`) is final no later than 50 s after the order first moved, or after 60 s without a move if that comes first; unlisted racers are placed last. Complete lists still end it at once; knockout and battle keep 150 s.
+- **Race end fallback** (game 1.9.0; off on 1.8.0 and 1.0.0, `MKWMP_NO_RACE_END=1` turns it off): a device takes the server's final result only when it saw every listed racer finish, so one finish that never reached it kept the result open until the 70 s race timer dropped the whole lobby (0xf6378925). Once the server's result is final, the mod accepts the server's list for the racers this device missed (never the local player, who is ranked at their own finish), and the game ranks them at its next frame and takes the result as final. The race timer gets 100 s online. Masks and counts are logged from a worker thread, never from the game's.
+- **Referee: one line per final result** (counts only): listed indices, `total_player_count`, `ussid_map` entries kept and sent, reporters, retired, and whether the lists were complete or a deadline ended it.
 
 ## 2.0.11 — 2026-12-15
 
