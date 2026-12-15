@@ -111,6 +111,10 @@ struct Match {
     /// Indices whose later claims collided, and the ussids that held them: never seated again.
     unseated: BTreeSet<i64>,
     unseated_players: BTreeSet<u32>,
+    /// Members of the roster who wrote this match's request: racers (the request is written by the race's own rule,
+    /// 1.9.0 `0x243e7b0`, a slot of the race rule classes; a member who is not racing writes none). Each holds at least
+    /// one index, so the result waits for as many listed and for their reports, bounded by the deadlines.
+    writers: BTreeSet<u32>,
     /// When the match opened: a member whose own request comes within [`ROSTER_GRACE_SECS`] joins the roster (seated at
     /// the race's start).
     opened_at: f64,
@@ -164,6 +168,7 @@ impl Match {
             {
                 self.roster.insert(w);
             }
+            self.note_writer(w, members);
         }
         let Some(map) = fields.get("ussid_map").and_then(Value::entries) else { return 0 };
         self.map_sent = self.map_sent.max(map.0.len());
@@ -216,6 +221,19 @@ impl Match {
         }
         added
     }
+    /// `w` wrote this match's request: one of its racers, when a member of its roster.
+    fn note_writer(&mut self, w: u32, members: &[u32]) {
+        let member = members.is_empty() || members.contains(&w);
+        if member && (self.roster.is_empty() || self.roster.contains(&w)) && self.writers.len() < MAX_RACE_PLAYERS {
+            self.writers.insert(w);
+        }
+    }
+
+    /// Racers known to be in the race and still here: the request writers who did not leave.
+    fn writers_here(&self) -> impl Iterator<Item = &u32> + '_ {
+        self.writers.iter().filter(|u| !self.retired.contains(u))
+    }
+
     /// A seat a later request gave, claimed for another racer as well: nobody holds index `i` (it is still listed by
     /// the votes, without a seat), and its holder takes no later seat.
     fn unseat(&mut self, i: i64) {
@@ -267,9 +285,14 @@ impl Match {
     /// result waited for the idle deadline). Every seat of the first map counts, both of a split-screen seat's; seats a
     /// later request gave, unmapped indices, the roster and `total` never do (a member who is not racing would hold the
     /// result until a deadline). Without a map, `total` (a retired player counts, its index unknown).
+    ///
+    /// Every racer who wrote the request (see `writers`) holds an index: as many must be listed (a first map of 2-5
+    /// seats in a public race of 11 would otherwise end seconds after the first finish, its other racers still driving
+    /// and placed by index).
     fn complete(&self) -> bool {
         if !self.seat_of.is_empty() {
-            return self.first_seats().all(|(i, u)| self.retired.contains(u) || self.order.contains(i));
+            return self.first_seats().all(|(i, u)| self.retired.contains(u) || self.order.contains(i))
+                && self.order.len() >= self.writers_here().count();
         }
         self.order.len() + self.retired.len() >= self.total
     }
@@ -282,7 +305,8 @@ impl Match {
     /// Every player still here reported; with a `ussid_map`, its first seats (see [`Match::complete`]), one report each.
     fn reported_by_all(&self) -> bool {
         if !self.seat_of.is_empty() {
-            return self.first_seats().all(|(_, u)| self.retired.contains(u) || self.reporters.contains(u));
+            return self.first_seats().all(|(_, u)| self.retired.contains(u) || self.reporters.contains(u))
+                && self.writers_here().all(|u| self.reporters.contains(u));
         }
         self.players.iter().filter(|u| !self.retired.contains(u)).all(|u| self.reporters.contains(u))
             && self.reporters.len() + self.retired.len() >= self.total
@@ -594,6 +618,7 @@ impl Referee {
             merged_players: BTreeSet::new(),
             unseated: BTreeSet::new(),
             unseated_players: BTreeSet::new(),
+            writers: BTreeSet::new(),
             opened_at: mono,
             vouched: BTreeMap::new(),
             first_moved_at: None,
@@ -606,6 +631,10 @@ impl Referee {
             rating_enabled: fields.get("rating_enabled") == Some(&Value::Bool(true)),
             ratings: None,
         };
+        let mut m = m;
+        if let Ok(w) = writer.parse::<u32>() {
+            m.note_writer(w, members);
+        }
         let doc = m.document(&name, now, session_count);
         self.matches.insert(name, m);
         Some(Verdict { doc, opened: true, final_: false })
@@ -619,7 +648,14 @@ impl Referee {
         let m = self.matches.get_mut(&name).filter(|m| !m.final_)?;
         let Ok(u) = ussid.parse::<u32>() else { return None };
         if !m.players.contains(&u) {
-            return None;   // joined after the match started: not one of its players
+            if !m.writers.contains(&u) || m.reporters.contains(&u) {
+                return None;   // joined after the match started: not one of its players
+            }
+            // a racer no map seats: its report counts as reported (no vote: its index is unknown)
+            m.reporters.insert(u);
+            Self::settle(m, mono, true);
+            m.conclude(self.store.as_deref(), self.rated, now);
+            return Some(Verdict { doc: m.document(&name, now, session_count), opened: false, final_: m.final_ });
         }
         let mut list: Vec<i64> = Vec::new();
         for index in fields.get("result").map(Value::int_list).unwrap_or_default() {
@@ -1185,10 +1221,12 @@ mod tests {
         later(&mut r, 2, &[(3, 4)], &now);                     // a second writer: taken
         assert_eq!(seats(&r), vec![(0, 1), (1, 2), (2, 3), (3, 4)]);
         assert!(!r.matches.values().next().unwrap().final_, "a merge never makes a result final");
-        // the first map's seats report: final, the later seats listed and rated without being waited for
-        let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[2, 0, 1, 3]), &[], 10, 10.0).unwrap();
-        assert_eq!(status(&v), 0);
-        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[2, 0, 1, 3]), &[], 11, 11.0).unwrap();
+        // every racer who wrote the request reports (racer 4 wrote none: listed and rated, not waited for)
+        for (u, t) in [(1u32, 10.0), (2, 11.0)] {
+            let v = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[2, 0, 1, 3]), &[], t as u64, t).unwrap();
+            assert_eq!(status(&v), 0, "{u}");
+        }
+        let v = r.on_write(&format!("{REPORT}{id}/User/3"), &report(&[2, 0, 1, 3]), &[], 12, 12.0).unwrap();
         assert_eq!(status(&v), 1);
         assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[2, 0, 1, 3]));
         let ratings = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
@@ -1291,6 +1329,44 @@ mod tests {
                 if u == seats as u32 {
                     assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&order));
                 }
+            }
+        }
+    }
+
+    /// A public race of 11 whose first map has 3 seats: every racer writes the request, so the result waits until 11
+    /// are listed and every writer reported, or the race's deadline; a member who is not racing writes nothing and
+    /// delays nothing.
+    #[test]
+    fn a_race_waits_for_every_racer_that_wrote_the_request() {
+        for full in [true, false] {
+            let mut r = Referee::new("lobby-w");
+            r.rated = true;
+            let members: Vec<u32> = (1..=12).collect();   // 12 is in the lobby, not racing
+            let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
+            let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &members, 0, 0.0).unwrap().doc.name;
+            let id = id.rsplit('/').next().unwrap().to_owned();
+            for w in 2..=11u32 {
+                assert!(r.on_write(&format!("docs/@@RefereeRequest/{w}/Request/k"), &req, &members, 0, 0.5).is_none());
+            }
+            // the three seats finish first: 3 listed of 11 racers, still open
+            for u in 1..=3u32 {
+                let v = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[0, 1, 2]), &[], 10, 10.0).unwrap();
+                assert_eq!(status(&v), 0, "{full}: {u}");
+            }
+            assert!(r.tick(20, 20.0).is_empty(), "{full}: past the grace, 8 racers unlisted");
+            if full {
+                let all: Vec<i64> = (0..11).collect();
+                for u in 1..=11u32 {
+                    let v = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&all), &[], 30, 30.0).unwrap();
+                    assert_eq!(status(&v), i64::from(u == 11), "{full}: {u}");
+                    if u == 11 {
+                        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&all));
+                    }
+                }
+            } else {
+                assert!(r.tick(69, 69.9).is_empty());
+                let v = r.tick(70, 70.0);
+                assert_eq!(status(&v[0]), 1, "the race's deadline");
             }
         }
     }
