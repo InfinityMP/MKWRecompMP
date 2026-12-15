@@ -36,6 +36,8 @@ static void record(int kind, const struct raceend_snap *s, uint32_t a, uint32_t 
     plat_store(&e->ready, 1);
 }
 
+static int popcount(uint32_t v) { int n = 0; for (; v; v &= v - 1) n++; return n; }
+
 static void log_event(const Event *e) {
     char what[96];
     switch (e->kind) {
@@ -53,10 +55,13 @@ static void log_event(const Event *e) {
     default: return;
     }
     const struct raceend_snap *s = &e->s;
-    mkwmp_log("race end: %s | race %#x left %#x out %#x gone %#x | done %#x eligible %#x local %#x | listed %#x "
-              "(%u entries, stray %u, doc %u status %u) | count %u taken %u ranker %u b18e %#x gflag %u | timer %u/%u",
-              what, s->race, s->left, s->out, s->gone, s->done, s->eligible, s->local, s->listed, s->n_listed,
-              s->stray, s->doc, s->status, s->count, s->taken, s->ranker, s->b18e, s->gflag, s->t_count, s->t_limit);
+    mkwmp_log("race end: %s | race %#x (%d) left %#x out %#x gone %#x | present %u count %u | done %#x ranked %#x "
+              "eligible %#x local %#x | listed %#x (%u entries, stray %u, doc %u status %u) | taken %u has_id %u "
+              "online %u gave_up %#x ranker %u r38 %#x r3c %#x b178 %#x b179 %#x b18e %#x g120 %#x | timer %u/%u",
+              what, s->race, popcount(s->race), s->left, s->out, s->gone, s->present, s->count, s->done, s->ranked,
+              s->eligible, s->local, s->listed, s->n_listed, s->stray, s->doc, s->status, s->taken, s->has_id,
+              s->online, s->gave_up, s->ranker, s->r38, s->r3c, s->b178, s->b179, s->b18e, s->gbits, s->t_count,
+              s->t_limit);
 }
 
 static void logger(void *arg) {
@@ -95,6 +100,7 @@ void raceend_read(const struct game_addrs *a, const uint8_t *rule, const uint8_t
         const uint8_t *p = players + (size_t)L->p_size * i;
         if (p[L->p_done] & 1) s->done |= 1u << i;
         if (p[L->p_eligible] == 1) s->eligible |= 1u << i;
+        if (rds32(p) >= 0) s->ranked |= 1u << i;
     }
     // local players: a pad index in their player-table entry (0xb5e860 maps an index past the table to entry 0: such
     // an index, or no table at all, counts as local, so it is never touched)
@@ -108,6 +114,8 @@ void raceend_read(const struct game_addrs *a, const uint8_t *rule, const uint8_t
             const uint8_t *e = items + (size_t)a->kl.t_size * i;
             if (rds32(e + a->kl.t_local) >= 0 || rds32(e + a->kl.t_b) >= 0) s->local |= 1u << i;
         }
+        for (uint32_t i = 0; i < tcount && i < 64; i++)
+            if (rds32(items + (size_t)a->kl.t_size * i + L->p_present) >= 0) s->present++;
     }
     if (doc) {
         s->doc = 1;
@@ -121,8 +129,10 @@ void raceend_read(const struct game_addrs *a, const uint8_t *rule, const uint8_t
         }
     }
     s->taken = rule[L->result + L->final_] & 1;
-    s->b18e = rule[L->b18e];
-    s->gflag = g ? (uint8_t)(rd32(g + L->g_flags) >> L->g_bit & 1) : 0;
+    s->b18e = rule[L->b18e], s->b178 = rule[L->b178], s->b179 = rule[L->b179];
+    s->has_id = rule[L->result + L->has_id], s->gave_up = rule[L->gave_up], s->online = rule[L->online];
+    s->r38 = rd32(rule + L->r38), s->r3c = rd32(rule + L->r3c);
+    s->gbits = g ? rd32(g + L->g_flags) & L->g_mask : 0;
     uint64_t p = rd64(rule + L->rk_a), q = p ? rd64(at(p + L->rk_b)) : 0;
     s->ranker = q && rd64(at(q + L->rk_c)) != 0;
     s->t_limit = rd32(rule + L->t_limit), s->t_count = rd32(rule + L->t_count);
@@ -198,6 +208,11 @@ void raceend_after_update(Cpu *c, uint64_t rule) {
         s.t_limit = a->re_timer_new;
     }
     if (s.taken) {
+        if (!g_st.taken_seen && !s.doc && g_st.have_last) {
+            // taken by this frame's update, before the hook looks: the list as the last frame read it
+            s.doc = g_st.last.doc, s.status = g_st.last.status, s.listed = g_st.last.listed;
+            s.n_listed = g_st.last.n_listed, s.stray = g_st.last.stray;
+        }
         if (!g_st.taken_seen) record(EV_TAKEN, &s, 0, 0, 0);
         g_st.taken_seen = 1;
     } else if (s.doc && s.status == 1) {

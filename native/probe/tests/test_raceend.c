@@ -65,6 +65,7 @@ static void lay_out_world(void) {
     for (int i = 0; i < PLAYERS; i++) {
         w32(g_items + A.kl.t_size * i + A.kl.t_local, 0xffffffffu);
         w32(g_items + A.kl.t_size * i + A.kl.t_b, 0xffffffffu);
+        w32(g_items + A.kl.t_size * i + L->p_present, i < 4 ? 0 : 0xffffffffu);
     }
 }
 static void set_local(int i) { w32(g_items + A.kl.t_size * i + A.kl.t_local, 0); }
@@ -81,6 +82,7 @@ static void lay_out_rule(uint8_t *rule, uint32_t count, uint32_t race, uint32_t 
     for (int i = 0; i < PLAYERS; i++) {
         g_players[8 * i + L->p_done] = (uint8_t)(done >> i & 1);
         g_players[8 * i + L->p_eligible] = (uint8_t)(eligible >> i & 1);
+        w32(g_players + 8 * i, (done >> i & 1) ? (uint32_t)i : 0xffffffffu);   // rank: -1 until ranked
     }
     w64(rule + L->rk_a, host(g_rk));
     w64(g_rk + L->rk_b, host(g_rk2));
@@ -93,7 +95,7 @@ static void set_doc(uint32_t status, const int32_t *list, int n) {
     w32(g_doc + L->status, status);
     for (int k = 0; k < (int)L->d_list_n; k++) w32(g_doc + L->d_list + 4 * k, k < n ? (uint32_t)list[k] : 0xffffffffu);
 }
-static uint8_t rank_of(int i) { return g_players[8 * i]; }
+static int32_t rank_of(int i) { return (int32_t)r32(g_players + 8 * i); }
 static int done(int i) { return g_players[8 * i + L->p_done]; }
 static int eligible(int i) { return g_players[8 * i + L->p_eligible]; }
 
@@ -110,7 +112,7 @@ static void consumer(uint8_t *rule) {
         if (v < 0) continue;
         uint8_t *p = players + 8 * ((uint32_t)v < count ? (uint32_t)v : 0);
         if ((p[L->p_done] & 1) || p[L->p_eligible] != 1) continue;
-        p[0] = (uint8_t)k;
+        w32(p, k);
         p[L->p_done] = 1;
     }
     if (r32(g_doc + L->status) != 1) return;
@@ -211,21 +213,23 @@ static void test_read(void) {
     set_local(1);
     const int32_t list[] = {2, 0, 3, 9};
     set_doc(1, list, 4);
-    w32(g_g + L->g_flags, 1u << L->g_bit);
+    w32(g_g + L->g_flags, 0xffffffffu);
     g_rule[L->b18e] = 0x5a;
     w32(g_rule + L->t_limit, 0x1068), w32(g_rule + L->t_count, 33);
     raceend_read(&A, g_rule, g_ri, g_doc, g_hdr, g_g, &s);
     assert(s.race == 0x0f && s.left == 0x8 && s.out == 0x4 && s.gone == 0x10);
     assert(s.done == 0x04 && s.eligible == 0x06 && s.local == (0x02 | 0xff000000u));   // past the table's 24: local
     assert(s.listed == 0x0d && s.n_listed == 4 && s.stray == 1 && s.doc == 1 && s.status == 1 && s.count == 4);
-    assert(s.taken == 0 && s.ranker == 1 && s.b18e == 0x5a && s.gflag == 1 && s.t_limit == 0x1068 && s.t_count == 33);
+    assert(s.taken == 0 && s.ranker == 1 && s.b18e == 0x5a && s.gbits == (1u << 14 | 1u << 17 | 1u << 26));
+    assert(s.t_limit == 0x1068 && s.t_count == 33 && s.ranked == 0x04 && s.present == 4 && s.has_id == 1 && s.online == 1);
     // no table, no document, no game state, no ranker
     w64(g_rk + L->rk_b, 0);
     raceend_read(&A, g_rule, g_ri, NULL, NULL, NULL, &s);
-    assert(s.local == 0xffffffffu && s.listed == 0 && s.n_listed == 0 && s.doc == 0 && s.gflag == 0 && s.ranker == 0);
+    assert(s.local == 0xffffffffu && s.listed == 0 && s.n_listed == 0 && s.doc == 0 && s.gbits == 0 && s.ranker == 0);
+    assert(s.present == 0);
     // accept: only below the player count, only the eligible byte
     assert(raceend_accept(L, g_rule, 0x31) == 1 && eligible(0) == 1 && eligible(4) == 0 && eligible(5) == 0);
-    assert(done(0) == 0 && rank_of(0) == 0);
+    assert(done(0) == 0 && rank_of(0) == -1);
     w32(g_items + A.kl.t_local, 0xffffffffu);
     w32(g_items + A.kl.t_size + A.kl.t_local, 0xffffffffu);
 }
@@ -302,7 +306,9 @@ static void test_hook(void) {
     // online, result open; then the first finish arms the timer: 100 s
     update();
     assert(g_updates == 4 && g_lookups == 1);
-    assert(logged("race end: an online race | race 0xf left 0 out 0 gone 0 | done 0x4 eligible 0x4 local 0xff000002 "));
+    assert(logged("race end: an online race | race 0xf (4) left 0 out 0 gone 0 | present 4 count 4 | done 0x4 ranked 0x4 "
+                  "eligible 0x4 local 0xff000002 | listed 0x4 (1 entries, stray 0, doc 1 status 0) | taken 0 has_id 1 "
+                  "online 1 gave_up 0 ranker 1 r38 0 r3c 0 b178 0 b179 0 b18e 0 g120 0x4024000 | timer 0/0"));
     w32(g_rule + L->t_id, A.re_timer_id), w32(g_rule + L->t_limit, A.re_timer_limit);
     update();
     assert(r32(g_rule + L->t_limit) == 0x1770);
@@ -340,7 +346,8 @@ static void test_hook(void) {
     g_players[8 * 1 + L->p_eligible] = 1;
     update();
     assert(g_rule[L->result + L->final_] & 1 && rank_of(1) == 3);
-    assert(logged("race end: the game took the result as final"));
+    assert(logged("race end: the game took the result as final | race 0xf (4)") &&
+           strstr(g_log, "done 0xf ranked 0xf eligible 0xf local 0xff000002 | listed 0xf (4 entries, stray 0, doc 1 status 1) | taken 1"));
     int lookups = g_lookups;
     update();
     assert(g_lookups == lookups);   // taken: no lookup any more

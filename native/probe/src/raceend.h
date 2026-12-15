@@ -46,10 +46,13 @@ static inline uint32_t raceend_to_accept(uint32_t race, uint32_t listed, uint32_
 struct raceend_snap {
     uint32_t race, left, out, gone;     // RI + 4, + 8, + 0xc, + 0x10
     uint32_t done, eligible, local;     // players[i] + 4 bit 0, players[i] + 5 == 1, the local players
+    uint32_t ranked;                    // players[i] + 0 (s32 rank) >= 0
     uint32_t listed;                    // indices the result document lists (in range of the player array)
     uint32_t count;                     // the player array's count (rule + 0x18)
+    uint32_t present;                   // player-table entries with + 0x50 >= 0
     uint32_t t_limit, t_count;          // the error timer: limit, frames counted
-    uint8_t taken, b18e, gflag, doc, status, n_listed, stray, ranker;
+    uint32_t r38, r3c, gbits;           // rule + 0x38, + 0x3c; g + 0x120 & (bits 14, 17, 26)
+    uint8_t taken, b18e, b178, b179, has_id, gave_up, online, doc, status, n_listed, stray, ranker;
 };
 
 // Read what the masks above need. ri: the race info; doc: the result document (NULL: none looked up, the list empty);

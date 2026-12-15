@@ -162,7 +162,9 @@ struct game_addrs {
         uint16_t ri_race, ri_left, ri_out, ri_gone;   // RI: u32 masks (diagnostics but ri_race)
         uint16_t t_limit, t_count, t_id;    // rule: the error timer's limit and frames counted (frames), error id
         uint16_t rk_a, rk_b, rk_c;          // [[rule + rk_a] + rk_b] + rk_c != 0: the consumer can rank (diagnostic)
-        uint16_t b18e, g_flags, g_bit;      // diagnostics: a rule byte; g + g_flags u32 bit g_bit
+        uint16_t b18e, b178, b179, r38, r3c;   // diagnostics: rule bytes, rule u32s
+        uint16_t g_flags, p_present;        // diagnostics: g + g_flags u32 (bits g_mask); player-table entry s32 >= 0
+        uint32_t g_mask;
         uint16_t pt[5];                     // player table: header = [..[[re_ptable] + pt[0]] .. + pt[4]]
     } rel;    struct game_guard re_guard[80];
 

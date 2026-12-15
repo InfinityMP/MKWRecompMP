@@ -379,7 +379,8 @@ static const struct game_addrs kRows[] = {
                 .status = 0xa0, .d_list = 0xa4, .d_list_n = 24, .count = 0x18, .players = 0x20, .p_size = 8,
                 .p_done = 4, .p_eligible = 5, .ri_a = 0xd8, .ri_b = 8, .ri_c = 8, .ri_race = 4, .ri_left = 8,
                 .ri_out = 0xc, .ri_gone = 0x10, .t_limit = 0x17c, .t_count = 0x180, .t_id = 0x184,
-                .rk_a = 8, .rk_b = 0x248, .rk_c = 0x18, .b18e = 0x18e, .g_flags = 0x120, .g_bit = 26,
+                .rk_a = 8, .rk_b = 0x248, .rk_c = 0x18, .b18e = 0x18e, .b178 = 0x178, .b179 = 0x179, .r38 = 0x38,
+                .r3c = 0x3c, .g_flags = 0x120, .p_present = 0x50, .g_mask = 1u << 14 | 1u << 17 | 1u << 26,
                 .pt = {0xc0, 8, 0, 8, 0}},
         .re_guard = {
             {M(0x4f6ad0), 0x14000004},                                 // b 0x4f6ae0
