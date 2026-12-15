@@ -72,6 +72,8 @@ gamesync_host = "gamesync.npln.nintendo.net"  # advertised; the patch redirects 
 #                              # whole race, mid-race joins on)
 # late_join_spacing_secs = 20  # players waiting for a lobby are let in one at a time, this many seconds apart (unset = 0:
 #                              # all at once; several at once were followed by the others dropping a minute later)
+# intermission_joins = true    # newcomers come in between races (false: they wait for the next race's start, so
+#                              # nobody joins while the others finish the results; rooms always take them)
 # friend_join_public = false   # friends may join a matchmade lobby between events (unverified)
 
 [privacy]
