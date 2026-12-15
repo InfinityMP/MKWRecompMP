@@ -345,7 +345,7 @@
  "privacy.p1": "Het online spelen, de vrienden en de voicechat van MKWRecompMP zijn voor volwassenen: je moet 18 jaar of ouder zijn.",
  "privacy.p2": "De server bewaart je gamertag, een hash van je PIN, je vrienden en elk rapport dat je indient. Ongebruikte gamertags worden na een maand verwijderd; je kunt de jouwe op elk moment verwijderen (Opties > Account).",
  "privacy.p3": "Voicechat werkt alleen in privékamers en wordt live doorgegeven aan de spelers in je kamer; een camera die je aanzet wordt daar alleen aan wederzijdse vrienden getoond. Geen van beide wordt ooit opgenomen.",
- "privacy.p4": "Op dit apparaat bewaart de mod je laatste 5 races 48 uur lang: de spelers met wie je hebt geracet. Ze worden nooit naar een server gestuurd.",
+ "privacy.p4": "De mod bewaart op dit apparaat geen geschiedenis van je races: wie er in je lobby zit, is alleen bekend zolang je speelt.",
  "profile.consent_here": "Je toestemming wordt op dit apparaat bewaard.",
  "profile.consent_stored": "Je toestemming is op de server opgeslagen.",
  "profile.consent_withdrawn": "Je toestemming is ingetrokken.",

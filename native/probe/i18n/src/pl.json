@@ -133,7 +133,7 @@
  "pace.text": "Ten wyścig działał z prędkością %d%% normalnej przez %d s, co dla innych graczy wyglądało jak lag. Obniż rozdzielczość lub ustawienia grafiki w Ustawieniach mkw-recomp i zamknij inne programy.",
  "pace.title": "Twój komputer nie nadąża",
  "privacy.p2": "Serwer przechowuje twój gamertag, skrót (hash) twojego PIN-u, twoich znajomych i każde złożone przez ciebie zgłoszenie. Nieużywane gamertagi są usuwane po miesiącu; swój możesz usunąć w dowolnej chwili (Opcje > Konto).",
- "privacy.p4": "Na tym urządzeniu mod przechowuje twoje ostatnie 5 wyścigów przez 48 godzin: graczy, którzy się w nich z tobą ścigali. Nigdy nie są wysyłane na żaden serwer.",
+ "privacy.p4": "Mod nie przechowuje na tym urządzeniu żadnej historii twoich wyścigów: kto jest w twoim lobby, wiadomo tylko podczas gry.",
  "profile.consent_here": "Twoja zgoda jest przechowywana na tym urządzeniu.",
  "profile.consent_stored": "Twoja zgoda jest zapisana na serwerze.",
  "profile.consent_withdrawn": "Twoja zgoda została wycofana.",

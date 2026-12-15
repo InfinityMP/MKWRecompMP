@@ -133,7 +133,7 @@
  "pace.text": "Esta carrera fue al %d%% de su velocidad normal durante %d segundos, y a los demás jugadores les pareció lag. Baja la resolución o los ajustes gráficos en los Ajustes de mkw-recomp y cierra otros programas.",
  "pace.title": "Tu PC no da abasto",
  "privacy.p2": "El servidor guarda tu gamertag, un hash de tu PIN, tus amigos y cualquier denuncia que presentes. Los gamertags sin usar se eliminan al cabo de un mes; puedes eliminar el tuyo en cualquier momento (Opciones > Cuenta).",
- "privacy.p4": "En este dispositivo, el mod guarda tus últimas 5 carreras durante 48 horas: los jugadores con los que corriste. Nunca se envían a ningún servidor.",
+ "privacy.p4": "El mod no guarda ningún historial de tus carreras en este dispositivo: quién está en tu sala solo se sabe mientras juegas.",
  "profile.consent_here": "Tu consentimiento se guarda en este dispositivo.",
  "profile.consent_stored": "Tu consentimiento está guardado en el servidor.",
  "profile.consent_withdrawn": "Has retirado tu consentimiento.",

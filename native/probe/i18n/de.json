@@ -345,7 +345,7 @@
  "privacy.p1": "Das Online-Spiel, die Freunde und der Sprachchat von MKWRecompMP sind für Erwachsene: Du musst 18 oder älter sein.",
  "privacy.p2": "Der Server speichert deinen Gamertag, einen Hash deiner PIN, deine Freunde und jede Meldung, die du einreichst. Unbenutzte Gamertags werden nach einem Monat gelöscht; deinen kannst du jederzeit löschen (Optionen > Konto).",
  "privacy.p3": "Der Sprachchat funktioniert nur in privaten Räumen und wird live an die Spieler in deinem Raum weitergeleitet; eine Kamera, die du einschaltest, wird dort nur gegenseitigen Freunden gezeigt. Beides wird nie aufgezeichnet.",
- "privacy.p4": "Auf diesem Gerät speichert der Mod deine letzten 5 Rennen 48 Stunden lang: die Spieler, mit denen du gefahren bist. Sie werden nie an einen Server gesendet.",
+ "privacy.p4": "Der Mod speichert auf diesem Gerät keinen Verlauf deiner Rennen: Wer in deiner Lobby ist, ist nur bekannt, solange du spielst.",
  "profile.consent_here": "Deine Einwilligung ist auf diesem Gerät gespeichert.",
  "profile.consent_stored": "Deine Einwilligung ist auf dem Server gespeichert.",
  "profile.consent_withdrawn": "Deine Einwilligung ist widerrufen.",

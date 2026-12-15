@@ -345,7 +345,7 @@
  "privacy.p1": "MKWRecompMP çevrimiçi oyunu, arkadaşları ve sesli sohbeti yetişkinler içindir: 18 yaşında veya daha büyük olmalısın.",
  "privacy.p2": "Sunucu; oyuncu etiketini, PIN'inin bir özetini (hash), arkadaşlarını ve yaptığın her şikâyeti saklar. Kullanılmayan oyuncu etiketleri bir ay sonra silinir; kendininkini istediğin zaman silebilirsin (Seçenekler > Hesap).",
  "privacy.p3": "Sesli sohbet yalnızca özel odalarda çalışır ve odandaki oyunculara canlı olarak aktarılır; açtığın kamera orada yalnızca karşılıklı arkadaşlara gösterilir. İkisi de asla kaydedilmez.",
- "privacy.p4": "Mod, son 5 yarışını bu cihazda 48 saat saklar: birlikte yarıştığın oyuncular. Bunlar asla hiçbir sunucuya gönderilmez.",
+ "privacy.p4": "Mod, yarışlarının hiçbir geçmişini bu cihazda saklamaz: lobinde kimin olduğu yalnızca sen oynarken bilinir.",
  "profile.consent_here": "Onayın bu cihazda saklanıyor.",
  "profile.consent_stored": "Onayın sunucuda saklanıyor.",
  "profile.consent_withdrawn": "Onayın geri çekildi.",

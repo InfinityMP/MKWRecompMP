@@ -345,7 +345,7 @@
  "privacy.p1": "O jogo online, os amigos e o chat de voz do MKWRecompMP são para adultos: tens de ter 18 anos ou mais.",
  "privacy.p2": "O servidor guarda a tua gamertag, um hash do teu PIN, os teus amigos e qualquer denúncia que apresentes. As gamertags não utilizadas são eliminadas ao fim de um mês; podes eliminar a tua em qualquer altura (Opções > Conta).",
  "privacy.p3": "O chat de voz só funciona em salas privadas, retransmitido em direto para os jogadores da tua sala; uma câmara que ligues só é mostrada a amigos mútuos que lá estejam. Nenhum dos dois é alguma vez gravado.",
- "privacy.p4": "Neste dispositivo, o mod guarda as tuas últimas 5 corridas durante 48 horas: os jogadores com quem correste. Nunca são enviadas para nenhum servidor.",
+ "privacy.p4": "O mod não guarda nenhum histórico das tuas corridas neste dispositivo: quem está no teu lobby só é conhecido enquanto jogas.",
  "profile.consent_here": "O teu consentimento fica guardado neste dispositivo.",
  "profile.consent_stored": "O teu consentimento está guardado no servidor.",
  "profile.consent_withdrawn": "O teu consentimento foi retirado.",

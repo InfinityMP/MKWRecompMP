@@ -133,7 +133,7 @@
  "pace.text": "Esta corrida correu a %d%% da velocidade normal durante %d segundos e pareceu lag aos outros jogadores. Baixa a resolução ou as definições gráficas nas Definições do mkw-recomp e fecha outros programas.",
  "pace.title": "O teu PC não está a conseguir acompanhar",
  "privacy.p2": "O servidor guarda a tua gamertag, um hash do teu PIN, os teus amigos e qualquer denúncia que apresentes. As gamertags não utilizadas são eliminadas ao fim de um mês; podes eliminar a tua em qualquer altura (Opções > Conta).",
- "privacy.p4": "Neste dispositivo, o mod guarda as tuas últimas 5 corridas durante 48 horas: os jogadores com quem correste. Nunca são enviadas para nenhum servidor.",
+ "privacy.p4": "O mod não guarda nenhum histórico das tuas corridas neste dispositivo: quem está no teu lobby só é conhecido enquanto jogas.",
  "profile.consent_here": "O teu consentimento fica guardado neste dispositivo.",
  "profile.consent_stored": "O teu consentimento está guardado no servidor.",
  "profile.consent_withdrawn": "O teu consentimento foi retirado.",

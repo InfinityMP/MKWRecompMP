@@ -134,7 +134,7 @@
  "pace.text": "Bu yarış, normal hızının %%%d kadarıyla %d saniye boyunca çalıştı ve diğer oyunculara gecikme gibi göründü. mkw-recomp Ayarları'nda çözünürlüğü veya grafik ayarlarını düşür ve diğer programları kapat.",
  "pace.title": "Bilgisayarın yetişemiyor",
  "privacy.p2": "Sunucu; oyuncu etiketini, PIN'inin bir özetini (hash), arkadaşlarını ve yaptığın her şikâyeti saklar. Kullanılmayan oyuncu etiketleri bir ay sonra silinir; kendininkini istediğin zaman silebilirsin (Seçenekler > Hesap).",
- "privacy.p4": "Mod, son 5 yarışını bu cihazda 48 saat saklar: birlikte yarıştığın oyuncular. Bunlar asla hiçbir sunucuya gönderilmez.",
+ "privacy.p4": "Mod, yarışlarının hiçbir geçmişini bu cihazda saklamaz: lobinde kimin olduğu yalnızca sen oynarken bilinir.",
  "profile.consent_here": "Onayın bu cihazda saklanıyor.",
  "profile.consent_stored": "Onayın sunucuda saklanıyor.",
  "profile.consent_withdrawn": "Onayın geri çekildi.",

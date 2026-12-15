@@ -198,8 +198,8 @@ static void u_privacy_notes(const InfUi *ui) {
                                                        "Unused gamertags are deleted after a month; you can delete yours any time (Options > Account)."));
     ui->text(ui->ctx, INF_TONE_NORMAL, TR("privacy.p3", "Voice chat works only in private rooms, relayed live to the players in your room; a camera "
                                                        "you turn on is shown only to mutual friends there. Neither is ever recorded."));
-    ui->text(ui->ctx, INF_TONE_DIM, TR("privacy.p4", "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. "
-                                                    "They are never sent to any server."));
+    ui->text(ui->ctx, INF_TONE_DIM, TR("privacy.p4", "The mod keeps no history of your races on this device: who is in your lobby is known only while you "
+                                                    "play."));
 }
 // The QR code of the sign-in page (for a phone): dark modules on white with a 4-module quiet zone, on a canvas. The
 // modules are copied for the canvas's draw (UI thread); each row's runs of dark modules are one rectangle.

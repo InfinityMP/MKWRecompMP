@@ -133,7 +133,7 @@
  "pace.text": "Dieses Rennen lief mit %d%% seiner normalen Geschwindigkeit, %d Sekunden lang: Für die anderen Spieler sah das wie Lag aus. Senke die Auflösung oder die Grafikeinstellungen in den Einstellungen von mkw-recomp und schließe andere Programme.",
  "pace.title": "Dein PC kommt nicht hinterher",
  "privacy.p2": "Der Server speichert deinen Gamertag, einen Hash deiner PIN, deine Freunde und jede Meldung, die du einreichst. Unbenutzte Gamertags werden nach einem Monat gelöscht; deinen kannst du jederzeit löschen (Optionen > Konto).",
- "privacy.p4": "Auf diesem Gerät speichert der Mod deine letzten 5 Rennen 48 Stunden lang: die Spieler, mit denen du gefahren bist. Sie werden nie an einen Server gesendet.",
+ "privacy.p4": "Der Mod speichert auf diesem Gerät keinen Verlauf deiner Rennen: Wer in deiner Lobby ist, ist nur bekannt, solange du spielst.",
  "profile.consent_here": "Deine Einwilligung ist auf diesem Gerät gespeichert.",
  "profile.consent_stored": "Deine Einwilligung ist auf dem Server gespeichert.",
  "profile.consent_withdrawn": "Deine Einwilligung ist widerrufen.",

@@ -345,7 +345,7 @@
  "privacy.p1": "Gra online, znajomi i czat głosowy w MKWRecompMP są dla dorosłych: musisz mieć 18 lat lub więcej.",
  "privacy.p2": "Serwer przechowuje twój gamertag, skrót (hash) twojego PIN-u, twoich znajomych i każde złożone przez ciebie zgłoszenie. Nieużywane gamertagi są usuwane po miesiącu; swój możesz usunąć w dowolnej chwili (Opcje > Konto).",
  "privacy.p3": "Czat głosowy działa tylko w prywatnych pokojach i jest przekazywany na żywo graczom w twoim pokoju; włączoną przez ciebie kamerę widzą tam tylko wzajemni znajomi. Ani głos, ani obraz nigdy nie są nagrywane.",
- "privacy.p4": "Na tym urządzeniu mod przechowuje twoje ostatnie 5 wyścigów przez 48 godzin: graczy, którzy się w nich z tobą ścigali. Nigdy nie są wysyłane na żaden serwer.",
+ "privacy.p4": "Mod nie przechowuje na tym urządzeniu żadnej historii twoich wyścigów: kto jest w twoim lobby, wiadomo tylko podczas gry.",
  "profile.consent_here": "Twoja zgoda jest przechowywana na tym urządzeniu.",
  "profile.consent_stored": "Twoja zgoda jest zapisana na serwerze.",
  "profile.consent_withdrawn": "Twoja zgoda została wycofana.",

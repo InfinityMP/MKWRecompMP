@@ -345,7 +345,7 @@
  "privacy.p1": "MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older.",
  "privacy.p2": "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. Unused gamertags are deleted after a month; you can delete yours any time (Options > Account).",
  "privacy.p3": "Voice chat works only in private rooms, relayed live to the players in your room; a camera you turn on is shown only to mutual friends there. Neither is ever recorded.",
- "privacy.p4": "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. They are never sent to any server.",
+ "privacy.p4": "The mod keeps no history of your races on this device: who is in your lobby is known only while you play.",
  "profile.consent_here": "Your consent is kept on this device.",
  "profile.consent_stored": "Your consent is stored on the server.",
  "profile.consent_withdrawn": "Your consent is withdrawn.",

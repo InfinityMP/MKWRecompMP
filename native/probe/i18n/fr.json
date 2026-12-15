@@ -345,7 +345,7 @@
  "privacy.p1": "Le jeu en ligne, les amis et le chat vocal de MKWRecompMP sont destinés aux adultes : tu dois avoir 18 ans ou plus.",
  "privacy.p2": "Le serveur conserve ton gamertag, un hash de ton PIN, tes amis et tout signalement que tu fais. Les gamertags inutilisés sont supprimés au bout d'un mois ; tu peux supprimer le tien à tout moment (Options > Compte).",
  "privacy.p3": "Le chat vocal ne fonctionne que dans les salons privés, relayé en direct aux joueurs de ton salon ; une caméra que tu actives n'y est montrée qu'aux amis mutuels. Ni l'un ni l'autre n'est jamais enregistré.",
- "privacy.p4": "Sur cet appareil, le mod garde tes 5 dernières courses pendant 48 heures : les joueurs avec qui tu as couru. Elles ne sont jamais envoyées à aucun serveur.",
+ "privacy.p4": "Le mod ne garde aucun historique de tes courses sur cet appareil : on ne sait qui est dans ton salon que pendant que tu joues.",
  "profile.consent_here": "Ton consentement est conservé sur cet appareil.",
  "profile.consent_stored": "Ton consentement est enregistré sur le serveur.",
  "profile.consent_withdrawn": "Ton consentement est retiré.",
