@@ -178,7 +178,9 @@ impl GameRules for WorldRules {
         referee.session_count = npln_147(build);
         referee.rated = mode != self.default_room_mode();
         referee.store = Some(self.vr.clone());
-        Box::new(WorldSession::new(referee))
+        let mut s = WorldSession::new(referee);
+        s.trace = self.traces_documents(mode);
+        Box::new(s)
     }
 
     /// `PlayerStatic/<n>` carries the name others see: only the member it is named after may write it, so nobody puts a
@@ -252,11 +254,13 @@ struct WorldSession {
     referee: Referee,
     /// Each result document's fields as last published.
     sent: HashMap<String, Fields>,
+    /// Log each published result whole (`MKWMP_TRACE_ROOM_DOCS=1`, rooms only).
+    trace: bool,
 }
 
 impl WorldSession {
     fn new(referee: Referee) -> Self {
-        Self { referee, sent: HashMap::new() }
+        Self { referee, sent: HashMap::new(), trace: false }
     }
 
     /// Only the results whose content changed. Every report used to republish its result to every member, about p²
@@ -273,6 +277,10 @@ impl WorldSession {
                     return None;
                 }
                 self.sent.insert(v.doc.name.clone(), v.doc.fields.clone());
+                if self.trace {
+                    let shown: Vec<String> = v.doc.fields.0.iter().map(|(k, f)| format!("{k}={:.160}", format!("{f:?}"))).collect();
+                    eprintln!("referee: result published (traced) {} final={} {}", v.doc.name, v.final_, shown.join(" "));
+                }
                 Some(v.doc)
             })
             .collect()
