@@ -253,9 +253,11 @@ static const struct game_addrs kRows[] = {
             {M(0x99c6c0), 0x529124a0}, {M(0x99c6c4), 0x72bec6e0},     // 0xf6378925
         },
         // The course vote (coursevote.h), read 2026-12-15 in 1.9.0 and matched to 1.8.0 (the same code and offsets; not
-        // proven live yet): SendVoteElection's enter and the generator with its lists.
+        // proven live yet): SendVoteElection's enter, the generator with its lists, and VoteCourse's update.
         .cv_vtable = M(0x35415b0), .cv_slot = 28, .cv_enter = M(0x1ce5820),
         .cv_gen = 0x28, .cv_options = 8, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
+        .cv_connected = M(0xd963b0), .cv_is_host = M(0x2980b70),
+        .vc_vtable = M(0x3548ce0), .vc_slot = 29, .vc_update = M(0x1d06c20), .vc_made = 0x29, .vc_options = 0x50,
         .cv_guard = {
             {M(0x1ce583c), 0x97c2c2dd},   // bl: connected to the session?
             {M(0x1ce5840), 0x360000a0},   // no: nothing to draw
@@ -288,6 +290,18 @@ static const struct game_addrs kRows[] = {
             {M(0xbaeec8), 0xb900100a},   // push: count + 1
             {M(0xbaeed4), 0x6b08013f},   // ... at (head + count) mod capacity
             {M(0xbaef38), 0x2901a809},   // full: stp head, count: the oldest goes
+            {M(0x1d06cac), 0x3940a668},   // VoteCourse: ldrb w8, [x19, #0x29]: the options are taken
+            {M(0x1d06d30), 0x97c23da0},   // bl: connected to the session?
+            {M(0x1d06d34), 0x360000c0},
+            {M(0x1d06d44), 0x9431e78b},   // bl: the mesh host?
+            {M(0x1d06d48), 0x360022a0},   // a guest: checks that it has the options
+            {M(0x1d06dd4), 0x3900a668},   // strb #1, [x19, #0x29]
+            {M(0x1d071a0), 0x941cc6ec},   // bl: all four there?
+            {M(0x1d071a4), 0x3707e160},   // no: waits, without end
+            {M(0x1d06ca0), 0xf8450f08},   // node + 0x50: the option pointers
+            {M(0x2438d50), 0xf9400408},   // ldr x8, [x0, #8]: option 0
+            {M(0x2438d54), 0xb9400508},   // ldr w8, [x8, #4]: its course
+            {M(0x2438d58), 0x34000188},   // 0: not there
         },
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
@@ -514,9 +528,11 @@ static const struct game_addrs kRows[] = {
             {M(0xc3fe00), 0x529124a0}, {M(0xc3fe04), 0x72bec6e0},     // 0xf6378925
         },
         // The course vote (coursevote.h), read 2026-12-15 in 1.9.0 and matched to 1.8.0 (the same code and offsets; not
-        // proven live yet): SendVoteElection's enter and the generator with its lists.
+        // proven live yet): SendVoteElection's enter, the generator with its lists, and VoteCourse's update.
         .cv_vtable = M(0x3573760), .cv_slot = 28, .cv_enter = M(0x1d25850),
         .cv_gen = 0x28, .cv_options = 8, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
+        .cv_connected = M(0xcd0d30), .cv_is_host = M(0x29b2550),
+        .vc_vtable = M(0x357ae90), .vc_slot = 29, .vc_update = M(0x1d46c10), .vc_made = 0x29, .vc_options = 0x50,
         .cv_guard = {
             {M(0x1d2586c), 0x97bead31},   // bl: connected to the session?
             {M(0x1d25870), 0x360000a0},   // no: nothing to draw
@@ -549,6 +565,18 @@ static const struct game_addrs kRows[] = {
             {M(0xca4f38), 0xb900100a},   // push: count + 1
             {M(0xca4f44), 0x6b08013f},   // ... at (head + count) mod capacity
             {M(0xca4fa8), 0x2901a809},   // full: stp head, count: the oldest goes
+            {M(0x1d46c9c), 0x3940a668},   // VoteCourse: ldrb w8, [x19, #0x29]: the options are taken
+            {M(0x1d46d20), 0x97be2804},   // bl: connected to the session?
+            {M(0x1d46d24), 0x360000c0},
+            {M(0x1d46d34), 0x9431ae07},   // bl: the mesh host?
+            {M(0x1d46d38), 0x360022a0},   // a guest: checks that it has the options
+            {M(0x1d46dc4), 0x3900a668},   // strb #1, [x19, #0x29]
+            {M(0x1d47190), 0x941c8bc8},   // bl: all four there?
+            {M(0x1d47194), 0x3707e160},   // no: waits, without end
+            {M(0x1d46c90), 0xf8450f08},   // node + 0x50: the option pointers
+            {M(0x246a0b0), 0xf9400408},   // ldr x8, [x0, #8]: option 0
+            {M(0x246a0b4), 0xb9400508},   // ldr w8, [x8, #4]: its course
+            {M(0x246a0b8), 0x34000188},   // 0: not there
         },
         // ---- diagnostic
         .pia_join_step = {M(0x16ea730), M(0x16ea890), M(0x16ea9b0), M(0x16eb1f0), M(0x16eb510), M(0x16eb5f0),
@@ -712,7 +740,10 @@ int game_guard_raceend(const struct game_addrs *a) {
 
 int game_guard_coursevote(const struct game_addrs *a) {
     if (!a || !a->cv_enter || !a->cv_vtable || !a->re_global) return 0;
-    if (!game_guard_slot("course vote", a->cv_vtable, a->cv_slot, a->cv_enter)) return 0;
+    if (!a->cv_connected || !a->cv_is_host || !a->vc_vtable || !a->vc_update) return 0;
+    if (!game_guard_slot("course vote", a->cv_vtable, a->cv_slot, a->cv_enter) ||
+        !game_guard_slot("course vote", a->vc_vtable, a->vc_slot, a->vc_update))
+        return 0;
     int n = 0;
     for (size_t i = 0; i < sizeof a->cv_guard / sizeof a->cv_guard[0] && a->cv_guard[i].at; i++, n++)
         if (!game_guard_words("course vote", a->cv_guard[i].at, &a->cv_guard[i].word, 1)) return 0;

@@ -1,6 +1,7 @@
 // The course vote (coursevote.h): the cut of the game's lists and its undoing against a plain model, at every capacity,
 // head and count and with entries the game adds meanwhile; the guards; the host's draw against a fake node that leaves
-// out what the lists name, as the game's does. Run twice: "host" (the runtime's table of host functions)
+// out what the lists name, as the game's does, and a slot that gets no course keeps what it held; the vote node of a
+// guest that becomes the host before any options arrived. Run twice: "host" (the runtime's table of host functions)
 // and "plugin" (override_address + call_original, what the released mod uses).
 //
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
@@ -97,57 +98,86 @@ static void test_lists(void) {
 }
 
 // ---- the fake nodes
-enum { FN_DRAW = 0x1000, FN_OTHER = 0x2000, COURSES = 30 };
+enum { FN_DRAW = 0x1000, FN_VOTE = 0x2000, FN_HOST = 0x3000, FN_CONN = 0x4000, FN_OTHER = 0x5000, COURSES = 30 };
 static struct game_addrs A;
-static uint64_t g_vt[32], g_vt2[32], g_global;
-static _Alignas(16) uint8_t g_node[0x100], g_gen[0x40], g_g[0x300], g_opt[4][12];
+static uint64_t g_vt[32], g_vt2[32], g_vtv[32], g_vtv2[32], g_global;
+static _Alignas(16) uint8_t g_node[0x100], g_gen[0x40], g_vote[0x100], g_got[4][12], g_g[0x300], g_opt[4][12];
 static List g_raced, g_dests;
-static int g_draws, g_is_host = 1, g_saw_raced, g_saw_dests;
+static int g_draws, g_votes, g_sent, g_connected = 1, g_courses = COURSES, g_is_host = 1, g_saw_raced, g_saw_dests;
 
 // The host's draw (here: the first four courses not left out: the raced list, and the two neighbours, id +- 1, of every
 // destination but the newest). Nothing on anyone else.
 static void game_draw(Cpu *c) {
     g_draws++;
+    c->x[0] = 0x7777;
+    if (!g_connected || !g_is_host) return;
+    g_sent++;
     uint32_t v[64], out[128];
     int n = g_saw_raced = list_get(&g_raced, v), m = 0;
     for (int i = 0; i < n; i++) out[m++] = v[i];
     n = g_saw_dests = list_get(&g_dests, v);
     for (int i = 0; i < n - 1; i++) out[m++] = v[i] - 1, out[m++] = v[i] + 1;
-    for (uint32_t id = 1, k = 0; g_is_host && id <= COURSES && k < 4; id++) {
+    for (uint32_t id = 1, k = 0; id <= (uint32_t)g_courses && k < 4; id++) {
         int left_out = 0;
         for (int i = 0; i < m; i++) left_out |= out[i] == id;
         if (!left_out) w32(g_opt[k++] + 4, id);
     }
-    c->x[0] = 0x7777;
 }
-
+// VoteCourse's update (0x1d46d1c): in a session a guest waits for all four options, the host goes on
+static int got_all(void) { return r32(g_got[0] + 4) && r32(g_got[1] + 4) && r32(g_got[2] + 4) && r32(g_got[3] + 4); }
+static void game_vote(Cpu *c) {
+    assert(c->pc == FN_VOTE && c->sp == 0x5555 && c->x[1] == 0x1234 && c->x[19] == 0x1919);   // as they came
+    g_votes++;
+    if (!g_vote[A.vc_made] && (g_is_host || got_all())) g_vote[A.vc_made] = 1;
+    c->x[0] = 0x8888;
+}
 static int game_run(Cpu *c, uint64_t fn) {
     if (fn == FN_DRAW) game_draw(c);
+    else if (fn == FN_VOTE) game_vote(c);
+    else if (fn == FN_HOST) assert(g_connected), c->x[0] = 0xabc00 | (uint64_t)g_is_host;   // only w0's bit 0 counts
+    else if (fn == FN_CONN) c->x[0] = 0xabc00 | (uint64_t)g_connected;
     else return 0;
     return 1;
 }
-static uint64_t fake_call(Cpu *c, uint64_t fn, int n, ...) {
-    (void)n;
-    assert(game_run(c, fn));
-    c->pc = 0;   // a guest call leaves c->pc elsewhere: the original must have run before
-    return c->x[0];
-}
 static struct { uint64_t at; GuestFn fn; } g_hook[4];
 static int g_hooks, g_plugin;
+static uint64_t fake_call(Cpu *c, uint64_t fn, int n, ...) {
+    if (n) {
+        va_list ap;
+        va_start(ap, n);
+        for (int i = 0; i < n; i++) c->x[i] = va_arg(ap, uint64_t);
+        va_end(ap);
+    }
+    uint64_t pc = c->pc, x0;
+    c->pc = fn;
+    int hooked = 0;
+    for (int i = 0; g_plugin && i < g_hooks; i++)   // an address override sees the mod's own calls too
+        if (g_hook[i].at == fn) g_hook[i].fn(c), hooked = 1;
+    if (!hooked) assert(game_run(c, fn));
+    x0 = c->x[0];
+    if (fn == FN_DRAW || fn == FN_HOST || fn == FN_CONN) {   // a guest call leaves nothing of the caller-saved
+        for (int i = 1; i < 18; i++) c->x[i] = 0xdead;
+        c->pc = 0xdead;
+    } else c->pc = pc;
+    return x0;
+}
 static int fake_host_fn_at(uint64_t at, GuestFn fn) { g_hook[g_hooks].at = at, g_hook[g_hooks++].fn = fn; return 1; }
-static int fake_override(uint64_t at, GuestFn fn) { assert(at == FN_DRAW); return fake_host_fn_at(at, fn); }
+static int fake_override(uint64_t at, GuestFn fn) { assert(at == FN_DRAW || at == FN_VOTE); return fake_host_fn_at(at, fn); }
 static uint64_t fake_call_original(Cpu *c) { assert(game_run(c, c->pc)); return c->x[0]; }
 
 static void run(uint8_t *node, const uint64_t *vt, int slot, uint64_t want) {
     Cpu c;
     memset(&c, 0, sizeof c);
     w64(node, host(vt));
-    c.x[0] = host(node), c.pc = vt[slot];
-    int before = g_draws, hooked = 0;
+    c.x[0] = host(node), c.pc = vt[slot], c.sp = 0x5555, c.x[1] = 0x1234, c.x[19] = 0x1919;
+    int before = g_votes, hooked = 0;
     for (int i = 0; i < g_hooks; i++)
-        if (g_hook[i].at == vt[slot]) g_hook[i].fn(&c), hooked = 1;
+        if (g_hook[i].at == vt[slot]) {
+            if (!g_plugin) c.pc = slot == A.vc_slot ? FN_VOTE : FN_DRAW;
+            g_hook[i].fn(&c), hooked = 1;
+        }
     if (!hooked) game_run(&c, vt[slot]);
-    assert(c.x[0] == want && g_draws == before + 1);   // once, its return as it came
+    assert(c.x[0] == want && g_votes == before + (slot == A.vc_slot));   // its return as it came
 }
 static void draw(const uint64_t *vt) { memset(g_opt, 0, sizeof g_opt), run(g_node, vt, A.cv_slot, 0x7777); }
 static int32_t option(int i) { return r32(g_opt[i] + 4); }
@@ -177,14 +207,16 @@ static void install(void) {
     assert(r190->cv_guard[sizeof A.cv_guard / sizeof A.cv_guard[0] - 1].at == 0);   // the list has its end
     A = *r190;
     A.cv_vtable = host(g_vt), A.cv_enter = FN_DRAW, A.re_global = host(&g_global);
+    A.cv_connected = FN_CONN, A.cv_is_host = FN_HOST, A.vc_vtable = host(g_vtv), A.vc_update = FN_VOTE;
     static uint32_t word = 0x11111111;
     memset(A.cv_guard, 0, sizeof A.cv_guard);
     A.cv_guard[0].at = host(&word), A.cv_guard[0].word = word;
     g_vt[A.cv_slot] = g_vt2[A.cv_slot] = FN_DRAW;
+    g_vtv[A.vc_slot] = g_vtv2[A.vc_slot] = FN_VOTE;
     g_global = host(g_g);
     w64(g_g + A.cv_raced, host(g_raced.h)), w64(g_g + A.cv_dests, host(g_dests.h));
     w64(g_node + A.cv_gen, host(g_gen));
-    for (int i = 0; i < 4; i++) w64(g_gen + A.cv_options + 8 * i, host(g_opt[i]));
+    for (int i = 0; i < 4; i++) w64(g_gen + A.cv_options + 8 * i, host(g_opt[i])), w64(g_vote + A.vc_options + 8 * i, host(g_got[i]));
     g_rt.call = fake_call;
     if (g_plugin) g_rt.override_address = fake_override, g_rt.call_original = fake_call_original;
     else g_rt.host_fn_at = fake_host_fn_at;
@@ -193,9 +225,11 @@ static void install(void) {
     bad.cv_guard[0].word++;
     assert(!game_guard_coursevote(&bad));
     bad = A, bad.cv_enter = FN_OTHER;
-    assert(!game_guard_coursevote(&bad) && !game_guard_coursevote(NULL) && !g_hooks);
-    assert(coursevote_install(&A) == 1 && coursevote_install(&A) == 1 && g_hooks == 1);
-    assert(logged("the options leave out the last 16 raced courses"));
+    assert(!game_guard_coursevote(&bad) && !game_guard_coursevote(NULL));
+    bad = A, bad.vc_update = FN_OTHER;
+    assert(!game_guard_coursevote(&bad) && !g_hooks);
+    assert(coursevote_install(&A) == 1 && coursevote_install(&A) == 1 && g_hooks == 2);
+    assert(logged("a new host sends options when there are none (on)"));
 }
 
 // 24 races on courses 1..24 (the newest 24), the last 7 destinations among them
@@ -216,8 +250,8 @@ static void test_draw(void) {
     assert(g_saw_raced == 16 && g_saw_dests == 1);
     for (int i = 0; i < 4; i++) assert(option(i) == i + 1);   // the oldest ones are back in the draw
     assert(!memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
-    assert(logged("course vote: this game is the host: options 00000001 00000002 00000003 00000004 after 00000018 (the "
-                  "last 16 left out, 24 races listed)"));
+    assert(logged("course vote: this game is the host: options 00000001 00000002 00000003 00000004 after 00000018 "
+                  "(recent courses left out, 24 races listed)"));
     draw(g_vt2);   // another node class with the same function
     assert(g_saw_raced == 24 && g_saw_dests == 7);
     g_raced.items[(9 + 23) % 24] = 777;   // the last race was on a road (its id is not its destination's)
@@ -242,6 +276,118 @@ static void test_draw(void) {
     }
 }
 
+// ---- empty options
+static void vote_frame(void) { run(g_vote, g_vtv, A.vc_slot, 0x8888); }
+static void new_vote(int is_host) {
+    memset(g_got, 0, sizeof g_got), g_vote[A.vc_made] = 0, g_is_host = is_host, g_connected = 1, g_sent = 0;
+}
+static void enter_send(void) { run(g_node, g_vt, A.cv_slot, 0x7777); }   // without clearing what the slots hold
+
+static void test_first_draw(void) {
+    // 18 courses in the game, 16 left out: two are left for a host that never drew: drawn again with eight left out
+    uint32_t v[24];
+    for (int i = 0; i < 24; i++) v[i] = 1u + (uint32_t)(i % 18);
+    List r, d;
+    list_set(&g_raced, 24, 5, v, 24), list_set(&g_dests, 7, 2, v + 17, 7), r = g_raced, d = g_dests;
+    g_courses = 18, new_vote(1), memset(g_opt, 0, sizeof g_opt);
+    enter_send();
+    assert(g_sent == 2 && option(0) && option(1) && option(2) && option(3));
+    assert(g_saw_raced == 8 && g_saw_dests == 1 && !memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
+    assert(logged("the draw left an option empty (") && logged("drawn again, all four are there"));
+    // also when the last race was on a road (the game's own rule first)
+    g_raced.items[(5 + 23) % 24] = 777, g_dests = d;
+    memset(g_opt, 0, sizeof g_opt), g_sent = 0, enter_send();
+    assert(g_sent == 2 && option(3));
+    // three courses in all: it gives up after two more draws, the lists as they were
+    list_set(&g_raced, 24, 5, v, 24), r = g_raced;
+    g_courses = 3, memset(g_opt, 0, sizeof g_opt), g_sent = 0, enter_send();
+    assert(g_sent == 3 && !option(3) && !memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
+    assert(logged("drawn again, still not all four"));
+    // a guest, or no session: the empty slots are nothing to mend
+    g_is_host = 0, g_sent = 0, enter_send();
+    g_is_host = 1, g_connected = 0, enter_send();
+    assert(!g_sent);
+    g_courses = COURSES, g_connected = 1;
+}
+
+static void slow(void) { plat_sleep_ms(COURSEVOTE_GRACE_MS + 100); }
+static void held_frame(void) {   // the game's update is left out, the registers are as they came
+    Cpu c;
+    memset(&c, 0, sizeof c);
+    w64(g_vote, host(g_vtv));
+    c.x[0] = host(g_vote), c.sp = 0x5555, c.x[1] = 0x1234, c.pc = g_plugin ? FN_VOTE : g_vtv[A.vc_slot];
+    uint64_t pc = c.pc;
+    int before = g_votes;
+    for (int i = 0; i < g_hooks; i++)
+        if (g_hook[i].at == g_vtv[A.vc_slot]) g_hook[i].fn(&c);
+    assert(g_votes == before && c.x[0] == host(g_vote) && c.x[1] == 0x1234 && c.sp == 0x5555 && c.pc == pc && !g_vote[A.vc_made]);
+}
+
+static void test_new_host(void) {
+    lay_out();
+    // the host from the start: nothing of the mod's, even in frames before its options arrive
+    new_vote(1), memset(g_opt, 0, sizeof g_opt), enter_send();
+    assert(g_sent == 1);
+    vote_frame();
+    assert(g_sent == 1 && g_vote[A.vc_made] == 1 && !got_all());
+    // a guest whose options arrive: untouched, also when it is the host later
+    new_vote(0), enter_send(), vote_frame(), vote_frame();
+    for (int i = 0; i < 4; i++) w32(g_got[i] + 4, 20u + (uint32_t)i);
+    g_is_host = 1, vote_frame();
+    assert(!g_sent && g_vote[A.vc_made] == 1 && r32(g_got[0] + 4) == 20);
+    // a guest that waited without options becomes the host: it draws, sends, and votes on them
+    new_vote(0), memset(g_opt, 0, sizeof g_opt), enter_send(), vote_frame();
+    for (int i = 0; i < 4; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 25), vote_frame();
+    assert(!g_sent && !g_vote[A.vc_made]);
+    for (int i = 0; i < 4; i++) w32(g_opt[i], 7), w32(g_got[i] + 8, 99);
+    g_is_host = 1, vote_frame();
+    assert(g_sent == 1 && g_vote[A.vc_made] == 1 && got_all());
+    for (int i = 0; i < 4; i++)
+        assert(r32(g_got[i] + 4) == option(i) && r32(g_got[i]) == 7 && r32(g_got[i] + 8) == 99);   // 8 bytes of the 12
+    assert(g_saw_raced == 16 && g_saw_dests == 1);   // the recent courses are left out here too
+    assert(logged("became the host of a vote without options for 3 s: drew and sent 00000001"));
+    vote_frame();
+    assert(g_sent == 1);   // once
+    // the host just before its first frame in the vote (its enter ran as a guest's): held for a moment, then the same.
+    // One option missing is as good as none.
+    new_vote(0), enter_send(), g_is_host = 1, w32(g_got[0] + 4, 20), w32(g_got[1] + 4, 21), w32(g_got[2] + 4, 22);
+    held_frame();
+    for (int i = 0; i < 3; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4), held_frame();
+    assert(!g_sent);
+    plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 100), vote_frame();
+    assert(g_sent == 1 && got_all() && g_vote[A.vc_made] == 1);
+    // ... and when the old host's options arrive in that moment, or this game's own draw comes, they are taken
+    new_vote(0), enter_send(), g_is_host = 1, held_frame();
+    for (int i = 0; i < 4; i++) w32(g_got[i] + 4, 20u + (uint32_t)i);
+    vote_frame();
+    assert(!g_sent && g_vote[A.vc_made] == 1);
+    new_vote(0), enter_send(), g_is_host = 1, held_frame(), enter_send(), vote_frame();
+    assert(g_sent == 1 && g_vote[A.vc_made] == 1);
+    // a vote that ended without options leaves nothing behind for the next one, where this game is the host
+    new_vote(0), enter_send(), vote_frame(), slow(), new_vote(1), enter_send(), vote_frame();
+    assert(g_sent == 1 && g_vote[A.vc_made] == 1);
+    // a pause in the frames starts the moment again
+    new_vote(0), enter_send(), vote_frame(), slow(), g_is_host = 1, held_frame();
+    assert(!g_sent);
+    // few courses left: more draws, as above
+    uint32_t v[24];
+    for (int i = 0; i < 24; i++) v[i] = 1u + (uint32_t)(i % 18);
+    list_set(&g_raced, 24, 5, v, 24), list_set(&g_dests, 7, 2, v + 17, 7);
+    new_vote(0), g_courses = 18, memset(g_opt, 0, sizeof g_opt), enter_send(), g_is_host = 1, held_frame();
+    for (int i = 0; i < 3; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4), held_frame();
+    plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 100), vote_frame();
+    assert(g_sent == 2 && got_all());
+    g_courses = COURSES, lay_out();
+    // out of the session, another class, a node that is gone: left alone
+    new_vote(0), enter_send(), g_connected = 0, vote_frame();
+    g_connected = 1, g_is_host = 1, run(g_vote, g_vtv2, A.vc_slot, 0x8888);
+    assert(!g_sent);
+    new_vote(0), enter_send(), w64(g_node, host(g_vt2)), g_is_host = 1, held_frame();
+    for (int i = 0; i < 3; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4), held_frame();
+    plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 100), vote_frame();
+    assert(!g_sent && logged("has no node to draw with"));
+}
+
 int main(int argc, char **argv) {
     assert(argc > 2 && (!strcmp(argv[1], "host") || !strcmp(argv[1], "plugin")));
     g_plugin = !strcmp(argv[1], "plugin");
@@ -250,6 +396,9 @@ int main(int argc, char **argv) {
     log_init();
     install();
     test_draw();
-    printf("course vote (%s): the lists, the guards, the draw and its log passed\n", argv[1]);
+    plat_sleep_ms(1200);   // 200 votes in a moment filled the log's ring: let it empty
+    test_first_draw();
+    test_new_host();
+    printf("course vote (%s): the lists, the guards, the draw, the empty options, the new host and their log passed\n", argv[1]);
     return 0;
 }

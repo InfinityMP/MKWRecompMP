@@ -174,11 +174,14 @@ struct game_addrs {
     //     enter (hooked): the mesh host draws the options there, once, and sends them to everyone.
     //   node: cv_gen a pointer to the generator, cv_options in it the four option pointers (a course's id at +4).
     //   cv_raced, cv_dests: in g, the lists of the last raced courses and of their destinations.
+    //   cv_connected(), cv_is_host(): 1 when in a session; then, 1 when this game is the mesh host.
+    //   vc_vtable / vc_slot / vc_update: the node AIGlobalSeqVoteCourse (the vote itself) and its per-frame update
+    //     (hooked). node: vc_made byte 1 once it has its options, vc_options its four option pointers.
     //   cv_guard: instruction words that pin all of it (0 at: end of the list).
-    uint64_t cv_vtable, cv_enter;
-    uint8_t cv_slot;
-    uint16_t cv_gen, cv_options, cv_raced, cv_dests;
-    struct game_guard cv_guard[40];
+    uint64_t cv_vtable, cv_enter, cv_connected, cv_is_host, vc_vtable, vc_update;
+    uint8_t cv_slot, vc_slot;
+    uint16_t cv_gen, cv_options, cv_raced, cv_dests, vc_made, vc_options;
+    struct game_guard cv_guard[56];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions
@@ -271,7 +274,7 @@ int game_guard_anticheat(const struct game_addrs *a, int owner);
 int game_guard_grpc(const struct game_addrs *a);
 // raceend.c's (re_*): every race rule class's slot holds re_update, and every re_guard word holds.
 int game_guard_raceend(const struct game_addrs *a);
-// coursevote.c's (cv_*): the class's slot holds cv_enter, and every cv_guard word holds.
+// coursevote.c's (cv_*, vc_*): both classes' slots hold their functions, and every cv_guard word holds.
 int game_guard_coursevote(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
 // once, at the game's first gated SDK call, so an offline session already shows whether the row fits). Returns the

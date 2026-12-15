@@ -17,6 +17,20 @@
 // forth between a few (simulated with its own rule). KEEP must leave the generator enough: it skips up to 5 courses per
 // option at random, so fewer than 9 can leave a slot empty. Only when the last race was on a course itself, not a road.
 //
+// The vote never stands still without options (the frozen track vote of 2026-12-15: "I cannot choose", "racing in the
+// void"). A guest waits in AIGlobalSeqVoteCourse's update until it has all four options (0x246a0b0), without end. The
+// host does not: it votes on what is there, then waits in the roulette for votes nobody can cast, gives up after about a
+// minute and leaves, and the next host does the same. Options are missing when
+//   - a host draws for the first time with fewer than four courses left: a slot that gets none keeps what it held, which
+//     is nothing yet (a lobby's host of many votes has the last vote's there). The draw is done again with less left out;
+//   - the host is gone before its options arrived (its connection was failing). A host that finds itself in the vote
+//     without options, and did not draw for it, runs SendVoteElection's enter again: the game draws, and sends to
+//     everyone. That is also the next host after that one, and a game that became the host just before the vote.
+// In the room's script (PrivateRoom.module) SendVoteElection comes several steps before the vote, on every game, and
+// VoteCourse keeps a message that comes before it runs: in a normal vote the options are there when it opens, and a game
+// that becomes the host after its own SendVoteElection never sends any.
+// Read in the code and fits the server's log of four frozen votes; not seen in a running game yet.
+//
 // A lobby has it while its host has this version. Only online. Nothing is written to a file or the log on the game's
 // thread.
 #ifndef MKWMP_COURSEVOTE_H
@@ -27,9 +41,13 @@
 
 #include <stdint.h>
 
-enum { COURSEVOTE_KEEP = 16 };
+enum {
+    COURSEVOTE_KEEP = 16,
+    COURSEVOTE_GRACE_MS = 3000,    // a host without options waits this long for its own draw or a late message
+    COURSEVOTE_DREW_MS = 60000,    // a draw this recent is this vote's
+};
 
-// Hook the node's enter (1 installed). Call once the game's code is loaded, while hooks can still go in.
+// Hook both nodes (1: at least the draw). Call once the game's code is loaded, while hooks can still go in.
 int coursevote_install(const struct game_addrs *a);
 
 // ---- pure logic (tests/test_coursevote.c) --------------------------------------------------------------------------
