@@ -48,6 +48,9 @@ foreach ($line in Get-Content -LiteralPath "$repo/tools/release/notes.md" -Encod
     $top.Add($line)
 }
 if (-not ($top -join "`n").Contains("MKWRecompMP $version")) { throw "tools/release/notes.md: the top section is not MKWRecompMP $version" }
+# Only this version's notes: a "---" glued to the next heading would carry older sections along.
+$named = [regex]::Matches(($top -join "`n"), 'MKWRecompMP \d+\.\d+\.\d+(-rc\.\d+)?\*\*').Count
+if ($named -ne 1) { throw "tools/release/notes.md: the top section names $named versions; end it with a line holding only ---" }
 [IO.File]::WriteAllText($notes, ($top -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 # The release is found by its tag (gh release view): the API's release list did not return the 1.7.1 draft, and the
 # asset check then asked for the assets of an empty id (v1.7.0 and v1.7.1 were published by hand after it).

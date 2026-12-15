@@ -12,7 +12,9 @@
 
 - **Update your server**: the race results fix is in the server.
 
----**MKWRecompMP 2.0.11**: no more everyone dropping after a race.
+---
+
+**MKWRecompMP 2.0.11**: no more everyone dropping after a race.
 
 **Playing online**
 
@@ -24,7 +26,9 @@
 
 - **Update your server**, and set `[lobby.policy] intermission_joins = false` in `server.toml` so newcomers wait for the next race's start.
 
----**MKWRecompMP 2.0.10**: a safer online: every player is who their account says.
+---
+
+**MKWRecompMP 2.0.10**: a safer online: every player is who their account says.
 
 **Playing online**
 
