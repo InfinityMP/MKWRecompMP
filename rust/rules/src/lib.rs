@@ -123,6 +123,16 @@ impl GameRules for WorldRules {
         "Private24"
     }
 
+    /// `survival` is a Knockout Tour.
+    fn lobby_kind(&self, mode: &str) -> &'static str {
+        match mode {
+            "Normal24" => "race",
+            "Battle24" => "battle",
+            "Survival24" => "survival",
+            _ => "match",
+        }
+    }
+
     /// Every mode of the game holds 24.
     fn capacity(&self, _mode: &str) -> Option<usize> {
         Some(PLAYERS)
@@ -303,6 +313,9 @@ impl SessionRules for WorldSession {
     fn in_event(&self) -> bool {
         self.referee.in_event()
     }
+    fn course(&self) -> Option<u32> {
+        self.referee.course()
+    }
     fn keeps(&self, name: &str) -> bool {
         name.starts_with("docs/@@Referee")
     }
@@ -322,6 +335,12 @@ mod tests {
         assert_eq!(lobby::users::ticket_user_id("Alex"), want);
         assert_eq!(WorldRules::default().user_id(TENANT, &want), want, "whole, as always");
         assert_eq!(lobby::users::second_local_token(), "eyJhbGciOiJub25lIn0.eyJzdWIiOiJta3dtcC1sb2NhbC0yIiwiaXNzIjoibWt3bXAifQ.");
+    }
+
+    #[test]
+    fn a_lobby_is_listed_by_our_word_for_its_mode() {
+        let kinds = ["Normal24", "Battle24", "Survival24", "Other24"].map(|m| WorldRules::default().lobby_kind(m));
+        assert_eq!(kinds, ["race", "battle", "survival", "match"]);
     }
 
     /// A 22-player race: every device reports each finish it sees (cumulative lists), 484 reports. Only the ones that

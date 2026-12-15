@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use h2::client::SendRequest;
+use lobby::value::{Fields, Value};
 use lobby::wire::{self, Msg};
 use tokio::net::TcpStream;
 
@@ -18,6 +19,7 @@ const CREATE: &str = "/nn.npln.matchmaking.v1.Matchmaker/CreateMatchmakingTicket
 const TRACK: &str = "/nn.npln.matchmaking.v1.Matchmaker/TrackMatchmakingTicket";
 const KUS: &str = "/nn.npln.gamesync.v1.Gamesync/KeepUserSession";
 const ISSUE: &str = "/nn.npln.gamesync.v1.Gamesync/IssueToken";
+const WRITE: &str = "/nn.npln.gamesync.v1.Gamesync/WriteDocuments";
 
 struct Lobby {
     child: Child,
@@ -71,11 +73,13 @@ fn start_with(with_seat: bool) -> (Lobby, rcgen::CertifiedKey) {
     let (npln, gamesync, turn, nat, seat_port) = (free_port(), free_port(), free_udp(), free_udp(), free_port());
     let voice = free_udp();
     std::fs::write(dir.join("lobby-tokens.txt"), "lt-smoke\n").unwrap();
+    std::fs::write(dir.join("stats-token.txt"), "st-smoke\n").unwrap();
     // A fixed test key pair (`server keygen t1`).
     std::fs::write(dir.join("seat.key"), "G7pdXMxFuREdTbldNlub-3RQ2ihATuJMBrfdG9Tx7AY\n").unwrap();
     let seat_cfg = if with_seat {
         format!(
             r#"lobby_tokens_file = "lobby-tokens.txt"
+stats_token_file = "stats-token.txt"
 [ticket]
 kid = "t1"
 private_key_file = "seat.key"
@@ -368,6 +372,74 @@ async fn roster_sync_ends_a_dropped_seat() {
     assert_eq!(kicked.len(), 1, "{log}");
     assert!(kicked[0].contains("Ana"), "{}", kicked[0]);
     assert!(!log.contains("roster call"), "roster errors: {log}");
+}
+
+/// The list of live lobbies end to end: a race in a matchmade lobby, its kind and its course, as a status page reads them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_status_page_reads_the_race_and_its_course() {
+    let (lobby, cert) = start_with(true);
+    let p = lobby.seat_port;
+    let mut players = vec![];
+    for name in ["Ana", "Bia"] {
+        let pin = seat_call(p, "POST", "/seat/v1/profiles", None, &format!(r#"{{"name":"{name}"}}"#))["pin"].as_str().unwrap().to_string();
+        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}","modVersion":"{MOD}"}}"#));
+        players.push(sign_in(&lobby, &cert, v["ticket"]["token"].as_str().expect("seated with a ticket")).await);
+    }
+    let mut tracks = vec![];
+    for player in &mut players {
+        tracks.push(search(player, "Normal24").await);
+    }
+    for t in &mut tracks {
+        t.next(Duration::from_secs(5)).await.expect("assigned");
+    }
+    // The first lobby the page shows, once `ready`.
+    let listed = |ready: fn(&serde_json::Value) -> bool| async move {
+        let mut v = serde_json::Value::Null;
+        for _ in 0..50 {
+            v = seat_call(p, "GET", "/seat/v1/lobbies", Some("st-smoke"), "");
+            if ready(&v["lobbies"][0]) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        v["lobbies"][0].clone()
+    };
+    let l = listed(|l| l["players"].as_array().is_some_and(|a| a.len() == 2)).await;
+    assert_eq!((l["kind"].as_str(), l["state"].as_str()), (Some("race"), Some("waiting")), "{l}");
+    assert!(l["course"].is_null() && l["raceStartedAt"].is_null(), "{l}");
+
+    // Both join their session; the first writes the race's request, as the game does.
+    let mut gs = h2c(lobby.gamesync).await;
+    let (mut ussids, mut streams) = (vec![], vec![]);
+    for a in &players {
+        unary(&mut gs, ISSUE, Some(&a.token), &Msg::new().bytes(1, format!("userSessions/{}", a.uid)).bytes(2, &a.uid).0).await;
+        let target = Msg::new().bytes(1, "userSessions/current/targets/1").msg(2, &Msg::new().bytes(1, format!("docs/__us/{}", a.uid)));
+        let frame = Msg::new().bytes(1, "userSessions/current").msg(3, &Msg::new().msg(1, &target));
+        let (mut kus, keep) = Replies::open(&mut gs, KUS, Some(&a.token), &frame.0, false).await;
+        let first = kus.next(Duration::from_secs(5)).await.expect("the member's own document");
+        let doc = wire::bytes_field(wire::bytes_field(&first, 2).unwrap().unwrap(), 3).unwrap().unwrap();
+        let fields = Fields::decode(wire::bytes_field(doc, 2).unwrap().unwrap()).unwrap();
+        ussids.push(fields.get("ussid").and_then(Value::as_int).unwrap());
+        streams.push((kus, keep));
+    }
+    let request = Fields::new()
+        .with("users", Value::List(ussids.iter().map(|u| Value::Int(*u)).collect()))
+        .with("ussid_map", Value::Map(Fields::new().with("0", Value::Int(ussids[0])).with("1", Value::Int(ussids[1]))))
+        .with("mode", Value::str("normal"))
+        .with("course_id", Value::Int(2876346275))
+        .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(2))));
+    let doc = Msg::new()
+        .bytes(1, format!("docs/@@RefereeRequest/{}/Request/2876346275_1_0_1_abcde", ussids[0]))
+        .msg(2, &request.encode());
+    let body = Msg::new().msg(1, &Msg::new().msg(1, &Msg::new().msg(1, &doc))).into_bytes();
+    unary(&mut gs, WRITE, Some(&players[0].token), &body).await;
+
+    let l = listed(|l| l["state"] == "racing").await;
+    assert_eq!((l["kind"].as_str(), l["state"].as_str(), l["course"].as_u64()), (Some("race"), Some("racing"), Some(2876346275)), "{l}");
+    assert!(l["raceStartedAt"].as_u64().is_some(), "{l}");
+    assert_eq!(seat_call(p, "GET", "/seat/v1/lobbies", None, "")["error"]["code"], "FORBIDDEN");
+    let log = lobby.log.lock().unwrap().clone();
+    assert!(log.contains("total_player_count 2, course_id 2876346275"), "{log}");
 }
 
 /// Voice relay end to end: real seat tickets, a real lobby, UDP in and out.

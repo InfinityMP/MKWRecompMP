@@ -134,6 +134,8 @@ struct Match {
     scope: Option<&'static str>,
     /// The request's `rating_enabled`.
     rating_enabled: bool,
+    /// The course's number ([`course_of`]).
+    course: Option<u32>,
     /// ussid -> raw rating, fixed when the result becomes final.
     ratings: Option<BTreeMap<u32, f64>>,
 }
@@ -486,6 +488,17 @@ fn consensus(reports: &BTreeMap<u32, (usize, Vec<i64>)>) -> (Vec<i64>, bool) {
     (order, contested)
 }
 
+/// The course a request names: its `course_id` (game 1.8.0 and later; signed or not), else the number its key starts
+/// with (live keys: `226602232_1_0_1_bdd82`). The numbers are MurmurHash3 of the game's own course names.
+fn course_of(key: &str, fields: &Fields) -> Option<u32> {
+    fields
+        .get("course_id")
+        .and_then(Value::as_int)
+        .and_then(|c| u32::try_from(c).ok().or_else(|| i32::try_from(c).ok().map(|c| c as u32)))
+        .filter(|&c| c != 0)
+        .or_else(|| key.split_once('_')?.0.parse().ok().filter(|&c| c != 0))
+}
+
 /// A result document to store and publish.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Verdict {
@@ -517,6 +530,11 @@ impl Referee {
     /// Any result not final yet.
     pub fn in_event(&self) -> bool {
         self.matches.values().any(|m| !m.final_)
+    }
+
+    /// The course of the match being played: the last opened of those not final yet.
+    pub fn course(&self) -> Option<u32> {
+        self.matches.values().filter(|m| !m.final_).max_by(|a, b| a.opened_at.total_cmp(&b.opened_at))?.course
     }
 
     /// A member wrote `name` with `fields`. `members` are the lobby's ussids (fallback for the
@@ -595,7 +613,12 @@ impl Referee {
             players.extend(members.iter().copied().take(MAX_RACE_PLAYERS));
         }
         let total = total.min(MAX_RACE_PLAYERS);
-        eprintln!("referee: match {key}: opened: users {}, ussid_map {map_sent} ({} kept), {} member(s), total_player_count {total}",
+        let course = match fields.get("course_id") {
+            None => "none".to_owned(),
+            Some(v) => v.as_int().map_or("not a number".to_owned(), |c| c.to_string()),
+        };
+        eprintln!("referee: match {key}: opened: users {}, ussid_map {map_sent} ({} kept), {} member(s), total_player_count {total}, \
+                   course_id {course}",
                   fields.get("users").map(Value::int_list).map_or(0, |l| l.len()), seat_of.len(), members.len());
         if !seat_of.is_empty() && seat_of.len() != total {
             eprintln!("referee: match {key}: total_player_count {total}, {} mapped; the mapped players are the match", seat_of.len());
@@ -629,6 +652,7 @@ impl Referee {
             create_time: now,
             scope: fields.get("mode").and_then(Value::as_str).and_then(|m| vr::SCOPES.iter().copied().find(|s| *s == m)),
             rating_enabled: fields.get("rating_enabled") == Some(&Value::Bool(true)),
+            course: course_of(key, fields),
             ratings: None,
         };
         let mut m = m;
@@ -787,6 +811,41 @@ mod tests {
         assert_eq!(ratings.get("2"), Some(&Value::Double(vr::START)));
         // final results take no more reports
         assert!(r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[1, 0]), &[], 3, 3.0).is_none());
+    }
+
+    #[test]
+    fn the_course_comes_from_the_request_or_its_key() {
+        let with = |c: i64| Fields::new().with("course_id", Value::Int(c));
+        let key = "226602232_1_0_1_bdd82";
+        assert_eq!(course_of(key, &with(2876346275)), Some(2876346275));
+        assert_eq!(course_of(key, &with(2876346275 - (1 << 32))), Some(2876346275), "a signed number");
+        for none in [with(0), with(1 << 40), Fields::new(), Fields::new().with("course_id", Value::str("x"))] {
+            assert_eq!(course_of(key, &none), Some(226602232), "the key's");
+        }
+        for key in ["k1", "", "x_1", "0_1", "99999999999_1", "12"] {
+            assert_eq!(course_of(key, &Fields::new()), None, "{key}");
+        }
+    }
+
+    /// The last opened match's course while it is played; a final one's never.
+    #[test]
+    fn the_course_is_the_open_matchs() {
+        let mut r = Referee::new("lobby-a");
+        assert_eq!(r.course(), None);
+        let mut ids = Vec::new();
+        for (t, key) in [(0.0, "11_a"), (5.0, "22_b")] {
+            let req = request(2, &[(0, 1), (1, 2)]);
+            let v = r.on_write(&format!("docs/@@RefereeRequest/1/Request/{key}"), &req, &[1, 2], 0, t).unwrap();
+            ids.push(v.doc.name.rsplit('/').next().unwrap().to_owned());
+        }
+        for (id, before, after) in [(&ids[1], Some(22), Some(11)), (&ids[0], Some(11), None)] {
+            assert_eq!(r.course(), before);
+            for u in 1..=2 {
+                r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[1, 0]), &[], 9, 9.0);
+            }
+            assert_eq!(r.course(), after);
+        }
+        assert!(!r.in_event());
     }
 
     #[test]
