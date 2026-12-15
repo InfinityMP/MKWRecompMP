@@ -1,3 +1,16 @@
+**MKWRecompMP 2.0.13**: no more racing the same few courses over and over.
+
+**Playing online**
+
+- **The course vote offers fresh courses.** With Classic VS, the game left out so many courses after a while that only a few were left, and lobbies kept racing the same three or four. Now every vote offers four courses that weren't among the last 16 raced (games 1.8.0 and 1.9.0). The player hosting the lobby needs this version for it to work.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
+
+**Hosting a server?**
+
+- **Players keep their login when the server restarts.**
+- **A player whose connection to the server has ended leaves the lobby at once**, so the others don't wait for them.
+
+---
 **MKWRecompMP 2.0.12**: races end for everyone, CPUs and friend rooms included.
 
 **Playing online**

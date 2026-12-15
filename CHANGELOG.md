@@ -2,6 +2,10 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.13 — 2026-12-15
+
+- **Course vote: no repeats** (games 1.9.0 and 1.8.0; off on 1.0.0, `MKWMP_NO_COURSE_VOTE=1` turns it off): the mesh host's game leaves out of the four options the last 24 raced courses and every neighbour of the last 7 destinations. With Classic VS (always on online since 2.0.8) that left 0 to 3 of the 30 courses, and lobbies repeated the same few. While the host draws, the mod now cuts the game's two lists to the last 16 races and the current place, then puts them back. Only the host's lists count, so it works in lobbies with mixed versions while the host has it. The options are logged (course ids) from a worker thread.
+- **Server (npln 0565753)**: logins survive a server restart; a player whose seat ended leaves the lobby at once unless they hold another, and the log says why a seat ended; `GET /seat/v1/lobbies` lists the live lobbies with their kind and course for a status page.
 ## 2.0.12 — 2026-12-15
 
 - **Lobby (npln 18f5a47, the server live since 2.0.11's hotfixes)**: nobody waits for a lobby that lost half its players since the verdict or sat 180 s between races; each player's connection quality (round trips, message gaps, TURN relay) is logged per lobby member at assignments, late joins and verdicts, and when the mesh host leaves; `[lobby.policy] host_by_connection` (default false) gives a new matchmade lobby's host place to its steadiest connection.
