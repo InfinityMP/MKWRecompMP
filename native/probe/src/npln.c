@@ -25,6 +25,7 @@
 #include "natcheck.h"
 #include "nnssl.h"
 #include "raceend.h"
+#include "coursevote.h"
 #include "rosterhook.h"
 #include "probe.h"
 #include "uuid5.h"
@@ -2056,6 +2057,8 @@ static void install_profile_dispatch_trace(void) {
     ac_install(row);
     // The race-end fallback of online races (raceend.h; its own guards; game 1.9.0)
     raceend_install(row);
+    // The options of an online course vote (coursevote.h; its own guards; games 1.8.0 and 1.9.0)
+    coursevote_install(row);
     // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)
     grpc_install(row);
     // Install-time guards (GAME-1.8.0-ADDRESSES.md §3). The error-service post is the one functional target here:

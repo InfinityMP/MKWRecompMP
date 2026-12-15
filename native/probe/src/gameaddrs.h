@@ -168,6 +168,16 @@ struct game_addrs {
         uint16_t pt[5];                     // player table: header = [..[[re_ptable] + pt[0]] .. + pt[4]]
     } rel;
     struct game_guard re_guard[80];
+    // coursevote.c: the options of an online course vote (coursevote.h). 0 cv_update: off for the build (1.0.0).
+    //   cv_vtable / cv_slot / cv_update: the vote's node class, and the slot that holds its per-frame update (hooked).
+    //   node: byte cv_made 1 once the options are there (the host drew them), cv_options the four option pointers
+    //     (a course's id at +4).
+    //   g (re_global): cv_raced and cv_dests, the lists of the last raced courses and of their destinations.
+    //   cv_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t cv_vtable, cv_update;
+    uint8_t cv_slot;
+    uint16_t cv_made, cv_options, cv_raced, cv_dests;
+    struct game_guard cv_guard[40];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions
@@ -260,6 +270,8 @@ int game_guard_anticheat(const struct game_addrs *a, int owner);
 int game_guard_grpc(const struct game_addrs *a);
 // raceend.c's (re_*): every race rule class's slot holds re_update, and every re_guard word holds.
 int game_guard_raceend(const struct game_addrs *a);
+// coursevote.c's (cv_*): the class's slot holds cv_update, and every cv_guard word holds.
+int game_guard_coursevote(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
 // once, at the game's first gated SDK call, so an offline session already shows whether the row fits). Returns the
 // number of failed guards, -1 without a row. Only meaningful once main is mapped, and before any vtable is hooked.

@@ -252,6 +252,41 @@ static const struct game_addrs kRows[] = {
             {M(0x99c6b0), 0x29007c01}, {M(0x99c6b8), 0xb9000808},     // arm: limit +0, count +4, id +8
             {M(0x99c6c0), 0x529124a0}, {M(0x99c6c4), 0x72bec6e0},     // 0xf6378925
         },
+        // The course vote (coursevote.h), read 2026-12-15 in 1.9.0 and matched to 1.8.0 (the same code and offsets; not
+        // proven live yet). The vote node's class and its update; the generator, the left-out list and the push.
+        .cv_vtable = M(0x3548ce0), .cv_slot = 29, .cv_update = M(0x1d06c20),
+        .cv_made = 0x29, .cv_options = 0x50, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
+        .cv_guard = {
+            {M(0x1d06cac), 0x3940a668},   // ldrb w8, [x19, #0x29]: the options are there
+            {M(0x1d06cb4), 0x360003c8},   // tbz w8, #0: not yet, make them
+            {M(0x1d06dcc), 0x360029a0},   // tbz w0, #0: the host draws
+            {M(0x1d06dd4), 0x3900a668},   // strb #1, [x19, #0x29]
+            {M(0x1d07304), 0xaa1403e0},   // x0 = node + 0x48
+            {M(0x1d0730c), 0x941cbb05},   // bl: the generator
+            {M(0x1d07314), 0xa9451262},   // ldp x2, x4, [x19, #0x50]: options 0, 1
+            {M(0x1d07320), 0x91001043},   // add x3, x2, #4: the id
+            {M(0x1d0733c), 0xa9462266},   // ldp x6, x8, [x19, #0x60]: options 2, 3
+            {M(0x2435f8c), 0xf940f500},   // ldr x0, [g, #0x1e8]: the destinations
+            {M(0x2435f90), 0xb9401008},   // ldr w8, [x0, #0x10]: count
+            {M(0x2435f98), 0x2941240a},   // ldp w10, w9, [x0, #8]: capacity, head
+            {M(0x2435fa0), 0xf9400009},   // ldr x9, [x0]: items
+            {M(0x2435fa4), 0x51000508},   // newest: head + count - 1
+            {M(0x2435fa8), 0x6b0a011f},   // ... wraps at the capacity
+            {M(0x2436004), 0x9400058b},   // bl: what is left out
+            {M(0x24376a8), 0x90009be8},   // the game state g
+            {M(0x24376ac), 0x91216108},
+            {M(0x24376b4), 0xf940fd14},   // ldr x20, [x8, #0x1f8]: the raced courses
+            {M(0x24376bc), 0xb9401289},   // their count
+            {M(0x24376ec), 0x2941268a},   // ldp w10, w9, [x20, #8]
+            {M(0x2437740), 0x6b0a017f},   // wraps at the capacity
+            {M(0x2437774), 0xf940f517},   // ldr x23, [x8, #0x1e8]
+            {M(0x2437798), 0x294126ea},   // ldp w10, w9, [x23, #8]
+            {M(0xbaedd8), 0xf940fd00},   // a raced course: pushed on g + 0x1f8
+            {M(0xbaee04), 0xf940f514},   // ... its destination on g + 0x1e8
+            {M(0xbaeec8), 0xb900100a},   // push: count + 1
+            {M(0xbaeed4), 0x6b08013f},   // ... at (head + count) mod capacity
+            {M(0xbaef38), 0x2901a809},   // full: stp head, count: the oldest goes
+        },
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
                           M(0x16aa800)},
@@ -476,6 +511,41 @@ static const struct game_addrs kRows[] = {
             {M(0xc3fdf0), 0x29007c01}, {M(0xc3fdf8), 0xb9000808},     // arm: limit +0, count +4, id +8
             {M(0xc3fe00), 0x529124a0}, {M(0xc3fe04), 0x72bec6e0},     // 0xf6378925
         },
+        // The course vote (coursevote.h), read 2026-12-15 in 1.9.0 and matched to 1.8.0 (the same code and offsets; not
+        // proven live yet). The vote node's class and its update; the generator, the left-out list and the push.
+        .cv_vtable = M(0x357ae90), .cv_slot = 29, .cv_update = M(0x1d46c10),
+        .cv_made = 0x29, .cv_options = 0x50, .cv_raced = 0x1f8, .cv_dests = 0x1e8,
+        .cv_guard = {
+            {M(0x1d46c9c), 0x3940a668},   // ldrb w8, [x19, #0x29]: the options are there
+            {M(0x1d46ca4), 0x360003c8},   // tbz w8, #0: not yet, make them
+            {M(0x1d46dbc), 0x360029a0},   // tbz w0, #0: the host draws
+            {M(0x1d46dc4), 0x3900a668},   // strb #1, [x19, #0x29]
+            {M(0x1d472f4), 0xaa1403e0},   // x0 = node + 0x48
+            {M(0x1d472fc), 0x941c7fe1},   // bl: the generator
+            {M(0x1d47304), 0xa9451262},   // ldp x2, x4, [x19, #0x50]: options 0, 1
+            {M(0x1d47310), 0x91001043},   // add x3, x2, #4: the id
+            {M(0x1d4732c), 0xa9462266},   // ldp x6, x8, [x19, #0x60]: options 2, 3
+            {M(0x24672ec), 0xf940f500},   // ldr x0, [g, #0x1e8]: the destinations
+            {M(0x24672f0), 0xb9401008},   // ldr w8, [x0, #0x10]: count
+            {M(0x24672f8), 0x2941240a},   // ldp w10, w9, [x0, #8]: capacity, head
+            {M(0x2467300), 0xf9400009},   // ldr x9, [x0]: items
+            {M(0x2467304), 0x51000508},   // newest: head + count - 1
+            {M(0x2467308), 0x6b0a011f},   // ... wraps at the capacity
+            {M(0x2467364), 0x9400058b},   // bl: what is left out
+            {M(0x2468a08), 0x90009be8},   // the game state g
+            {M(0x2468a0c), 0x913dc108},
+            {M(0x2468a14), 0xf940fd14},   // ldr x20, [x8, #0x1f8]: the raced courses
+            {M(0x2468a1c), 0xb9401289},   // their count
+            {M(0x2468a4c), 0x2941268a},   // ldp w10, w9, [x20, #8]
+            {M(0x2468aa0), 0x6b0a017f},   // wraps at the capacity
+            {M(0x2468ad4), 0xf940f517},   // ldr x23, [x8, #0x1e8]
+            {M(0x2468af8), 0x294126ea},   // ldp w10, w9, [x23, #8]
+            {M(0xca4e48), 0xf940fd00},   // a raced course: pushed on g + 0x1f8
+            {M(0xca4e74), 0xf940f514},   // ... its destination on g + 0x1e8
+            {M(0xca4f38), 0xb900100a},   // push: count + 1
+            {M(0xca4f44), 0x6b08013f},   // ... at (head + count) mod capacity
+            {M(0xca4fa8), 0x2901a809},   // full: stp head, count: the oldest goes
+        },
         // ---- diagnostic
         .pia_join_step = {M(0x16ea730), M(0x16ea890), M(0x16ea9b0), M(0x16eb1f0), M(0x16eb510), M(0x16eb5f0),
                           M(0x16ebd00)},
@@ -634,6 +704,15 @@ int game_guard_raceend(const struct game_addrs *a) {
     for (size_t i = 0; i < sizeof a->re_guard / sizeof a->re_guard[0] && a->re_guard[i].at; i++, n++)
         if (!game_guard_words("race end", a->re_guard[i].at, &a->re_guard[i].word, 1)) return 0;
     return classes > 0 && n > 0;
+}
+
+int game_guard_coursevote(const struct game_addrs *a) {
+    if (!a || !a->cv_update || !a->cv_vtable || !a->re_global || !a->cv_raced || !a->cv_dests) return 0;
+    if (!game_guard_slot("course vote", a->cv_vtable, a->cv_slot, a->cv_update)) return 0;
+    int n = 0;
+    for (size_t i = 0; i < sizeof a->cv_guard / sizeof a->cv_guard[0] && a->cv_guard[i].at; i++, n++)
+        if (!game_guard_words("course vote", a->cv_guard[i].at, &a->cv_guard[i].word, 1)) return 0;
+    return n > 0;
 }
 
 int game_guard_slot(const char *what, uint64_t vtable, int slot, uint64_t expect) {
