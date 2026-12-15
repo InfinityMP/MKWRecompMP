@@ -23,6 +23,7 @@
     "src/rosterhook.c",
     "src/anticheat.c",
     "src/achook.c",
+    "src/raceend.c",
     "src/grpctrace.c",
     "src/grpchook.c",
     "src/natcheck.c",

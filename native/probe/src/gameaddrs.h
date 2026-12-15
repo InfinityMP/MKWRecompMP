@@ -134,6 +134,34 @@ struct game_addrs {
     uint64_t tsi_vtable, tsi_protect, tsi_unprotect;
     uint8_t tsi_slot_protect, tsi_slot_unprotect;
     uint32_t tsi_protect_words[7], tsi_unprotect_words[7];
+    // raceend.c: the race-end fallback of online races (raceend.h). 0 re_update: off for the build (1.0.0, 1.8.0).
+    //   re_vtables: the race rules' classes (the ones whose "someone finished" handler arms the error timer re_timer_id)
+    //     and re_slot, the slot of each that holds re_update, their per-frame update (the hooked one); re_slots: what
+    //     else every one of them must hold (slot, function; 0 fn: end), so no other rule class is taken for a race's.
+    //   re_consumer(rule, rule + rel.result): the referee-result consumer; re_sess(-1) and re_lookup(session, &id): the
+    //     result document's lookup it makes itself (the document's u32 status at + rel.status).
+    //   re_global: the address of the game-state pointer g; the race info RI = [[g + ri_a] + ri_b] + ri_c.
+    //   re_timer_id / re_timer_limit: the error the race's "race never ended" timer posts and its limit in frames,
+    //     raised online to re_timer_new.
+    //   re_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t re_vtables[2], re_update, re_consumer, re_sess, re_lookup, re_global;
+    uint8_t re_slot;
+    struct { uint8_t slot; uint64_t fn; } re_slots[6];
+    uint32_t re_timer_id, re_timer_limit, re_timer_new;
+    struct raceend_layout {
+        uint16_t online;                    // rule: byte, 1 = the server's referee decides the result
+        uint16_t gave_up;                   // rule: byte, bit 0 = no result any more (the request timed out)
+        uint16_t result;                    // rule: the result (the consumer's x1)
+        uint16_t has_id, final_, id;        // result: byte 1 = request id known; byte bit 0 = final; the 16-byte id
+        uint16_t status;                    // result document: u32, 1 = final
+        uint16_t retired;                   // rule: u32 mask of the racers retired
+        uint16_t count, players;            // rule: u32 player count, the player array (8-byte entries)
+        uint16_t p_size, p_done, p_eligible;   // player entry: size, "rank taken" byte, "may be ranked" byte
+        uint16_t ri_a, ri_b, ri_c;          // g -> RI
+        uint16_t ri_race, ri_out, ri_gone;  // RI: u32 masks: race players, out of the race, disconnected
+        uint16_t t_limit, t_id;             // rule: the error timer's limit (frames) and error id (u32 each)
+    } rel;
+    struct game_guard re_guard[80];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions
@@ -224,6 +252,8 @@ int game_guard_roster(const struct game_addrs *a);
 int game_guard_anticheat(const struct game_addrs *a, int owner);
 // grpchook.c's: both vtable slots hold the two functions, and both start with their 7 words.
 int game_guard_grpc(const struct game_addrs *a);
+// raceend.c's (re_*): every race rule class's slot holds re_update, and every re_guard word holds.
+int game_guard_raceend(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
 // once, at the game's first gated SDK call, so an offline session already shows whether the row fits). Returns the
 // number of failed guards, -1 without a row. Only meaningful once main is mapped, and before any vtable is hooked.

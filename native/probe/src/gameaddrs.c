@@ -365,6 +365,55 @@ static const struct game_addrs kRows[] = {
         .tsi_slot_protect = 0, .tsi_slot_unprotect = 2,
         .tsi_protect_words = {0xd503237f, 0xf81c0ffe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f4, 0xf9400800},
         .tsi_unprotect_words = {0xd503237f, 0xa9bc67fe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f6, 0xf9400400},
+        // The race-end fallback (raceend.h), read in 1.9.0's disassembly 2026-12-15 (not proven live yet). The rule
+        // factory 0xf26850 makes 0x363af98 for race modes 1 and 3 and 0x363b310 (its subclass) for mode 4; both
+        // update through 0x4f6ad0 (b 0x4f6ae0, the shared rule update that calls the consumer) and handle events with
+        // 0xc3fe10, which arms the 70 s timer with vt+0x108 = 0xc3fe00 (0xf6378925). The battle classes (0x363ab28,
+        // 0x363ad18, 0x363ae58: timer id 0xcd1bf9ca, forced finish 0x243fe60) and knockout (0x363b158, its own result
+        // code) are not hooked.
+        .re_vtables = {M(0x363af98), M(0x363b310)}, .re_slot = 3, .re_update = M(0x4f6ad0),
+        .re_slots = {{15, M(0xc3fe10)}, {23, M(0x243e970)}, {24, M(0x243f110)}, {33, M(0xc3fe00)}},
+        .re_consumer = M(0x243df40), .re_sess = M(0x2135f70), .re_lookup = M(0x2123710), .re_global = M(0x37e4f70),
+        .re_timer_id = 0xf6378925, .re_timer_limit = 0x1068, .re_timer_new = 0x2328,
+        .rel = {.online = 0xb0, .gave_up = 0x168, .result = 0xb8, .has_id = 0xa0, .final_ = 0xa1, .id = 0x90,
+                .status = 0xa0, .retired = 0x3c, .count = 0x18, .players = 0x20, .p_size = 8, .p_done = 4,
+                .p_eligible = 5, .ri_a = 0xd8, .ri_b = 8, .ri_c = 8, .ri_race = 4, .ri_out = 0xc, .ri_gone = 0x10,
+                .t_limit = 0x17c, .t_id = 0x184},
+        .re_guard = {
+            {M(0x4f6ad0), 0x14000004},                                 // b 0x4f6ae0
+            {M(0x4f6af4), 0x3942c009},                                 // ldrb w9, [x0, #0xb0]: online
+            {M(0x4f6b70), 0x3945a268}, {M(0x4f6b74), 0x37000648},     // ldrb w8, [x19, #0x168]; tbnz: gave up
+            {M(0x4f6b80), 0xf9405d08}, {M(0x4f6b84), 0xd63f0100},     // blr vt+0xb8: has a result
+            {M(0x4f6b94), 0xf9406108}, {M(0x4f6b98), 0xd63f0100},     // blr vt+0xc0: the result
+            {M(0x4f6b9c), 0xaa0003e1}, {M(0x4f6ba0), 0xaa1303e0}, {M(0x4f6ba4), 0x947d1ce7},   // consumer(rule, result)
+            {M(0x4f6c44), 0xb9417e69}, {M(0x4f6c48), 0xb9418668},     // timer: limit +0x17c, id +0x184
+            {M(0x4f6cc4), 0xb9418268}, {M(0x4f6cd0), 0xb9417e69}, {M(0x4f6cd4), 0x6b09011f},   // count +0x180 vs limit
+            {M(0x243df40), 0x39428428}, {M(0x243df44), 0x37000068},   // ldrb w8, [x1, #0xa1]: final
+            {M(0x243df48), 0x3945a008}, {M(0x243df4c), 0x36000048},   // ldrb w8, [x0, #0x168]
+            {M(0x243df84), 0x97f3dffb}, {M(0x243df88), 0x910242a1}, {M(0x243df8c), 0x97f395e1},   // lookup(sess, +0x90)
+            {M(0x243dfc4), 0xb940a28a},                                // ldr w10, [x20, #0xa0]: status
+            {M(0x243dfe0), 0xb940192b}, {M(0x243dfe4), 0xf940112c},   // rule +0x18 count, +0x20 players
+            {M(0x243dff0), 0x8b2a4d97},                                // players + 8 * i
+            {M(0x243dff4), 0x394012ea}, {M(0x243dffc), 0x394016ea},   // +4 done, +5 eligible
+            {M(0x243e05c), 0xb940a288}, {M(0x243e060), 0x7100051f},   // status == 1
+            {M(0x243e074), 0x97a25a17}, {M(0x243e078), 0xb9400409},   // RI = 0xcd48d0(g); RI+4: race players
+            {M(0x243e0b4), 0x52800028}, {M(0x243e0b8), 0x390286a8},   // strb #1, [x21, #0xa1]: final
+            {M(0x243d9cc), 0x39428268}, {M(0x243d9d0), 0x7100051f},   // result +0xa0 == 1: the id is known
+            {M(0x243e970), 0x39456008},                                // ldrb w8, [x0, #0x158] (= result +0xa0)
+            {M(0x243f110), 0x9102e000}, {M(0x243f114), 0xd65f03c0},   // the result: rule + 0xb8
+            {M(0x2135f70), 0xb000b628}, {M(0x2135f7c), 0x3100041f}, {M(0x2135fa8), 0xf9400100},
+            {M(0x2123710), 0xb9410808}, {M(0x2123728), 0xa940382d}, {M(0x2123758), 0xaa1f03e0},
+            {M(0xcd48d0), 0xf9406c08}, {M(0xcd48d8), 0xf9400508}, {M(0xcd48dc), 0x91002100},   // RI = [[g+0xd8]+8]+8
+            {M(0xcd4f30), 0x91003000},                                 // "everyone out" reads RI + 0xc
+            {M(0x2431160), 0xb9400c09}, {M(0x2431170), 0xb9000c08},   // retire: RI+0xc |= bit
+            {M(0x2431180), 0xb9401009}, {M(0x2431190), 0xb9001008},   // disconnect: RI+0x10 |= bit
+            {M(0x243cdb0), 0xb9403e89}, {M(0x243cdc0), 0xb9003e88},   // retire: rule+0x3c |= bit
+            {M(0x243cdc4), 0x90009d48}, {M(0x243cdc8), 0x913dc108},   // adrp + add: g at 0x37e4f70
+            {M(0xc40018), 0x52800029}, {M(0xc40024), 0x39001509},     // finished: players[i].eligible = 1
+            {M(0xc40050), 0x9105f260}, {M(0xc40058), 0x52820d01}, {M(0xc4005c), 0x97ffff65},   // arm(+0x17c, 0x1068)
+            {M(0xc3fdf0), 0x29007c01}, {M(0xc3fdf8), 0xb9000808},     // arm: limit +0, count +4, id +8
+            {M(0xc3fe00), 0x529124a0}, {M(0xc3fe04), 0x72bec6e0},     // 0xf6378925
+        },
         // ---- diagnostic
         .pia_join_step = {M(0x16ea730), M(0x16ea890), M(0x16ea9b0), M(0x16eb1f0), M(0x16eb510), M(0x16eb5f0),
                           M(0x16ebd00)},
@@ -505,6 +554,23 @@ int game_guard_grpc(const struct game_addrs *a) {
            game_guard_slot("online-call log", a->tsi_vtable, a->tsi_slot_unprotect, a->tsi_unprotect) &&
            game_guard_words("online-call log (protect)", a->tsi_protect, a->tsi_protect_words, 7) &&
            game_guard_words("online-call log (unprotect)", a->tsi_unprotect, a->tsi_unprotect_words, 7);
+}
+
+int game_guard_raceend(const struct game_addrs *a) {
+    if (!a || !a->re_update || !a->re_consumer || !a->re_sess || !a->re_lookup || !a->re_global || !a->re_timer_id)
+        return 0;
+    int classes = 0;
+    for (size_t v = 0; v < sizeof a->re_vtables / sizeof a->re_vtables[0]; v++) {
+        if (!a->re_vtables[v]) continue;
+        classes++;
+        if (!game_guard_slot("race end", a->re_vtables[v], a->re_slot, a->re_update)) return 0;
+        for (size_t i = 0; i < sizeof a->re_slots / sizeof a->re_slots[0] && a->re_slots[i].fn; i++)
+            if (!game_guard_slot("race end", a->re_vtables[v], a->re_slots[i].slot, a->re_slots[i].fn)) return 0;
+    }
+    int n = 0;
+    for (size_t i = 0; i < sizeof a->re_guard / sizeof a->re_guard[0] && a->re_guard[i].at; i++, n++)
+        if (!game_guard_words("race end", a->re_guard[i].at, &a->re_guard[i].word, 1)) return 0;
+    return classes > 0 && n > 0;
 }
 
 int game_guard_slot(const char *what, uint64_t vtable, int slot, uint64_t expect) {
