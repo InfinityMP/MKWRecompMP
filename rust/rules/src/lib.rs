@@ -352,7 +352,7 @@ mod tests {
         assert!(published <= p as usize + 1, "{published} publishes for {} reports", p * p);
         let last = last.unwrap();
         assert_eq!(last.fields.get("status").and_then(Value::as_int), Some(1), "the final result is published");
-        assert_eq!(last.fields.get("result").map(|v| v.int_list().len()), Some(p as usize));
+        assert_eq!(last.fields.get("result").map(|v| v.int_list().len()), Some(24), "every slot of the game's 24");
         assert!(s.tick(1000.0).is_empty(), "nothing more once final");
     }
 

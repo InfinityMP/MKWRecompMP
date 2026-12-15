@@ -134,7 +134,7 @@ struct game_addrs {
     uint64_t tsi_vtable, tsi_protect, tsi_unprotect;
     uint8_t tsi_slot_protect, tsi_slot_unprotect;
     uint32_t tsi_protect_words[7], tsi_unprotect_words[7];
-    // raceend.c: the race-end fallback of online races (raceend.h). 0 re_update: off for the build (1.0.0, 1.8.0).
+    // raceend.c: the race-end fallback of online races (raceend.h). 0 re_update: off for the build (1.0.0).
     //   re_vtables: the race rules' classes (the ones whose "someone finished" handler arms the error timer re_timer_id)
     //     and re_slot, the slot of each that holds re_update, their per-frame update (the hooked one); re_slots: what
     //     else every one of them must hold (slot, function; 0 fn: end), so no other rule class is taken for a race's.

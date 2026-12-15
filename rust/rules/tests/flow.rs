@@ -518,8 +518,8 @@ fn friend_room_create_room_id_and_join() {
 
 /// A room race is filled with CPUs: the request counts every racer (`total_player_count` 24) but maps only the
 /// three members. Each game takes the result only once every racer is ranked, so the final lists all 24 indices:
-/// the reported ones in vote order (members and CPUs alike), then the rest, at the latest 60 s after the first
-/// finish. Only the members are rated.
+/// the reported ones in vote order (members and CPUs alike), then the rest, as soon as the members are listed and
+/// reported. Only the members are rated.
 #[test]
 fn a_room_race_with_cpus_lists_every_racer() {
     let w = World::new(Policy::default());
@@ -561,14 +561,10 @@ fn a_room_race_with_cpus_lists_every_racer() {
     for (p, u) in ps.iter().zip(&ussids) {
         write(&w, p, &format!("docs/@@RefereeReport/{uuid}/User/{u}"), order.clone(), Some(&["result"]));
     }
-    // 6 of 24 listed: the CPUs that never finished are waited for until the race deadline, 60 s after the first finish
-    assert!(changes(&pushes(&mut ps[0])).iter().all(|c| c.3.get("status") != Some(&Value::Int(1))));
-    w.advance(59.0);
-    assert!(changes(&pushes(&mut ps[0])).iter().all(|c| c.3.get("status") != Some(&Value::Int(1))));
-    w.advance(2.0);
+    // the members are listed and reported: final at once, the CPUs nobody saw finish listed last
     let c = changes(&pushes(&mut ps[0]));
     let doc = &c.iter().rev().find(|c| c.2 == result).expect("the result").3;
-    assert_eq!(doc.get("status"), Some(&Value::Int(1)), "final at the race deadline");
+    assert_eq!(doc.get("status"), Some(&Value::Int(1)), "every seat listed and reported");
     let mut want = vec![7, 1, 0, 12, 2, 3];
     want.extend((0..24).filter(|i| ![7, 1, 0, 12, 2, 3].contains(i)));
     assert_eq!(doc.get("result").map(Value::int_list).unwrap(), want);
