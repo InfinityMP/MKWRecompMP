@@ -307,7 +307,8 @@ fn two_players_match_play_and_leave() {
     let uuid = result.rsplit('/').next().unwrap();
     let order = Fields::new().with("result", Value::List(vec![Value::Int(1), Value::Int(0)]));
     write(&w, &a, &format!("docs/@@RefereeReport/{uuid}/User/{ussid_a}"), order.clone(), Some(&["result"]));
-    assert_eq!(changes(&pushes(&mut a))[0].3.get("status"), Some(&Value::Int(0)));
+    // one report of two is no majority: the result is unchanged, so nothing is pushed (every report used to be)
+    assert!(changes(&pushes(&mut a)).iter().all(|c| c.2 != result), "an unchanged result is not pushed");
     write(&w, &b, &format!("docs/@@RefereeReport/{uuid}/User/{ussid_b}"), order, Some(&["result"]));
     let c = changes(&pushes(&mut a));
     assert_eq!(c[0].3.get("status"), Some(&Value::Int(1)));

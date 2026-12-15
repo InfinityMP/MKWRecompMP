@@ -3,6 +3,7 @@
 pub mod referee;
 pub mod vr;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use lobby::value::{Document, Fields, Value};
@@ -171,7 +172,7 @@ impl GameRules for WorldRules {
         referee.session_count = npln_147(build);
         referee.rated = mode != self.default_room_mode();
         referee.store = Some(self.vr.clone());
-        Box::new(WorldSession { referee })
+        Box::new(WorldSession::new(referee))
     }
 
     /// `PlayerStatic/<n>` carries the name others see: only the member it is named after may write it, so nobody puts a
@@ -243,17 +244,47 @@ impl GameRules for WorldRules {
 #[derive(Debug)]
 struct WorldSession {
     referee: Referee,
+    /// Each result document's fields as last published.
+    sent: HashMap<String, Fields>,
+}
+
+impl WorldSession {
+    fn new(referee: Referee) -> Self {
+        Self { referee, sent: HashMap::new() }
+    }
+
+    /// Only the results whose content changed. Every report used to republish its result to every member, about p²
+    /// updates each in a full race (a 22-player race: ~380 per member within seconds); the games stalled after the
+    /// race and all dropped a minute later (2026-12-15). Most reports change nothing.
+    fn changed(&mut self, verdicts: impl IntoIterator<Item = referee::Verdict>) -> Vec<Document> {
+        if self.sent.len() >= 512 {
+            self.sent.clear();
+        }
+        verdicts
+            .into_iter()
+            .filter_map(|v| {
+                if self.sent.get(&v.doc.name) == Some(&v.doc.fields) {
+                    return None;
+                }
+                self.sent.insert(v.doc.name.clone(), v.doc.fields.clone());
+                Some(v.doc)
+            })
+            .collect()
+    }
 }
 
 impl SessionRules for WorldSession {
     fn on_write(&mut self, name: &str, fields: &Fields, members: &[u32], now: f64) -> Vec<Document> {
-        self.referee.on_write(name, fields, members, now as u64, now).map(|v| v.doc).into_iter().collect()
+        let v = self.referee.on_write(name, fields, members, now as u64, now);
+        self.changed(v)
     }
     fn on_leave(&mut self, ussid: u32, now: f64) -> Vec<Document> {
-        self.referee.retire(ussid, now as u64, now).into_iter().map(|v| v.doc).collect()
+        let v = self.referee.retire(ussid, now as u64, now);
+        self.changed(v)
     }
     fn tick(&mut self, now: f64) -> Vec<Document> {
-        self.referee.tick(now as u64, now).into_iter().map(|v| v.doc).collect()
+        let v = self.referee.tick(now as u64, now);
+        self.changed(v)
     }
     fn in_event(&self) -> bool {
         self.referee.in_event()
@@ -277,6 +308,38 @@ mod tests {
         assert_eq!(lobby::users::ticket_user_id("Alex"), want);
         assert_eq!(WorldRules::default().user_id(TENANT, &want), want, "whole, as always");
         assert_eq!(lobby::users::second_local_token(), "eyJhbGciOiJub25lIn0.eyJzdWIiOiJta3dtcC1sb2NhbC0yIiwiaXNzIjoibWt3bXAifQ.");
+    }
+
+    /// A 22-player race: every device reports each finish it sees (cumulative lists), 484 reports. Only the ones that
+    /// change the result reach the members, and the final result still does.
+    #[test]
+    fn only_a_changed_result_reaches_the_members() {
+        let p = 22i64;
+        let mut s = WorldSession::new(Referee::new("lobby-a"));
+        let members: Vec<u32> = (1..=p as u32).collect();
+        let map = (0..p).fold(Fields::new(), |f, i| f.with(&i.to_string(), Value::Int(i + 1)));
+        let request = Fields::new()
+            .with("users", Value::List((1..=p).map(Value::Int).collect()))
+            .with("ussid_map", Value::Map(map))
+            .with("mode", Value::str("battle"))
+            .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(p))));
+        let opened = s.on_write("docs/@@RefereeRequest/1/Request/k", &request, &members, 0.0);
+        assert_eq!(opened.len(), 1);
+        let id = opened[0].name.rsplit('/').next().unwrap().to_owned();
+        let (mut published, mut last) = (0, None);
+        for seen in 1..=p {
+            for u in 1..=p {
+                let report = Fields::new().with("result", Value::List((0..seen).map(Value::Int).collect()));
+                let out = s.on_write(&format!("{}{id}/User/{u}", referee::REPORT), &report, &members, seen as f64);
+                published += out.len();
+                last = out.into_iter().last().or(last);
+            }
+        }
+        assert!(published <= p as usize + 1, "{published} publishes for {} reports", p * p);
+        let last = last.unwrap();
+        assert_eq!(last.fields.get("status").and_then(Value::as_int), Some(1), "the final result is published");
+        assert_eq!(last.fields.get("result").map(|v| v.int_list().len()), Some(p as usize));
+        assert!(s.tick(1000.0).is_empty(), "nothing more once final");
     }
 
     #[test]
