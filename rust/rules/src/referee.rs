@@ -55,6 +55,13 @@ pub const IDLE_SECS_RACE: f64 = 60.0;
 /// The same for battle and knockout (and a request naming no mode): their eliminations come a section or a round
 /// apart, so a minute of quiet is no end there.
 pub const IDLE_SECS_OTHER: f64 = 150.0;
+/// Seconds after a race's order first moved (its first listed racer) by which its result is final at the latest,
+/// however it moves after that: a game ends its race with an error 70 s after its first finish (`0xf6378925`) unless
+/// it has taken the final by then.
+pub const FINAL_SECS_RACE: f64 = 60.0;
+/// Seconds after a match opened in which a member's own request still adds it to the match's roster (a member seated
+/// at the race's start writes its request within a second or so of the others).
+pub const ROSTER_GRACE_SECS: f64 = 5.0;
 /// Slots of the game's result list (and of its race-player mask).
 const MAX_PLAYERS: i64 = 24;
 /// The most players (and race-player indices) one match takes.
@@ -65,6 +72,12 @@ const MAX_OPEN_MATCHES: usize = 8;
 /// How long `m`'s order may stand still before the result is final with what it has.
 fn idle_secs(m: &Match) -> f64 {
     if m.scope == Some("normal") { IDLE_SECS_RACE } else { IDLE_SECS_OTHER }
+}
+
+/// How long after `m`'s order first moved its result is final at the latest: races (scope `normal`, rooms' too)
+/// only.
+fn final_secs(m: &Match) -> Option<f64> {
+    (m.scope == Some("normal")).then_some(FINAL_SECS_RACE)
 }
 
 #[derive(Debug)]
@@ -89,6 +102,18 @@ struct Match {
     seat_of: BTreeMap<i64, u32>,
     /// Entries of the request's `ussid_map` as sent (before the member and range checks), for the log.
     map_sent: usize,
+    /// The lobby's members when the match opened: the racers a later request may map (late joiners come after).
+    roster: BTreeSet<u32>,
+    /// A public lobby's match (rated), not a room's: see [`Match::racers`].
+    public: bool,
+    /// When the match opened: a member whose own request comes within [`ROSTER_GRACE_SECS`] joins the roster (seated at
+    /// the race's start).
+    opened_at: f64,
+    /// Map entries a later request sent for another racer: (index, ussid) -> its writer, taken once a second writer
+    /// sends the same pair.
+    vouched: BTreeMap<(i64, u32), u32>,
+    /// When the order first moved (its first listed racer): a race's [`FINAL_SECS_RACE`] counts from here.
+    first_moved_at: Option<f64>,
     /// ussids that left mid-match.
     retired: BTreeSet<u32>,
     complete_at: Option<f64>,
@@ -120,32 +145,69 @@ impl Match {
         }
     }
 
-    /// A later request of this match: the entries of its `ussid_map` the map lacks join it. Only an index not mapped
-    /// yet, for one of the match's players (never a late joiner) who holds no index yet: an entry never moves a seat,
-    /// and nobody takes a second one.
-    fn merge_map(&mut self, fields: &Fields, members: &[u32]) {
-        let Some(map) = fields.get("ussid_map").and_then(Value::entries) else { return };
+    /// A later request of this match, written by `writer` (the request's own `<ussid>`, which only that seat may write):
+    /// the entries of its `ussid_map` the map lacks join it, and their racers join the players. An entry is taken only
+    /// for an index not mapped yet, for a racer of the match's roster (the lobby's members when it opened: a late
+    /// joiner, seated after, never) who holds no index yet, and only when it maps the writer itself or a second writer
+    /// sent the same pair: one device cannot seat another racer anywhere, and nobody moves or takes a second index.
+    fn merge_map(&mut self, fields: &Fields, members: &[u32], writer: Option<u32>, mono: f64) -> usize {
+        // a member seated at the race's start whose own request comes just after the first: one of the race
+        if let Some(w) = writer {
+            let member = members.is_empty() || members.contains(&w);
+            if member && !self.roster.is_empty() && !self.roster.contains(&w) && mono - self.opened_at <= ROSTER_GRACE_SECS
+                && self.roster.len() < MAX_RACE_PLAYERS * 4
+            {
+                self.roster.insert(w);
+            }
+        }
+        let Some(map) = fields.get("ussid_map").and_then(Value::entries) else { return 0 };
+        self.map_sent = self.map_sent.max(map.0.len());
         let mut added = 0;
-        for (index, ussid) in &map.0 {
-            if self.seat_of.len() >= MAX_RACE_PLAYERS {
+        for (index, ussid) in map.0.iter().take(MAX_RACE_PLAYERS * 2) {
+            if self.seat_of.len() >= MAX_RACE_PLAYERS || self.vouched.len() >= MAX_RACE_PLAYERS * 4 {
                 break;
             }
             let (Ok(i), Some(u)) = (index.parse::<i64>(), ussid.as_int().and_then(|u| u32::try_from(u).ok())) else {
                 continue;
             };
+            let in_roster = self.roster.is_empty() || self.roster.contains(&u);
             let member = members.is_empty() || members.contains(&u);
-            if !(0..MAX_RACE_PLAYERS as i64).contains(&i) || !member || self.seat_of.contains_key(&i)
+            if !(0..MAX_RACE_PLAYERS as i64).contains(&i) || !in_roster || !member || self.seat_of.contains_key(&i)
                 || self.seat_of.values().any(|&v| v == u)
-                || !self.players.contains(&u)
+                || (!self.players.contains(&u) && self.players.len() >= MAX_RACE_PLAYERS)
             {
                 continue;
             }
+            let own = writer == Some(u);
+            let seconded = match (writer, self.vouched.get(&(i, u))) {
+                (Some(w), Some(&first)) => first != w,
+                _ => false,
+            };
+            if !own && !seconded {
+                if let Some(w) = writer {
+                    self.vouched.entry((i, u)).or_insert(w);
+                }
+                continue;
+            }
             self.seat_of.insert(i, u);
-            self.map_sent = self.map_sent.max(map.0.len());
+            self.players.insert(u);
             added += 1;
         }
         if added > 0 {
-            eprintln!("referee: match {}: a later request mapped {added} more racer(s): {} mapped", self.key, self.seat_of.len());
+            eprintln!("referee: match {}: a later request mapped {added} more racer(s): {} mapped, {} player(s)", self.key,
+                      self.seat_of.len(), self.players.len());
+        }
+        added
+    }
+    /// How many racers the match has, as far as the referee can tell: a room's `total_player_count` (its races are
+    /// filled with CPUs: humans and CPUs race), a public lobby's at most its roster (public races have humans only, and
+    /// `total_player_count` says 24 there with 7-12 racing). Indices from 0 up to it are listed at the end and waited for:
+    /// never more, as a game ranks an index past its own player count as player 0 (1.9.0 `0x243dfec`).
+    fn racers(&self) -> usize {
+        if self.public && !self.roster.is_empty() {
+            self.total.min(self.roster.len().max(self.seat_of.len()))
+        } else {
+            self.total
         }
     }
 
@@ -185,9 +247,15 @@ impl Match {
     /// 3770564897_1_0_1_ba570: a seat that left in the intermission was still in the count of 7, 6 mapped, and the
     /// result waited for the idle deadline). Every mapped index counts, both of a split-screen seat's. Without a map,
     /// `total` (a retired player counts, its index unknown).
+    ///
+    /// A map shorter than `total` (CPU racers, or racers no request mapped: live 2026-12-15, 2-5 entries with
+    /// `total_player_count` 24) also needs `total` indices listed or retired: a game takes the final only once it ranks every
+    /// racer of its race, and the racers listed late still have their place by the votes. [`FINAL_SECS_RACE`] bounds the wait.
     fn complete(&self) -> bool {
         if !self.seat_of.is_empty() {
-            return self.seat_of.iter().all(|(i, u)| self.retired.contains(u) || self.order.contains(i));
+            let seats = self.seat_of.iter().all(|(i, u)| self.retired.contains(u) || self.order.contains(i));
+            let n = self.racers();
+            return seats && (self.seat_of.len() >= n || self.order.len() + self.retired_indices().len() >= n);
         }
         self.order.len() + self.retired.len() >= self.total
     }
@@ -206,6 +274,11 @@ impl Match {
         let mut order = self.published.clone();
         order.extend(self.order.iter().filter(|i| !self.published.contains(i)));
         order.extend(self.unplaced_indices());
+        // then every index below `total` still unlisted (CPU racers nobody reported, a seat no request mapped), by
+        // index: a game ranks only listed racers and takes the final only once every racer of its race is ranked; it
+        // skips a listed index that is not one of its racers (1.9.0 `0x243df40`)
+        let tail: Vec<i64> = (0..self.racers() as i64).filter(|i| !order.contains(i)).collect();
+        order.extend(tail);
         order
     }
 
@@ -405,7 +478,7 @@ impl Referee {
     /// player list). Returns the result document to publish, if any.
     pub fn on_write(&mut self, name: &str, fields: &Fields, members: &[u32], now: u64, mono: f64) -> Option<Verdict> {
         if let Some(rest) = name.strip_prefix(REQUEST) {
-            return self.open(rest, fields, members, now);
+            return self.open(rest, fields, members, now, mono);
         }
         if let Some(rest) = name.strip_prefix(REPORT) {
             return self.report(rest, fields, now, mono);
@@ -413,16 +486,17 @@ impl Referee {
         None
     }
 
-    fn open(&mut self, rest: &str, fields: &Fields, members: &[u32], now: u64) -> Option<Verdict> {
+    fn open(&mut self, rest: &str, fields: &Fields, members: &[u32], now: u64, mono: f64) -> Option<Verdict> {
         let session_count = self.session_count;
         let parts: Vec<&str> = rest.split('/').collect();
-        let [_, "Request", key] = parts[..] else { return None };
+        let [writer, "Request", key] = parts[..] else { return None };
         if self.answered.contains(key) {
             // Every member writes the match's request; the first opened it. A later one may map racers the first left
             // out (live 2026-12-15: 2-5 map entries in races of 7-12): its new entries join the map.
             let id = Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("mkwmp-referee/{}/{key}", self.salt).as_bytes());
             if let Some(m) = self.matches.get_mut(&format!("{RESULT}{id}")).filter(|m| !m.final_) {
-                m.merge_map(fields, members);
+                m.merge_map(fields, members, writer.parse::<u32>().ok(), mono);
+                Self::settle(m, mono);   // a new seat or racer may still be unlisted: no longer complete
             }
             return None;
         }
@@ -476,6 +550,8 @@ impl Referee {
             players.extend(members.iter().copied().take(MAX_RACE_PLAYERS));
         }
         let total = total.min(MAX_RACE_PLAYERS);
+        eprintln!("referee: match {key}: opened: users {}, ussid_map {map_sent} ({} kept), {} member(s), total_player_count {total}",
+                  fields.get("users").map(Value::int_list).map_or(0, |l| l.len()), seat_of.len(), members.len());
         if !seat_of.is_empty() && seat_of.len() != total {
             eprintln!("referee: match {key}: total_player_count {total}, {} mapped; the mapped players are the match", seat_of.len());
         }
@@ -492,6 +568,11 @@ impl Referee {
             players,
             seat_of,
             map_sent,
+            roster: members.iter().copied().take(MAX_RACE_PLAYERS * 4).collect(),
+            public: self.rated,
+            opened_at: mono,
+            vouched: BTreeMap::new(),
+            first_moved_at: None,
             retired: BTreeSet::new(),
             complete_at: None,
             moved_at: None,
@@ -534,6 +615,7 @@ impl Referee {
         }
         if order != m.order {
             m.moved_at = Some(mono);
+            m.first_moved_at.get_or_insert(mono);
         }
         (m.order, m.contested) = (order, contested);
         m.publish();
@@ -546,6 +628,8 @@ impl Referee {
         if m.complete() {
             m.complete_at.get_or_insert(mono);
             m.final_ = m.reported_by_all();
+        } else {
+            m.complete_at = None;   // a seat mapped later is not listed yet
         }
     }
 
@@ -576,11 +660,15 @@ impl Referee {
             }
             let graced = m.complete_at.is_some_and(|t| mono - t >= GRACE_SECS);
             let idle = m.moved_at.is_some_and(|t| mono - t >= idle_secs(m));
+            let capped = final_secs(m).is_some_and(|cap| m.first_moved_at.is_some_and(|t| mono - t >= cap));
             if idle && !graced {
                 eprintln!("referee: match {}: the order stood still {} s, final with {} of {} listed ({}); unplaced: {}",
                           m.key, idle_secs(m), m.order.len(), m.total, m.reports_line(), m.unplaced_line());
+            } else if capped && !graced {
+                eprintln!("referee: match {}: {} s since the first finish, final with {} of {} listed ({}); unplaced: {}",
+                          m.key, FINAL_SECS_RACE, m.order.len(), m.total, m.reports_line(), m.unplaced_line());
             }
-            if graced || idle {
+            if graced || idle || capped {
                 m.final_ = true;
                 m.conclude(self.store.as_deref(), self.rated, now);
                 out.push(Verdict { doc: m.document(name, now, session_count), opened: false, final_: true });
@@ -664,21 +752,26 @@ mod tests {
     }
 
     /// Live 2026-12-14, match 3770564897_1_0_1_ba570: ussid 8 left in the intermission, the request still said 7
-    /// players, 6 mapped. All six reported the same full list: final then, not at the idle deadline.
+    /// players, 6 mapped. All six reported the same full list. A map shorter than the count may also mean racers no map
+    /// names (CPUs: 2026-12-15), so the result waits for `total` listed, at most until the race's deadline (60 s after
+    /// the first listed racer), and lists the unlisted indices below the count last.
     #[test]
-    fn a_seat_counted_but_not_mapped_is_not_waited_for() {
+    fn a_seat_counted_but_not_mapped_is_waited_for_until_the_race_deadline() {
         let mut r = Referee::new("lobby-a");
         let map = [(0, 3), (1, 6), (3, 9), (5, 10), (6, 11), (7, 12)];
-        let id = r.on_write("docs/@@RefereeRequest/3/Request/k", &request(7, &map), &[3, 6, 9, 10, 11, 12], 0, 0.0).unwrap().doc.name;
+        let req = request(7, &map).with("mode", Value::str("normal"));
+        let id = r.on_write("docs/@@RefereeRequest/3/Request/k", &req, &[3, 6, 9, 10, 11, 12], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         let list = [7, 1, 5, 3, 6, 0];
         let mut last = None;
         for (k, u) in [3, 6, 9, 10, 11, 12].into_iter().enumerate() {
             last = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&list), &[], k as u64 + 1, k as f64 + 1.0);
         }
-        let v = last.unwrap();
-        assert_eq!(status(&v), 1);
-        assert_eq!(v.doc.fields.get("result"), Some(&report(&list).get("result").unwrap().clone()));
+        assert_eq!(status(&last.unwrap()), 0);
+        assert!(r.tick(60, 60.9).is_empty());
+        let v = r.tick(61, 61.0);
+        assert_eq!(status(&v[0]), 1);
+        assert_eq!(v[0].doc.fields.get("result").map(Value::int_list).unwrap(), vec![7, 1, 5, 3, 6, 0, 2, 4]);
     }
 
     /// A split-screen seat: one ussid, two race players. Both indices are listed, waited for and placed; when the seat
@@ -841,7 +934,7 @@ mod tests {
         }
         let v = last.unwrap();
         assert_eq!(status(&v), 1, "complete without the deadline");
-        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), list.to_vec());
+        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), vec![2, 6, 0, 1, 5, 4, 3], "the hole 3 last");
         // an index the request does not name: listed when reported below the count (3, a hole: the games skip it),
         // ignored past it (7)
         let mut r = Referee::new("lobby-g");
@@ -937,9 +1030,9 @@ mod tests {
 
     /// Live 2026-12-13, race 225285611 (2.0.7): 14 racers, every device listing only the first few finishers, and six
     /// seats that joined during the race reporting and then leaving. The joiners neither vote nor close the match; the
-    /// idle deadline does, 60 s after the order last moved, with the unlisted racers placed last.
+    /// race's deadline does, 60 s after the order first moved, with the unlisted racers placed last.
     #[test]
-    fn late_joiners_are_ignored_and_short_lists_end_at_the_idle_deadline() {
+    fn late_joiners_are_ignored_and_short_lists_end_at_the_race_deadline() {
         let store = Arc::new(Store::memory());
         let map: Vec<(i64, i64)> = (0..14).map(|i| (i, i + 1)).collect();   // ussids 1..=14 at index 0..=13
         for (i, u) in &map {
@@ -972,9 +1065,9 @@ mod tests {
         // a racer who leaves still retires (index 13, ussid 14)
         let v = r.retire(14, 150, 150.0);
         assert_eq!((v.len(), status(&v[0])), (1, 0));
-        // the order last moved at 102 (racer 12's list added index 8): open until 162
-        assert!(r.tick(161, 161.9).is_empty());
-        let v = r.tick(162, 162.0);
+        // the order first moved at 100: open until 160 (the race's deadline, before the idle one at 102 + 60)
+        assert!(r.tick(159, 159.9).is_empty());
+        let v = r.tick(160, 160.0);
         assert_eq!((v.len(), status(&v[0])), (1, 1));
         assert!(!r.in_event());
         let order = v[0].doc.fields.get("result").map(Value::int_list).unwrap();
@@ -993,7 +1086,9 @@ mod tests {
     /// finisher pushes the deadline back. Knockout and battle wait longer.
     #[test]
     fn the_idle_deadline_counts_from_the_last_move_of_the_order() {
-        for (mode, idle) in [("normal", IDLE_SECS_RACE), ("survival", IDLE_SECS_OTHER), ("battle", IDLE_SECS_OTHER)] {
+        // a race: 60 s after its first listed racer (600), before 630 + 60; the others: 150 s after the last move
+        for (mode, deadline) in [("normal", 600.0 + FINAL_SECS_RACE), ("survival", 630.0 + IDLE_SECS_OTHER),
+                                 ("battle", 630.0 + IDLE_SECS_OTHER)] {
             let mut r = Referee::new("lobby-i");
             let req = request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str(mode));
             let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
@@ -1004,8 +1099,8 @@ mod tests {
             r.on_write(&format!("{REPORT}{id}/User/3"), &report(&[2, 0]), &[], 630, 630.0).unwrap();
             // the same list again moves nothing
             r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[2, 0]), &[], 650, 650.0).unwrap();
-            assert!(r.tick(629, 630.0 + idle - 0.5).is_empty(), "{mode}");
-            let v = r.tick(700, 630.0 + idle);
+            assert!(r.tick(629, deadline - 0.5).is_empty(), "{mode}");
+            let v = r.tick(700, deadline);
             assert_eq!(status(&v[0]), 1, "{mode}");
             assert_eq!(v[0].doc.fields.get("result").map(Value::int_list).unwrap(), vec![2, 0, 1], "{mode}");
         }
@@ -1016,72 +1111,149 @@ mod tests {
     fn a_final_result_is_logged_with_its_counts() {
         let mut r = Referee::new("lobby-l");
         // three entries sent, one of them no member of the lobby (dropped)
-        let req = request(24, &[(0, 1), (1, 2), (2, 99)]).with("mode", Value::str("normal"));
+        let req = request(2, &[(0, 1), (1, 2), (2, 99)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[1, 0]), &[], 1, 1.0).unwrap();
         let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[1, 0]), &[], 2, 2.0).unwrap();
         assert_eq!(status(&v), 1);
         let m = r.matches.values().next().unwrap();
-        assert_eq!(m.final_line(), "referee: match k: final (normal), 2 listed, total_player_count 24, mapped 2 of 3 sent, \
+        assert_eq!(m.final_line(), "referee: match k: final (normal), 2 listed, total_player_count 2, mapped 2 of 3 sent, \
                                     2 reporter(s), 0 retired, full list");
-        // a short list ended by the idle deadline
+        // a short list ended by the race's deadline: every index below the count listed
         let mut r = Referee::new("lobby-l2");
-        let req = request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
+        let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k2", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[2]), &[], 1, 1.0).unwrap();
-        assert_eq!(r.tick(100, 100.0).len(), 1);
+        assert_eq!(r.tick(61, 61.0).len(), 1);
         let m = r.matches.values().next().unwrap();
-        assert!(m.final_line().ends_with("3 listed, total_player_count 3, mapped 3 of 3 sent, 1 reporter(s), 0 retired, deadline"),
+        assert!(m.final_line().ends_with("24 listed, total_player_count 24, mapped 3 of 3 sent, 1 reporter(s), 0 retired, deadline"),
                 "{}", m.final_line());
     }
 
-    /// Live 2026-12-15: the first request mapped only some racers. A later request's entries for the match's players
-    /// join the map (never moving a seat, never a second index, never a late joiner), and the racer is listed and rated.
+    /// Live 2026-12-15: the game's `users` and `ussid_map` come from the same table, so a short map has short users
+    /// too. A later request maps its writer (a racer of the lobby when the match opened), or another racer once two
+    /// writers agree on the pair; that racer then reports, is waited for, listed and rated. Never a late joiner, a moved
+    /// index, a second index, or one writer's word for another racer.
     #[test]
     fn a_racer_mapped_by_a_later_request_is_listed() {
         let mut r = Referee::new("lobby-m");
-        let users = Value::List(vec![Value::Int(1), Value::Int(2), Value::Int(3)]);
-        let first = request(3, &[(0, 1), (1, 2)]).with("users", users).with("mode", Value::str("normal"));
-        let members = [1, 2, 3, 9];
-        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &first, &members, 0, 0.0).unwrap().doc.name;
+        let first = request(4, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &first, &[1, 2, 3, 4], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
-        // a late joiner (9, no player of the match), a move of index 0, a second index for 2: none of them taken
-        assert!(r.on_write("docs/@@RefereeRequest/9/Request/k", &request(3, &[(3, 9)]), &members, 1, 1.0).is_none());
-        assert!(r.on_write("docs/@@RefereeRequest/2/Request/k", &request(3, &[(0, 2), (4, 2)]), &members, 1, 1.0).is_none());
-        // racer 3's own request maps it
-        assert!(r.on_write("docs/@@RefereeRequest/3/Request/k", &request(3, &[(0, 1), (1, 2), (2, 3)]), &members, 1, 1.0).is_none());
-        let m = r.matches.values().next().unwrap();
-        assert_eq!(m.seat_of.iter().map(|(&i, &u)| (i, u)).collect::<Vec<_>>(), vec![(0, 1), (1, 2), (2, 3)]);
-        // 3 is a reporter the result waits for, and listed
-        for (u, t) in [(1u32, 10.0), (2, 11.0)] {
-            let v = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[2, 0, 1]), &[], t as u64, t).unwrap();
-            assert_eq!(status(&v), 0);
+        let later = |r: &mut Referee, writer: u32, map: &[(i64, i64)], members: &[u32]| {
+            assert!(r.on_write(&format!("docs/@@RefereeRequest/{writer}/Request/k"), &request(4, map), members, 6, 6.0).is_none());
+        };
+        let now = [1, 2, 3, 4, 9];
+        later(&mut r, 9, &[(3, 9)], &now);                     // a late joiner (6 s after the start): not in the roster
+        later(&mut r, 2, &[(0, 2), (4, 2)], &now);             // a moved index, a second index
+        later(&mut r, 1, &[(3, 4)], &now);                     // one writer's word for racer 4: not yet
+        let seats = |r: &Referee| r.matches.values().next().unwrap().seat_of.iter().map(|(&i, &u)| (i, u)).collect::<Vec<_>>();
+        assert_eq!(seats(&r), vec![(0, 1), (1, 2)]);
+        later(&mut r, 3, &[(0, 1), (1, 2), (2, 3)], &now);     // racer 3's own entry
+        later(&mut r, 1, &[(3, 4)], &now);                     // the same writer again: still one word
+        assert_eq!(seats(&r), vec![(0, 1), (1, 2), (2, 3)]);
+        later(&mut r, 2, &[(3, 4)], &now);                     // a second writer: taken
+        assert_eq!(seats(&r), vec![(0, 1), (1, 2), (2, 3), (3, 4)]);
+        // 3 and 4 report and are waited for
+        for (u, t) in [(1u32, 10.0), (2, 11.0), (3, 12.0)] {
+            let v = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[2, 0, 1, 3]), &[], t as u64, t).unwrap();
+            assert_eq!(status(&v), 0, "{u}");
         }
-        let v = r.on_write(&format!("{REPORT}{id}/User/3"), &report(&[2, 0, 1]), &[], 12, 12.0).unwrap();
+        let v = r.on_write(&format!("{REPORT}{id}/User/4"), &report(&[2, 0, 1, 3]), &[], 13, 13.0).unwrap();
         assert_eq!(status(&v), 1);
-        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), vec![2, 0, 1]);
+        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), vec![2, 0, 1, 3]);
         let ratings = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
-        assert!(ratings.get("3").is_some());
+        assert!(ratings.get("3").is_some() && ratings.get("4").is_some() && ratings.get("9").is_none());
+        // a late report of the joiner: none of the match
+        assert!(r.on_write(&format!("{REPORT}{id}/User/9"), &report(&[0]), &[], 14, 14.0).is_none());
     }
 
-    /// A racer the map leaves out (a CPU, or a seat no request mapped) is listed once a report names it, ranked by the
-    /// votes like any other, without a seat (no rating). Never an index no report names, nor one past
-    /// `total_player_count` without a map entry.
+    /// A racer the map leaves out (a CPU, or a seat no request mapped) is listed where the votes put it once a report
+    /// names it, without a seat (no rating, no vote). The result waits for every index below the count until the race's
+    /// deadline, then lists the rest by index; never an unmapped index past the count.
     #[test]
     fn an_unmapped_reported_racer_is_listed() {
         let mut r = Referee::new("lobby-u2");
-        let req = request(4, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
+        let req = request(5, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[3, 0, 7, 1]), &[], 10, 10.0).unwrap();
         assert_eq!(status(&v), 0);
         let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[3, 0, 1]), &[], 11, 11.0).unwrap();
-        assert_eq!(status(&v), 1);
-        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), vec![3, 0, 1], "2 unreported, 7 past the count");
-        let ratings = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
+        assert_eq!(status(&v), 0, "3 of 5 listed");
+        // a CPU finishes later: 4 listed of 5, still open
+        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[3, 0, 1, 4]), &[], 20, 20.0).unwrap();
+        assert_eq!(status(&v), 0);
+        assert!(r.tick(69, 69.9).is_empty());
+        let v = r.tick(70, 70.0);
+        assert_eq!(v[0].doc.fields.get("result").map(Value::int_list).unwrap(), vec![3, 0, 1, 4, 2], "2 unreported: last; 7 never");
+        let ratings = v[0].doc.fields.get("ratings").and_then(Value::entries).unwrap();
         assert_eq!(ratings.0.len(), 2);
+        // every index listed: final at once
+        let mut r = Referee::new("lobby-u3");
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[3, 0, 2, 4, 1]), &[], 10, 10.0).unwrap();
+        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[3, 0, 2, 4, 1]), &[], 11, 11.0).unwrap();
+        assert_eq!(status(&v), 1);
+        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), vec![3, 0, 2, 4, 1]);
+    }
+
+    /// A public lobby's races have humans only: `total_player_count` 24 with 11 racing lists at most indices 0..11
+    /// (a game ranks an index past its own count as player 0). A room's races are filled with CPUs: 24 means 24.
+    #[test]
+    fn a_public_race_lists_its_racers_and_a_room_race_all_24() {
+        let members: Vec<u32> = (1..=11).collect();
+        let map: Vec<(i64, i64)> = (0..11).map(|i| (i, i + 1)).collect();
+        for public in [true, false] {
+            let mut r = Referee::new("lobby-p");
+            r.rated = public;
+            let req = request(24, &map[..4]).with("mode", Value::str("normal"));
+            let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &members, 0, 0.0).unwrap().doc.name;
+            let id = id.rsplit('/').next().unwrap().to_owned();
+            r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[2, 0]), &[], 1, 1.0).unwrap();
+            let v = r.tick(61, 61.0);
+            let got = v[0].doc.fields.get("result").map(Value::int_list).unwrap();
+            let n = if public { 11 } else { 24 };
+            assert_eq!(got.len(), n, "public {public}: {got:?}");
+            assert_eq!(&got[..4], &[2, 0, 1, 3]);
+            assert!(got.iter().all(|&i| i < n as i64));
+        }
+        // a room of 3 humans: every index below 24, humans and the CPUs reported in vote order, the rest by index
+        let mut r = Referee::new("room-3");
+        let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        for u in 1..=3u32 {
+            r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[5, 1, 0, 9, 2]), &[], 1, 1.0 + f64::from(u)).unwrap();
+        }
+        assert!(r.tick(60, 60.0).is_empty(), "5 of 24 listed: waits for the CPUs until the deadline");
+        let v = r.tick(62, 62.0);
+        let got = v[0].doc.fields.get("result").map(Value::int_list).unwrap();
+        let mut want = vec![5, 1, 0, 9, 2];
+        want.extend((0..24).filter(|i| ![5, 1, 0, 9, 2].contains(i)));
+        assert_eq!(got, want);
+        assert_eq!(v[0].doc.fields.get("ratings").and_then(Value::entries).unwrap().0.len(), 3);
+    }
+
+    /// A member seated at the race's start whose own request comes within seconds of the first is one of the race.
+    #[test]
+    fn a_racer_seated_at_the_start_joins_the_roster() {
+        let mut r = Referee::new("lobby-s");
+        r.rated = true;
+        let req = request(24, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        let own = request(24, &[(0, 1), (1, 2), (2, 3)]);
+        assert!(r.on_write("docs/@@RefereeRequest/3/Request/k", &own, &[1, 2, 3], 1, 1.0).is_none());
+        let m = r.matches.values().next().unwrap();
+        assert_eq!((m.racers(), m.seat_of.len()), (3, 3));
+        for u in 1..=3u32 {
+            r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[2, 1, 0]), &[], 2, 2.0).unwrap();
+        }
+        assert!(r.matches.values().next().unwrap().final_);
     }
 
     #[test]

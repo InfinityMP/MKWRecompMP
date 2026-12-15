@@ -182,7 +182,11 @@ static void update_as(uint8_t *rule, const uint64_t *rule_vt) {
     memset(&c, 0, sizeof c);
     c.x[0] = host(rule), c.x[1] = 0x1111, c.pc = rule_vt[3];
     for (int i = 0; i < g_hook_count; i++)
-        if (g_hooks[i].addr == rule_vt[3]) { g_hooks[i].fn(&c); return; }
+        if (g_hooks[i].addr == rule_vt[3]) {
+            g_hooks[i].fn(&c);
+            assert(c.x[0] == 0x7777);   // the update's return, whatever the hook called after it
+            return;
+        }
     fake_call(&c, rule_vt[3], 0);   // not hooked (host functions: a class left alone)
 }
 static void update(void) { update_as(g_rule, g_vt_race); }
@@ -211,7 +215,7 @@ static void test_read(void) {
     lay_out_rule(g_rule, 4, 0x0f, 0x04, 0x06);
     w32(g_ri + L->ri_left, 0x8), w32(g_ri + L->ri_out, 0x4), w32(g_ri + L->ri_gone, 0x10);
     set_local(1);
-    const int32_t list[] = {2, 0, 3, 9};
+    const int32_t list[] = {2, 9, 0, 3};   // 9: past the count, before player 0's own entry
     set_doc(1, list, 4);
     w32(g_g + L->g_flags, 0xffffffffu);
     g_rule[L->b18e] = 0x5a;
@@ -222,6 +226,11 @@ static void test_read(void) {
     assert(s.listed == 0x0d && s.n_listed == 4 && s.stray == 1 && s.doc == 1 && s.status == 1 && s.count == 4);
     assert(s.taken == 0 && s.ranker == 1 && s.b18e == 0x5a && s.gbits == (1u << 14 | 1u << 17 | 1u << 26));
     assert(s.t_limit == 0x1068 && s.t_count == 33 && s.ranked == 0x04 && s.present == 4 && s.has_id == 1 && s.online == 1);
+    // a stray entry after player 0's own: harmless
+    const int32_t after[] = {0, 2, 9};
+    set_doc(1, after, 3);
+    raceend_read(&A, g_rule, g_ri, g_doc, g_hdr, g_g, &s);
+    assert(s.listed == 0x05 && s.n_listed == 3 && s.stray == 0);
     // no table, no document, no game state, no ranker
     w64(g_rk + L->rk_b, 0);
     raceend_read(&A, g_rule, g_ri, NULL, NULL, NULL, &s);
@@ -238,7 +247,10 @@ static void install(void) {
     // the 1.9.0 row's offsets, fake addresses
     const struct game_addrs *row = game_addrs_for(GAME_190);
     assert(row && row->re_update && row->re_ptable && row->rel.d_list_n == 24 && row->re_timer_new == 0x1770);
-    assert(!game_addrs_for(GAME_180)->re_update && !game_addrs_for(GAME_100)->re_update);
+    const struct game_addrs *r180 = game_addrs_for(GAME_180);
+    assert(r180->re_update && r180->re_ptable && r180->re_timer_new == 0x1770 && r180->re_guard[0].at);
+    assert(!memcmp(&r180->rel, &row->rel, sizeof row->rel));   // 1.8.0: the same layout
+    assert(!game_addrs_for(GAME_100)->re_update);
     A.rel = row->rel;
     A.kl = row->kl;
     A.re_vtables[0] = host(g_vt_race), A.re_vtables[1] = host(g_vt_sub), A.re_slot = 3, A.re_update = FN_UPDATE;

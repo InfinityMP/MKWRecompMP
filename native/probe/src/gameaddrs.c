@@ -196,6 +196,62 @@ static const struct game_addrs kRows[] = {
         .tsi_slot_protect = 0, .tsi_slot_unprotect = 2,
         .tsi_protect_words = {0xd503237f, 0xf81c0ffe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f4, 0xf9400800},
         .tsi_unprotect_words = {0xd503237f, 0xa9bc67fe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f6, 0xf9400400},
+        // The race-end fallback (raceend.h), ported from 1.9.0 on 2026-12-15 (fmatch 1.9.0 -> 1.8.0, every function
+        // L1/L2-identical; each word below read with nxre in this main; not proven live yet). The race classes
+        // 0x36087c0 / 0x3608b18 (1.9.0 0x363af98 / 0x363b310) update through 0x508820 (b 0x508840 = 1.9.0 0x4f6ae0,
+        // which calls the consumer 0x240dd00 = 0x243df40 every frame) and handle events with 0x99c6d0 (slot 13), which
+        // on "finished" makes the racer eligible and arms the 70 s timer with vt+0xf8 = 0x99c6c0 (0xf6378925). The
+        // rule, result, document, player array, race info and player table are laid out as in 1.9.0; the virtual
+        // slots move by two (has-result vt+0xa8, result vt+0xb0, rank vt+0xf0).
+        .re_vtables = {M(0x36087c0), M(0x3608b18)}, .re_slot = 3, .re_update = M(0x508820),
+        .re_slots = {{13, M(0x99c6d0)}, {21, M(0x240e730)}, {22, M(0x240eed0)}, {31, M(0x99c6c0)}},
+        .re_sess = M(0x21084a0), .re_lookup = M(0x20f5c90), .re_global = M(0x37b3858), .re_ptable = M(0x37b22f8),
+        .re_timer_id = 0xf6378925, .re_timer_limit = 0x1068, .re_timer_new = 0x1770,
+        .rel = {.online = 0xb0, .gave_up = 0x168, .result = 0xb8, .has_id = 0xa0, .final_ = 0xa1, .id = 0x90,
+                .status = 0xa0, .d_list = 0xa4, .d_list_n = 24, .count = 0x18, .players = 0x20, .p_size = 8,
+                .p_done = 4, .p_eligible = 5, .ri_a = 0xd8, .ri_b = 8, .ri_c = 8, .ri_race = 4, .ri_left = 8,
+                .ri_out = 0xc, .ri_gone = 0x10, .t_limit = 0x17c, .t_count = 0x180, .t_id = 0x184,
+                .rk_a = 8, .rk_b = 0x248, .rk_c = 0x18, .b18e = 0x18e, .b178 = 0x178, .b179 = 0x179, .r38 = 0x38,
+                .r3c = 0x3c, .g_flags = 0x120, .p_present = 0x50, .g_mask = 1u << 14 | 1u << 17 | 1u << 26,
+                .pt = {0xc0, 8, 0, 8, 0}},
+        .re_guard = {
+            {M(0x508820), 0x14000008},                                 // b 0x508840
+            {M(0x508854), 0x3942c009},                                 // ldrb w9, [x0, #0xb0]: online
+            {M(0x5088d0), 0x3945a268}, {M(0x5088d4), 0x37000648},     // ldrb w8, [x19, #0x168]; tbnz: gave up
+            {M(0x5088e0), 0xf9405508}, {M(0x5088e4), 0xd63f0100},     // blr vt+0xa8: has a result
+            {M(0x5088f4), 0xf9405908}, {M(0x5088f8), 0xd63f0100},     // blr vt+0xb0: the result
+            {M(0x5088fc), 0xaa0003e1}, {M(0x508900), 0xaa1303e0}, {M(0x508904), 0x947c14ff},   // consumer(rule, result)
+            {M(0x5089a4), 0xb9417e69}, {M(0x5089a8), 0xb9418668},     // timer: limit +0x17c, id +0x184
+            {M(0x508a24), 0xb9418268}, {M(0x508a30), 0xb9417e69},     // count +0x180 vs limit
+            {M(0x240dd00), 0x39428428}, {M(0x240dd04), 0x37000068},   // ldrb w8, [x1, #0xa1]: final
+            {M(0x240dd08), 0x3945a008}, {M(0x240dd0c), 0x36000048},   // ldrb w8, [x0, #0x168]
+            {M(0x240dd44), 0x97f3e9d7}, {M(0x240dd48), 0x910242a1}, {M(0x240dd4c), 0x97f39fd1},   // lookup(sess, +0x90)
+            {M(0x240dd84), 0xb940a28a},                                // ldr w10, [x20, #0xa0]: status
+            {M(0x240dd90), 0x8b160a8a}, {M(0x240dd94), 0xb940a54a},   // list[k] at doc + 0xa4 + 4k
+            {M(0x240dd9c), 0x37f803aa},                                // list[k] < 0: none
+            {M(0x240dda0), 0xb940192b}, {M(0x240dda4), 0xf940112c},   // rule +0x18 count, +0x20 players
+            {M(0x240dda8), 0x6b0a017f}, {M(0x240ddac), 0x1a9f814a},   // players[v < count ? v : 0]
+            {M(0x240ddb0), 0x8b2a4d97},                                // players + 8 * i
+            {M(0x240ddb4), 0x394012ea}, {M(0x240ddbc), 0x394016ea},   // +4 done, +5 eligible
+            {M(0x240de10), 0x910006d6}, {M(0x240de14), 0xf10062df},   // k < 24
+            {M(0x240de1c), 0xb940a288}, {M(0x240de20), 0x7100051f},   // status == 1
+            {M(0x240de34), 0x97a5c98b}, {M(0x240de38), 0xb9400409},   // RI = 0xd80460(g); RI+4: race players
+            {M(0x240de74), 0x52800028}, {M(0x240de78), 0x390286a8},   // strb #1, [x21, #0xa1]: final
+            {M(0x240d7ec), 0x39428268}, {M(0x240d7f0), 0x7100051f},   // result +0xa0 == 1: the id is known
+            {M(0x240e730), 0x39456008},                                // ldrb w8, [x0, #0x158] (= result +0xa0)
+            {M(0x240eed0), 0x9102e000}, {M(0x240eed4), 0xd65f03c0},   // the result: rule + 0xb8
+            {M(0x21084a0), 0xb000b608}, {M(0x21084ac), 0x3100041f}, {M(0x21084d8), 0xf9400100},
+            {M(0x20f5c90), 0xb9410808}, {M(0x20f5ca8), 0xa940382d}, {M(0x20f5cd8), 0xaa1f03e0},
+            {M(0xd80460), 0xf9406c08}, {M(0xd80468), 0xf9400508}, {M(0xd8046c), 0x91002100},   // RI = [[g+0xd8]+8]+8
+            {M(0xd3d20c), 0xb00153a9}, {M(0xd3d210), 0x910be129},   // player table: 0x37b22f8
+            {M(0xd3d214), 0xf9400129}, {M(0xd3d218), 0xf9406129}, {M(0xd3d21c), 0xf9400529},   // [[[.]+0xc0]+8]
+            {M(0xd3d220), 0xf9400129}, {M(0xd3d224), 0xf9400529}, {M(0xd3d22c), 0xf9400122},   // [[[.]]+8]]
+            {M(0xd3d234), 0xb9400849}, {M(0xd3d238), 0xf940084a}, {M(0xd3d240), 0x52801b09},   // count +8, items +0x10, 0xd8
+            {M(0x99c8d8), 0x52800029}, {M(0x99c8e4), 0x39001509},     // finished: players[i].eligible = 1
+            {M(0x99c910), 0x9105f260}, {M(0x99c918), 0x52820d01}, {M(0x99c91c), 0x97ffff65},   // arm(+0x17c, 0x1068)
+            {M(0x99c6b0), 0x29007c01}, {M(0x99c6b8), 0xb9000808},     // arm: limit +0, count +4, id +8
+            {M(0x99c6c0), 0x529124a0}, {M(0x99c6c4), 0x72bec6e0},     // 0xf6378925
+        },
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
                           M(0x16aa800)},
@@ -390,7 +446,8 @@ static const struct game_addrs kRows[] = {
             {M(0x4f6b94), 0xf9406108}, {M(0x4f6b98), 0xd63f0100},     // blr vt+0xc0: the result
             {M(0x4f6b9c), 0xaa0003e1}, {M(0x4f6ba0), 0xaa1303e0}, {M(0x4f6ba4), 0x947d1ce7},   // consumer(rule, result)
             {M(0x4f6c44), 0xb9417e69}, {M(0x4f6c48), 0xb9418668},     // timer: limit +0x17c, id +0x184
-            {M(0x4f6cc4), 0xb9418268}, {M(0x4f6cd0), 0xb9417e69}, {M(0x4f6cd4), 0x6b09011f},   // count +0x180 vs limit            {M(0x243df40), 0x39428428}, {M(0x243df44), 0x37000068},   // ldrb w8, [x1, #0xa1]: final
+            {M(0x4f6cc4), 0xb9418268}, {M(0x4f6cd0), 0xb9417e69}, {M(0x4f6cd4), 0x6b09011f},   // count +0x180 vs limit
+            {M(0x243df40), 0x39428428}, {M(0x243df44), 0x37000068},   // ldrb w8, [x1, #0xa1]: final
             {M(0x243df48), 0x3945a008}, {M(0x243df4c), 0x36000048},   // ldrb w8, [x0, #0x168]
             {M(0x243df84), 0x97f3dffb}, {M(0x243df88), 0x910242a1}, {M(0x243df8c), 0x97f395e1},   // lookup(sess, +0x90)
             {M(0x243dfc4), 0xb940a28a},                                // ldr w10, [x20, #0xa0]: status

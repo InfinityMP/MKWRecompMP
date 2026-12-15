@@ -120,12 +120,17 @@ void raceend_read(const struct game_addrs *a, const uint8_t *rule, const uint8_t
     if (doc) {
         s->doc = 1;
         s->status = (uint8_t)rd32(doc + L->status);
+        int seen0 = 0;
         for (uint32_t k = 0; k < L->d_list_n; k++) {
             int32_t v = rds32(doc + L->d_list + 4 * k);
             if (v < 0) continue;
             s->n_listed++;
-            if ((uint32_t)v < s->count && v < 32) s->listed |= 1u << v;
-            else s->stray = 1;
+            if ((uint32_t)v < s->count && v < 32) {
+                s->listed |= 1u << v;
+                seen0 |= v == 0;
+            } else if (!seen0) {
+                s->stray = 1;   // before player 0's own entry: the consumer would give player 0 this entry's rank
+            }
         }
     }
     s->taken = rule[L->result + L->final_] & 1;
@@ -231,7 +236,9 @@ void raceend_after_update(Cpu *c, uint64_t rule) {
 static void hook(Cpu *c, int which) {
     uint64_t rule = c->x[0];
     guesthook_original(c, g_orig[which]);   // first: the plugin API's call_original needs c->pc as it came
+    uint64_t ret = c->x[0];                 // the update's return: the guest_calls below change x0
     raceend_after_update(c, rule);
+    c->x[0] = ret;
 }
 static void hook_0(Cpu *c) { hook(c, 0); }
 static void hook_1(Cpu *c) { hook(c, 1); }

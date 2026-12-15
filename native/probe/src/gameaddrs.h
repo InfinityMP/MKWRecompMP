@@ -166,7 +166,8 @@ struct game_addrs {
         uint16_t g_flags, p_present;        // diagnostics: g + g_flags u32 (bits g_mask); player-table entry s32 >= 0
         uint32_t g_mask;
         uint16_t pt[5];                     // player table: header = [..[[re_ptable] + pt[0]] .. + pt[4]]
-    } rel;    struct game_guard re_guard[80];
+    } rel;
+    struct game_guard re_guard[80];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions

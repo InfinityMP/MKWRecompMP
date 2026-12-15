@@ -34,8 +34,9 @@ int raceend_install(const struct game_addrs *a);
 // ---- pure logic (tests/test_raceend.c) ----------------------------------------------------------------------------
 // The race players to make eligible once the server's result is final: in the race, listed by the document (in range
 // of the player array), not ranked yet, not eligible yet, not local. `stray`: the document lists an index at or past
-// the player array's count, which the consumer ranks as player 0 (players[v < count ? v : 0]): player 0 is then left
-// alone, so it is never given that stray entry's rank.
+// the player array's count before player 0's own entry; the consumer ranks such an entry as player 0
+// (players[v < count ? v : 0]), so player 0 is then left alone and never given that entry's rank. A stray entry after
+// player 0's own one is harmless: player 0 is ranked at its own entry first, or not at all while not eligible.
 static inline uint32_t raceend_to_accept(uint32_t race, uint32_t listed, uint32_t done, uint32_t eligible,
                                          uint32_t local, int stray) {
     uint32_t m = race & listed & ~done & ~eligible & ~local;

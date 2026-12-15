@@ -516,6 +516,67 @@ fn friend_room_create_room_id_and_join() {
     assert!(!w.core.voice_friends(&host.uid, &host.uid));
 }
 
+/// A room race is filled with CPUs: the request counts every racer (`total_player_count` 24) but maps only the
+/// three members. Each game takes the result only once every racer is ranked, so the final lists all 24 indices:
+/// the reported ones in vote order (members and CPUs alike), then the rest, at the latest 60 s after the first
+/// finish. Only the members are rated.
+#[test]
+fn a_room_race_with_cpus_lists_every_racer() {
+    let w = World::new(Policy::default());
+    let mut ps: Vec<Player> = ["Ana", "Bia", "Cai"].iter().map(|n| sign_in(&w, &dev_ticket(n))).collect();
+    let player = Msg::new().bytes(1, "tenants/current/users/current");
+    let session = Msg::new().bytes(6, "1234").msg(11, &Msg::new().bytes(1, "attrs"));
+    let ticket = Msg::new().bytes(2, "tenants/current/matchmakingConfigs/Private24").msg(3, &player).msg(6, &session);
+    let reply = w.unary(ps[0].conn, &format!("{GSS}CreateGameSessionCreationTicket"), Some(&ps[0].token),
+        &Msg::new().bytes(1, "tenants/current").msg(2, &ticket).0).unwrap();
+    let ct = wire::str_field(&reply, 1).unwrap().unwrap();
+    let (_, mut rx) = w.call(ps[0].conn, &format!("{GSS}TrackGameSessionCreationTicket"), Some(&ps[0].token),
+        Some(&Msg::new().bytes(1, &ct).0), true);
+    let out = drain(&mut rx);
+    let Out::Message(created) = &out[0] else { panic!() };
+    let gs_name = wire::str_field(wire::bytes_field(created, 6).unwrap().unwrap(), 1).unwrap().unwrap();
+    let mut ussids = vec![ussid_of(&join_session(&w, &mut ps[0]))];
+    for p in ps.iter_mut().skip(1) {
+        let join = Msg::new().bytes(1, &gs_name).bytes(2, "1234").msg(3, &player).into_bytes();
+        w.unary(p.conn, &format!("{GSS}JoinGameSession"), Some(&p.token), &join).unwrap();
+        ussids.push(ussid_of(&join_session(&w, p)));
+    }
+    send_frame(&w, &mut ps[0], Msg::new().bytes(1, "userSessions/current").msg(3, &listen(5, true, "docs/@@RefereeResult")));
+    pushes(&mut ps[0]);
+    let map = ussids.iter().enumerate().fold(Fields::new(), |f, (i, u)| f.with(&i.to_string(), Value::Int(*u)));
+    let request = Fields::new()
+        .with("mode", Value::str("normal"))
+        .with("users", Value::List(ussids.iter().map(|u| Value::Int(*u)).collect()))
+        .with("ussid_map", Value::Map(map))
+        .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(24))));
+    for (p, u) in ps.iter().zip(&ussids) {
+        write(&w, p, &format!("docs/@@RefereeRequest/{u}/Request/room1"), request.clone(), None);
+    }
+    let c = changes(&pushes(&mut ps[0]));
+    assert_eq!(c.len(), 1, "one result per match");
+    let result = c[0].2.clone();
+    let uuid = result.rsplit('/').next().unwrap().to_owned();
+    // Every member lists itself, the other members and the CPUs it saw finish (7, 12, 3), in one order.
+    let order = Fields::new().with("result", Value::List([7, 1, 0, 12, 2, 3].iter().map(|i| Value::Int(*i)).collect()));
+    for (p, u) in ps.iter().zip(&ussids) {
+        write(&w, p, &format!("docs/@@RefereeReport/{uuid}/User/{u}"), order.clone(), Some(&["result"]));
+    }
+    // 6 of 24 listed: the CPUs that never finished are waited for until the race deadline, 60 s after the first finish
+    assert!(changes(&pushes(&mut ps[0])).iter().all(|c| c.3.get("status") != Some(&Value::Int(1))));
+    w.advance(59.0);
+    assert!(changes(&pushes(&mut ps[0])).iter().all(|c| c.3.get("status") != Some(&Value::Int(1))));
+    w.advance(2.0);
+    let c = changes(&pushes(&mut ps[0]));
+    let doc = &c.iter().rev().find(|c| c.2 == result).expect("the result").3;
+    assert_eq!(doc.get("status"), Some(&Value::Int(1)), "final at the race deadline");
+    let mut want = vec![7, 1, 0, 12, 2, 3];
+    want.extend((0..24).filter(|i| ![7, 1, 0, 12, 2, 3].contains(i)));
+    assert_eq!(doc.get("result").map(Value::int_list).unwrap(), want);
+    let ratings = doc.get("ratings").and_then(Value::entries).unwrap();
+    assert_eq!(ratings.0.len(), 3, "only the members: {ratings:?}");
+    assert!(ussids.iter().all(|u| ratings.get(&u.to_string()).is_some()));
+}
+
 #[test]
 fn presence_reaches_friends_and_offline_is_announced() {
     let w = World::new(Policy::default());
