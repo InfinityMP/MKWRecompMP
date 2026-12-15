@@ -74,6 +74,8 @@ gamesync_host = "gamesync.npln.nintendo.net"  # advertised; the patch redirects 
 #                              # all at once; several at once were followed by the others dropping a minute later)
 # intermission_joins = true    # newcomers come in between races (false: they wait for the next race's start, so
 #                              # nobody joins while the others finish the results; rooms always take them)
+# host_by_connection = false   # a new matchmade lobby's host is its steadiest measured connection (never relayed,
+#                              # jitter <= 30 ms, no 20 s silence) instead of its first arrival (unset = false)
 # friend_join_public = false   # friends may join a matchmade lobby between events (unverified)
 
 [privacy]
