@@ -3,9 +3,9 @@
 # decision D2). The same steps, files, manifest and exit codes as the Windows program (src/updater/updater.c, where
 # they are described): it ships in the mod's folder and runs OUTSIDE the game.
 #
-#   sh mkwmp-updater.sh --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR]
+#   sh mkwmp-updater.sh --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR] [--runtime-dir DIR]
 #                       [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]
-#   sh mkwmp-updater.sh --rollback [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--restart] [--quiet]
+#   sh mkwmp-updater.sh --rollback [--mod-dir DIR] [--game-dir DIR] [--runtime-dir DIR] [--wait-seconds N] [--restart] [--quiet]
 #
 # --live (what the mod starts, in the game and in the start screen): no waiting for the game. Linux lets a file a
 # running program holds be renamed away (the program keeps the old one until it ends), and every step of the swap is a
@@ -23,6 +23,11 @@
 # Exit: 0 updated or nothing to do, 1 bad arguments, 2 not verified, 3 the game is still running, 4 the swap failed
 # and all was put back, 5 it could not all be put back, 6 anything else.
 #
+# mkw is in the game's folder, in --runtime-dir, or beside the mkw that started this script (mkw.ini's game_dir). Every
+# swap is a rename, so an update that also replaces mkw-recomp needs mkw on the game folder's volume, else it is refused
+# before anything changes. The backup's manifest names mkw's folder ("runtime <dir>") when it is not the game's: the
+# folder --rollback, an interrupted swap and an update started by a mkw --live moved into the backup put files into.
+#
 # Needs: sha256sum, awk, find, cmp, base64, unzip or python3, openssl 3 or python3 (the signature), and curl or wget
 # unless --source is a folder.
 set -u
@@ -37,7 +42,7 @@ RELEASES="https://github.com/InfinityMP/MKWRecompMP/releases/download"
 RUNTIME_EXE=mkw
 PLATFORM=linux-x64
 
-version="" tag="" source="" mod="" game="" wait_pid="" wait_seconds=900
+version="" tag="" source="" mod="" game="" runtime="" wait_pid="" wait_seconds=900
 keep_runtime=0 restart=0 quiet=0 rollback=0 live=0
 work="" LOG="" locked=0
 
@@ -70,16 +75,16 @@ finish() {   # code [what to tell the player]
     write_result "$1" "${2:-}"
     [ "$locked" = 1 ] && rm -f "$work/lock"
     [ -n "${2:-}" ] && tell "$2"
-    if [ "$restart" = 1 ] && [ -n "$game" ] && [ -x "$game/$RUNTIME_EXE" ]; then
+    if [ "$restart" = 1 ] && [ -n "$runtime" ] && [ -x "$runtime/$RUNTIME_EXE" ]; then
         # mkw-recomp's AppImage (APPIMAGE, inherited from the game that started this script) runs a copy of mkw in
         # the game's folder, with its libraries and setup/ in a mount that went when the game closed: that copy does
         # not start by itself (seen on SteamOS: libvpx.so.6 not found). The AppImage is what starts the game there.
         if [ -n "${APPIMAGE:-}" ] && [ -f "$APPIMAGE" ] && [ -x "$APPIMAGE" ]; then
-            ( cd "$game" && unset APPDIR ARGV0 OWD && nohup "$APPIMAGE" >/dev/null 2>&1 & )
+            ( cd "$runtime" && unset APPDIR ARGV0 OWD && nohup "$APPIMAGE" >/dev/null 2>&1 & )
             log "started $APPIMAGE"
         else
-            ( cd "$game" && nohup "./$RUNTIME_EXE" >/dev/null 2>&1 & )
-            log "started $game/$RUNTIME_EXE"
+            ( cd "$runtime" && nohup "./$RUNTIME_EXE" >/dev/null 2>&1 & )
+            log "started $runtime/$RUNTIME_EXE"
         fi
     fi
     log "exit $1"
@@ -269,7 +274,7 @@ z.extractall(sys.argv[2], [n for n in z.namelist() if not (skip and n.startswith
 
 # ---- the game
 game_running() {
-    want=$(readlink -f "$game/$RUNTIME_EXE" 2>/dev/null) || return 1
+    want=$(readlink -f "$runtime/$RUNTIME_EXE" 2>/dev/null) || return 1
     for p in /proc/[0-9]*; do
         [ "${p#/proc/}" = "$$" ] && continue
         [ "$(readlink "$p/exe" 2>/dev/null)" = "$want" ] && return 0
@@ -319,8 +324,8 @@ fetch() {   # base name: into stage/
     esac
 }
 
-# ---- the plan ("<op> <root> <path>" a line: R replaced, A added, D taken away; m the mod's folder, g the game's)
-root_dir() { if [ "$1" = m ]; then printf '%s' "$mod"; else printf '%s' "$game"; fi; }
+# ---- the plan ("<op> <root> <path>" a line: R replaced, A added, D taken away; m the mod's folder, g the runtime's)
+root_dir() { if [ "$1" = m ]; then printf '%s' "$mod"; else printf '%s' "$runtime"; fi; }
 
 plan_file() {   # root path file: planned unless the install has the same bytes
     dest="$(root_dir "$1")/$2"
@@ -364,6 +369,7 @@ swap() {   # 0, or 4 after putting everything back, or 5
     mkdir -p "$work/backup" || return 4
     manifest="$work/backup/manifest.txt"
     printf 'mkwmp-update 1\nfrom %s\nto %s\n' "$1" "$version" >"$manifest" || return 4
+    if [ "$runtime" != "$game" ]; then printf 'runtime %s\n' "$runtime" >>"$manifest" || return 4; fi   # where the 'g' files are
     : >"$work/steps"
     i=0
     ok=1
@@ -410,7 +416,7 @@ main() {
             --quiet) quiet=1 ;;
             --rollback) rollback=1 ;;
             --live) live=1 ;;
-            --version | --tag | --source | --mod-dir | --game-dir | --wait-pid | --wait-seconds)
+            --version | --tag | --source | --mod-dir | --game-dir | --runtime-dir | --wait-pid | --wait-seconds)
                 [ $# -ge 2 ] || usage
                 case "$1" in
                     --version) version=$2 ;;
@@ -418,6 +424,7 @@ main() {
                     --source) source=$2 ;;
                     --mod-dir) mod=$2 ;;
                     --game-dir) game=$2 ;;
+                    --runtime-dir) runtime=$2 ;;
                     --wait-pid) wait_pid=$2 ;;
                     --wait-seconds) wait_seconds=$2 ;;
                 esac
@@ -439,9 +446,36 @@ main() {
     fi
     [ -n "$mod" ] || mod=$(cd "$(dirname "$0")" && pwd -P) || usage
     [ -n "$game" ] || game=$(cd "$mod/../.." 2>/dev/null && pwd -P) || usage
-    if [ ! -f "$game/$RUNTIME_EXE" ]; then
-        printf 'mkwmp-updater: %s is not the game'"'"'s folder (no %s)\n' "$game" "$RUNTIME_EXE" >&2
-        write_result 1 "The mod is not in the game's mods folder. Nothing was changed."
+    runtime_given=$runtime
+    if [ -z "$runtime" ]; then
+        m="$game/.mkwmp-update/backup/manifest.txt"
+        saved=""
+        [ -f "$m" ] && saved=$(sed -n 's/^runtime //p' "$m" | head -n 1)
+        [ -n "$saved" ] && [ ! -f "$saved/$RUNTIME_EXE" ] && saved=""
+        parent=$(readlink -f "/proc/$PPID/exe" 2>/dev/null) || parent=""
+        [ "${parent##*/}" = "$RUNTIME_EXE" ] || parent=""
+        if [ -f "$game/$RUNTIME_EXE" ]; then
+            runtime=$game
+        elif [ -n "$saved" ] && { [ "$rollback" = 1 ] || ! grep -qx done "$m"; }; then
+            runtime=$saved   # --rollback and an interrupted swap: the folder the backup's manifest names
+        elif [ -n "$parent" ]; then
+            # the mkw that started this script (mkw.ini's game_dir). One a --live update moved into our backup while it
+            # ran is the manifest's; one in an AppImage's mount is not mkw-recomp's folder (read-only, gone with the game)
+            case "$parent" in
+                "$game/.mkwmp-update/"*) runtime=$saved ;;
+                "${APPDIR:-/nonexistent}"/*) ;;
+                *) runtime=${parent%/*} ;;
+            esac
+        fi
+    fi
+    if [ -z "$runtime" ] || [ ! -f "$runtime/$RUNTIME_EXE" ]; then
+        if [ -n "$runtime_given" ]; then
+            printf 'mkwmp-updater: %s holds no %s\n' "$runtime" "$RUNTIME_EXE" >&2
+            write_result 1 "The game ($RUNTIME_EXE) is not in the folder --runtime-dir names. Nothing was changed."
+        else
+            printf 'mkwmp-updater: %s is not the game'"'"'s folder (no %s), and no %s started this script\n' "$game" "$RUNTIME_EXE" "$RUNTIME_EXE" >&2
+            write_result 1 "The mod is not in the game's mods folder. Nothing was changed."
+        fi
         exit 1
     fi
     work="$game/.mkwmp-update"
@@ -452,7 +486,9 @@ main() {
         exit 6
     fi
     LOG="$work/updater.log"
-    if [ "$rollback" = 1 ]; then log "mkwmp-updater: rollback, mod $mod, game $game"; else log "mkwmp-updater: to $version, mod $mod, game $game"; fi
+    split=""
+    [ "$runtime" = "$game" ] || split=", runtime $runtime"
+    if [ "$rollback" = 1 ]; then log "mkwmp-updater: rollback, mod $mod, game $game$split"; else log "mkwmp-updater: to $version, mod $mod, game $game$split"; fi
     if ! (set -C; echo $$ >"$work/lock") 2>/dev/null; then
         other=$(head -n 1 "$work/lock" 2>/dev/null | tr -cd '0-9')
         if [ -n "$other" ] && [ "$other" != "$$" ] && kill -0 "$other" 2>/dev/null; then
@@ -578,7 +614,7 @@ main() {
             log "runtime.pin names no usable mkw-recomp build for $variant"
             finish 6 "This update needs a newer mkw-recomp that has no build for this PC. Nothing was changed."
         fi
-        exe_have=$(sha256_of "$game/$RUNTIME_EXE")
+        exe_have=$(sha256_of "$runtime/$RUNTIME_EXE")
         if [ "$exe_have" = "$exe_sha" ] || { [ -n "$other_exe" ] && [ "$exe_have" = "$other_exe" ]; }; then
             log "the runtime is mkw-recomp $rt_version already"
         else
@@ -636,6 +672,13 @@ main() {
         log "nothing to do: the install has every file of $version"
         rm -rf "$work/stage" "$work/new" "$work/unz" "$work/plan"
         finish 0
+    fi
+
+    # every swap is a rename: mkw-recomp's files can be replaced only on the volume of the game's folder
+    if grep -q '^. g ' "$work/plan" && [ "$(stat -c %d "$work" 2>/dev/null)" != "$(stat -c %d "$runtime" 2>/dev/null)" ]; then
+        log "$runtime and $game are on two volumes: the runtime's files cannot be swapped"
+        rm -rf "$work/stage" "$work/new" "$work/unz" "$work/plan"
+        finish 6 "This update also replaces mkw-recomp, which is on another drive than the game's folder. Nothing was changed: update mkw-recomp from its start screen, then update the mod again."
     fi
 
     # ---- 4: never while the game runs

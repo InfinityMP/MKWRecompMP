@@ -147,14 +147,28 @@ class Tool:
     def arg(self, a):
         return a.as_posix() if self.kind == "sh" and isinstance(a, pathlib.PurePath) else str(a)
 
-    def run(self, game, *args, env=None, mod_dir=True, path=None):
+    def run(self, game, *args, env=None, mod_dir=True, path=None, parent=None):
         cmd = ([] if self.kind == "c" else [self.sh]) + [self.arg(pathlib.Path(path or self.path))]
         if mod_dir:
             cmd += ["--mod-dir", self.arg(game / "mods" / "mkwmp"), "--game-dir", self.arg(game)]
         cmd += ["--quiet"] + [self.arg(a) for a in args]
+        if parent:
+            cmd = started_by(parent, cmd)
         r = subprocess.run(cmd, env=dict(os.environ, **(env or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
         self.output = r.stdout.decode(errors="replace")
         return r.returncode
+
+
+def system_shell():
+    if WINDOWS:
+        return pathlib.Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "cmd.exe"
+    return pathlib.Path(os.path.realpath(shutil.which("sh") or "/bin/sh"))
+
+
+def started_by(parent, cmd):
+    if WINDOWS:
+        return f'"{parent}" /d /s /c "{subprocess.list2cmdline(cmd)}"'
+    return [str(parent), "-c", '"$@"; code=$?; exit $code', "mkw"] + cmd
 
 
 def expect(what, ok, tool=None, game=None):
@@ -475,6 +489,82 @@ def scenarios(tool, tmp):
            (game / mod / "mod.json").read_bytes() == mod_json("1.1.0"), tool, game)
     expect("portable: the updater that ran is in the backup", (game / ".mkwmp-update/backup/m" / own.name).read_bytes() == tool.path.read_bytes(), tool, game)
     print(f"  {tool.kind}: a portable install (folders from the updater's own place; it replaces itself)", flush=True)
+
+    def split_install():
+        root, data = fresh()
+        runtime = root / "runtime"
+        runtime.mkdir()
+        for name in (EXE, "SDL3.dll", "licenses", "setup"):
+            shutil.move(str(data / name), str(runtime / name))
+        (runtime / "mkw.ini").write_text(f'[launcher]\ngame_dir = "{data}"\n')
+        return root, data, runtime
+
+    root, data, runtime = split_install()
+    data_before, runtime_before = tree(data), tree(runtime)
+    rel = make_release(root / "release", runtime=True)
+    code = tool.run(data, "--version", "1.1.0", "--source", rel, "--runtime-dir", runtime)
+    expect(f"split: exit {code}", code == OK, tool, data)
+    data_after, runtime_after = tree(data), tree(runtime)
+    expect("split: the mod is the new version", (data / mod / "mod.json").read_bytes() == mod_json("1.1.0"), tool, data)
+    expect("split: the pinned runtime is in the runtime's folder", (runtime / EXE).read_bytes() == NEW_EXE and
+           (runtime / "SDL3.dll").read_bytes() == b"sdl NEW " * 60 and "newlib.dll" in runtime_after, tool, data)
+    changed = {k for k in set(data_before) | set(data_after) if data_before.get(k) != data_after.get(k)}
+    expect(f"split: only the mod changed in the game's folder ({sorted(changed)})", all(k.startswith(str(mod) + "/") for k in changed), tool, data)
+    for kept in ("mkw.ini", "setup/tool.txt"):
+        expect(f"split: the runtime's {kept} stays", runtime_after[kept] == runtime_before[kept], tool, data)
+    expect("split: the game code id is read from the game's folder", f"game code {GAME_ID}: accepted" in log_of(data), tool, data)
+    expect("split: the log names the runtime's folder", ", runtime " in log_of(data), tool, data)
+    manifest = data / ".mkwmp-update/backup/manifest.txt"
+    expect("split: the manifest names the runtime's folder", f"runtime {runtime}" in manifest.read_text(), tool, data)
+    # --rollback started by hand (no --runtime-dir, not by mkw): the manifest's folder
+    code = tool.run(data, "--rollback")
+    expect(f"split --rollback from the manifest: exit {code}", code == OK and tree(data) == data_before and tree(runtime) == runtime_before, tool, data)
+    # a swap cut short (the manifest without "done"): put back from the manifest's folder, then installed again
+    root, data, runtime = split_install()
+    rel = make_release(root / "release", runtime=True)
+    code = tool.run(data, "--version", "1.1.0", "--source", rel, "--runtime-dir", runtime)
+    expect(f"split, before the cut: exit {code}", code == OK, tool, data)
+    manifest = data / ".mkwmp-update/backup/manifest.txt"
+    manifest.write_text(manifest.read_text().replace("done\n", ""))
+    code = tool.run(data, "--version", "1.1.0", "--source", rel)
+    expect(f"split, a swap cut short: exit {code}", code == OK and "interrupted" in log_of(data), tool, data)
+    expect("split, a swap cut short: the runtime is the new one again", (runtime / EXE).read_bytes() == NEW_EXE, tool, data)
+    if tool.kind == "sh" and tool.sees_processes:
+        # a --live update moved the running mkw into the backup (Linux): the next update started by it takes the
+        # manifest's folder, never the backup's
+        moved = data / ".mkwmp-update/backup/g" / EXE
+        moved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(system_shell(), moved)
+        code = tool.run(data, "--version", "1.1.0", "--source", rel, "--live", parent=moved)
+        expect(f"split, started by a mkw in the backup: exit {code}", code == OK and f", runtime {runtime}" in log_of(data), tool, data)
+    root, data, runtime = split_install()
+    (data / "mkwgame.id").write_bytes(b"0123abcd0123abcd\n")
+    data_before, runtime_before = tree(data), tree(runtime)
+    rel = make_release(root / "release", runtime=True)
+    unchanged("split: a game code the new runtime does not take", 0, OTHER, root, data, data_before, "--version", "1.1.0", "--source", rel,
+              "--runtime-dir", runtime)
+    expect("split: the runtime is unchanged after the refusal", tree(runtime) == runtime_before, tool, data)
+    root, data, runtime = split_install()
+    data_before, runtime_before = tree(data), tree(runtime)
+    rel = make_release(root / "release")
+    for name, extra in (("no mkw anywhere", ()), ("--runtime-dir without mkw", ("--runtime-dir", root))):
+        code = tool.run(data, "--version", "1.1.0", "--source", rel, *extra)
+        after = {k: v for k, v in tree(data).items() if k != f"{mod}/updater-result.txt"}
+        expect(f"split, {name}: exit {code}, wanted {USAGE}", code == USAGE, tool, data)
+        expect(f"split, {name}: nothing changed", after == data_before and tree(runtime) == runtime_before, tool, data)
+    if tool.sees_processes:
+        root, data, runtime = split_install()
+        shutil.copy(system_shell(), runtime / EXE)
+        runtime_before = tree(runtime)
+        rel = make_release(root / "release")
+        code = tool.run(data, "--version", "1.1.0", "--source", rel, "--live", parent=runtime / EXE)
+        result = (data / ".mkwmp-update/result.txt").read_text() if (data / ".mkwmp-update/result.txt").exists() else ""
+        expect(f"split, started by the game: exit {code}", code == OK, tool, data)
+        expect("split, started by the game: the new mod is in place", (data / mod / "mod.json").read_bytes() == mod_json("1.1.0"), tool, data)
+        expect(f"split, started by the game: result.txt in the game's folder ({result!r})", result.startswith("code=0\nversion=1.1.0\n"), tool, data)
+        expect("split, started by the game: the runtime's folder is found and unchanged", ", runtime " in log_of(data) and
+               tree(runtime) == runtime_before and not (runtime / ".mkwmp-update").exists(), tool, data)
+    print(f"  {tool.kind}: a split install (mkw.ini's game_dir): --runtime-dir, the runtime's folder of the mkw that started it, none", flush=True)
 
 
 def main():

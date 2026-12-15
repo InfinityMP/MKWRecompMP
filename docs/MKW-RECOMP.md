@@ -107,7 +107,8 @@ together on a controller, as set in **Settings › Controls › Menu shortcut**)
 
 - **The mod** updates itself: **Mods › MKWRecompMP › Options › About** shows a new version and installs it. From
   mkw-recomp's start screen (Windows) there is nothing to close: the next **Play** runs the new version; from the game
-  it restarts the game. **Update channel** there picks **Stable** (finished versions) or **Alpha** (test versions too).
+  it restarts the game. It also works when `mkw.ini`'s `game_dir` keeps the game's folder apart from `mkw.exe`.
+  **Update channel** there picks **Stable** (finished versions) or **Alpha** (test versions too).
   New versions are also on [MKWRecompMP's releases](https://github.com/InfinityMP/MKWRecompMP/releases).
 - **mkw-recomp** offers its own updates on its start screen (**Update to vX**). The mod runs on any mkw-recomp from
   0.1.20 on, also releases newer than the last one it was checked on (its log says so); a newer game version (after
