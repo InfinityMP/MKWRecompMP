@@ -514,8 +514,29 @@ def scenarios(tool, tmp):
         expect(f"split: the runtime's {kept} stays", runtime_after[kept] == runtime_before[kept], tool, data)
     expect("split: the game code id is read from the game's folder", f"game code {GAME_ID}: accepted" in log_of(data), tool, data)
     expect("split: the log names the runtime's folder", ", runtime " in log_of(data), tool, data)
-    code = tool.run(data, "--rollback", "--runtime-dir", runtime)
-    expect(f"split --rollback: exit {code}", code == OK and tree(data) == data_before and tree(runtime) == runtime_before, tool, data)
+    manifest = data / ".mkwmp-update/backup/manifest.txt"
+    expect("split: the manifest names the runtime's folder", f"runtime {runtime}" in manifest.read_text(), tool, data)
+    # --rollback started by hand (no --runtime-dir, not by mkw): the manifest's folder
+    code = tool.run(data, "--rollback")
+    expect(f"split --rollback from the manifest: exit {code}", code == OK and tree(data) == data_before and tree(runtime) == runtime_before, tool, data)
+    # a swap cut short (the manifest without "done"): put back from the manifest's folder, then installed again
+    root, data, runtime = split_install()
+    rel = make_release(root / "release", runtime=True)
+    code = tool.run(data, "--version", "1.1.0", "--source", rel, "--runtime-dir", runtime)
+    expect(f"split, before the cut: exit {code}", code == OK, tool, data)
+    manifest = data / ".mkwmp-update/backup/manifest.txt"
+    manifest.write_text(manifest.read_text().replace("done\n", ""))
+    code = tool.run(data, "--version", "1.1.0", "--source", rel)
+    expect(f"split, a swap cut short: exit {code}", code == OK and "interrupted" in log_of(data), tool, data)
+    expect("split, a swap cut short: the runtime is the new one again", (runtime / EXE).read_bytes() == NEW_EXE, tool, data)
+    if tool.kind == "sh" and tool.sees_processes:
+        # a --live update moved the running mkw into the backup (Linux): the next update started by it takes the
+        # manifest's folder, never the backup's
+        moved = data / ".mkwmp-update/backup/g" / EXE
+        moved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(system_shell(), moved)
+        code = tool.run(data, "--version", "1.1.0", "--source", rel, "--live", parent=moved)
+        expect(f"split, started by a mkw in the backup: exit {code}", code == OK and f", runtime {runtime}" in log_of(data), tool, data)
     root, data, runtime = split_install()
     (data / "mkwgame.id").write_bytes(b"0123abcd0123abcd\n")
     data_before, runtime_before = tree(data), tree(runtime)

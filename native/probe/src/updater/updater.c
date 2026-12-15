@@ -11,7 +11,10 @@
 //
 // The mod's folder is this program's own unless --mod-dir says so; the game's folder is two above it (<game>/mods/
 // <mod>); mkw(.exe) is there, in --runtime-dir, or beside the mkw(.exe) that started this program (mkw.ini's game_dir).
-// What this program writes besides the install's own files is in <game>/.mkwmp-update/ (one volume: every swap is a rename).
+// What this program writes besides the install's own files is in <game>/.mkwmp-update/. Every swap is a rename, so an
+// update that also replaces mkw-recomp needs mkw(.exe) on the game folder's volume: elsewhere it is refused before
+// anything changes. The backup's manifest names mkw(.exe)'s folder ("runtime <dir>") when it is not the game's, so
+// --rollback and an interrupted swap put its files back without being started by the game.
 //
 // What it does, in this order, and what it never does:
 //   1. gets SHA256SUMS, SHA256SUMS.sig and mkwmp-mod-<version>.zip of the release (from GitHub, or from a folder
@@ -248,6 +251,10 @@ static int x_parent_exe(char *out) {
     CloseHandle(h);
     return ok;
 }
+static int x_same_volume(const char *a, const char *b) {
+    wchar_t wa[PATH_CAP], wb[PATH_CAP], va[PATH_CAP], vb[PATH_CAP];
+    return GetVolumePathNameW(wide(a, wa), va, PATH_CAP) && GetVolumePathNameW(wide(b, wb), vb, PATH_CAP) && !_wcsicmp(va, vb);
+}
 static void x_sleep(int ms) { Sleep((DWORD)ms); }
 static int x_spawn(const char *exe, const char *cwd) {
     wchar_t we[PATH_CAP], wd[PATH_CAP], line[PATH_CAP + 4];
@@ -454,6 +461,10 @@ static int x_parent_exe(char *out) {
     if (n <= 0) return 0;
     out[n] = 0;
     return 1;
+}
+static int x_same_volume(const char *a, const char *b) {
+    struct stat sa, sb;
+    return !stat(a, &sa) && !stat(b, &sb) && sa.st_dev == sb.st_dev;
 }
 static void x_sleep(int ms) { usleep((useconds_t)ms * 1000); }
 static int x_spawn(const char *exe, const char *cwd) {
@@ -714,6 +725,10 @@ static int step_add(char op, char root, const char *rel) {
     g_steps[g_nsteps++] = (Step){op, root, copy};
     return 1;
 }
+static void free_steps(void) {
+    for (int i = 0; i < g_nsteps; i++) free(g_steps[i].rel);
+    g_nsteps = 0;
+}
 
 static int step_paths(const Step *s, char *dest, char *fresh, char *backup) {
     Path sub;
@@ -766,7 +781,7 @@ static int manifest_path(char *out) { return join(out, C.work, "backup/manifest.
 
 // The steps of a manifest into the plan. 1 when it ends with "done" (a finished update's backup), 0 when the swap
 // it describes was cut short, -1 when there is none.
-static int manifest_load(void) {
+static int manifest_read(char *saved_runtime) {
     Path path;
     size_t n = 0;
     manifest_path(path);
@@ -779,6 +794,7 @@ static int manifest_load(void) {
         size_t len = strlen(line);
         if (len && line[len - 1] == '\r') line[--len] = 0;
         if (!strcmp(line, "done")) done = 1;
+        else if (!strncmp(line, "runtime ", 8) && saved_runtime) snprintf(saved_runtime, PATH_CAP, "%s", line + 8);
         else if (len > 4 && strchr("RAD", line[0]) && line[1] == ' ' && (line[2] == 'm' || line[2] == 'g') && line[3] == ' ' &&
                  upd_zip_name_ok(line + 4))
             step_add(line[0], line[2], line + 4);
@@ -786,6 +802,7 @@ static int manifest_load(void) {
     free(text);
     return done;
 }
+static int manifest_load(void) { return manifest_read(NULL); }
 
 static void manifest_retire(const char *suffix) {
     Path path, to;
@@ -804,6 +821,7 @@ static int swap(const char *from_version) {
     FILE *m = x_fopen(path, "wb");
     if (!m) return logf_("cannot write %s", path), EXIT_ROLLED_BACK;
     fprintf(m, "mkwmp-update 1\nfrom %s\nto %s\n", from_version, C.version);
+    if (strcmp(C.runtime, C.game)) fprintf(m, "runtime %s\n", C.runtime);   // where the 'g' files are (mkw.ini's game_dir)
     long fail_at = -1;
 #ifdef UPDATER_TEST_KEY
     if (getenv("MKWMP_UPDATER_FAIL_AT")) fail_at = strtol(getenv("MKWMP_UPDATER_FAIL_AT"), NULL, 10);   // tests: the disk "fails" at a step
@@ -958,8 +976,7 @@ static int run(void) {
         logf_("the previous version is back (%d files)", g_nsteps);
         return finish(EXIT_OK, NULL);
     }
-    for (int i = 0; i < g_nsteps; i++) free(g_steps[i].rel);
-    g_nsteps = 0;
+    free_steps();
 
     // ---- 1 and 2: the release's files, verified
     x_rmtree(stage), x_rmtree(fresh);
@@ -1174,6 +1191,15 @@ static int run(void) {
         return finish(EXIT_OK, NULL);
     }
 
+    // every swap is a rename: mkw-recomp's files can be replaced only on the volume of the game's folder
+    for (int i = 0; i < g_nsteps; i++) {
+        if (g_steps[i].root != 'g' || x_same_volume(C.work, C.runtime)) continue;
+        logf_("%s and %s are on two volumes: the runtime's files cannot be swapped", C.runtime, C.game);
+        x_rmtree(stage), x_rmtree(fresh);
+        return finish(EXIT_OTHER, "This update also replaces mkw-recomp, which is on another drive than the game's folder. "
+                                  "Nothing was changed: update mkw-recomp from its start screen, then update the mod again.");
+    }
+
     // ---- 4: never while the game runs; with --live, the mod's own files alone at once (the next start loads them)
     int live = C.live;
     for (int i = 0; i < g_nsteps && live; i++) live = g_steps[i].root == 'm';
@@ -1234,17 +1260,35 @@ static int has_runtime(const char *dir) {
     return join(exe, dir, RUNTIME_EXE) && x_kind(exe) == 1;
 }
 
-static int find_runtime(void) {
-    if (C.runtime[0]) return has_runtime(C.runtime);
-    if (has_runtime(C.game)) return snprintf(C.runtime, PATH_CAP, "%s", C.game), 1;
+// mkw(.exe) of the program that started this one, unless it runs from an AppImage's mount (read-only, gone with the
+// game: the AppImage itself is mkw-recomp there).
+static int parent_runtime(char *dir) {
     Path parent;
     if (!x_parent_exe(parent)) return 0;
     char *base = strrchr(parent, '/'), *back = strrchr(parent, '\\');
     if (back > base) base = back;
     if (!base || !wild(RUNTIME_EXE, base + 1)) return 0;
     *base = 0;
-    snprintf(C.runtime, PATH_CAP, "%s", parent);
-    return has_runtime(C.runtime);
+    const char *appdir = getenv("APPDIR");
+    size_t n = appdir ? strlen(appdir) : 0;
+    if (n && !strncmp(parent, appdir, n) && (parent[n] == '/' || !parent[n])) return 0;
+    snprintf(dir, PATH_CAP, "%s", parent);
+    return has_runtime(dir);
+}
+
+// Where mkw(.exe) is: --runtime-dir; the game's folder; for --rollback and an interrupted swap the folder the backup's
+// manifest names; the folder of the mkw(.exe) that started this program.
+static int find_runtime(void) {
+    if (C.runtime[0]) return has_runtime(C.runtime);
+    if (has_runtime(C.game)) return snprintf(C.runtime, PATH_CAP, "%s", C.game), 1;
+    Path saved = "";
+    if (join(C.work, C.game, WORK_DIR)) {
+        int done = manifest_read(saved);
+        free_steps();
+        if ((C.rollback || done == 0) && saved[0] && has_runtime(saved)) return snprintf(C.runtime, PATH_CAP, "%s", saved), 1;
+    }
+    C.work[0] = 0;
+    return parent_runtime(C.runtime);
 }
 
 static int usage(void) {

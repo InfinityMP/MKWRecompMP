@@ -23,6 +23,11 @@
 # Exit: 0 updated or nothing to do, 1 bad arguments, 2 not verified, 3 the game is still running, 4 the swap failed
 # and all was put back, 5 it could not all be put back, 6 anything else.
 #
+# mkw is in the game's folder, in --runtime-dir, or beside the mkw that started this script (mkw.ini's game_dir). Every
+# swap is a rename, so an update that also replaces mkw-recomp needs mkw on the game folder's volume, else it is refused
+# before anything changes. The backup's manifest names mkw's folder ("runtime <dir>") when it is not the game's: the
+# folder --rollback, an interrupted swap and an update started by a mkw --live moved into the backup put files into.
+#
 # Needs: sha256sum, awk, find, cmp, base64, unzip or python3, openssl 3 or python3 (the signature), and curl or wget
 # unless --source is a folder.
 set -u
@@ -364,6 +369,7 @@ swap() {   # 0, or 4 after putting everything back, or 5
     mkdir -p "$work/backup" || return 4
     manifest="$work/backup/manifest.txt"
     printf 'mkwmp-update 1\nfrom %s\nto %s\n' "$1" "$version" >"$manifest" || return 4
+    if [ "$runtime" != "$game" ]; then printf 'runtime %s\n' "$runtime" >>"$manifest" || return 4; fi   # where the 'g' files are
     : >"$work/steps"
     i=0
     ok=1
@@ -442,11 +448,24 @@ main() {
     [ -n "$game" ] || game=$(cd "$mod/../.." 2>/dev/null && pwd -P) || usage
     runtime_given=$runtime
     if [ -z "$runtime" ]; then
+        m="$game/.mkwmp-update/backup/manifest.txt"
+        saved=""
+        [ -f "$m" ] && saved=$(sed -n 's/^runtime //p' "$m" | head -n 1)
+        [ -n "$saved" ] && [ ! -f "$saved/$RUNTIME_EXE" ] && saved=""
+        parent=$(readlink -f "/proc/$PPID/exe" 2>/dev/null) || parent=""
+        [ "${parent##*/}" = "$RUNTIME_EXE" ] || parent=""
         if [ -f "$game/$RUNTIME_EXE" ]; then
             runtime=$game
-        else
-            parent=$(readlink -f "/proc/$PPID/exe" 2>/dev/null) || parent=""
-            [ "${parent##*/}" = "$RUNTIME_EXE" ] && runtime=${parent%/*}
+        elif [ -n "$saved" ] && { [ "$rollback" = 1 ] || ! grep -qx done "$m"; }; then
+            runtime=$saved   # --rollback and an interrupted swap: the folder the backup's manifest names
+        elif [ -n "$parent" ]; then
+            # the mkw that started this script (mkw.ini's game_dir). One a --live update moved into our backup while it
+            # ran is the manifest's; one in an AppImage's mount is not mkw-recomp's folder (read-only, gone with the game)
+            case "$parent" in
+                "$game/.mkwmp-update/"*) runtime=$saved ;;
+                "${APPDIR:-/nonexistent}"/*) ;;
+                *) runtime=${parent%/*} ;;
+            esac
         fi
     fi
     if [ -z "$runtime" ] || [ ! -f "$runtime/$RUNTIME_EXE" ]; then
@@ -653,6 +672,13 @@ main() {
         log "nothing to do: the install has every file of $version"
         rm -rf "$work/stage" "$work/new" "$work/unz" "$work/plan"
         finish 0
+    fi
+
+    # every swap is a rename: mkw-recomp's files can be replaced only on the volume of the game's folder
+    if grep -q '^. g ' "$work/plan" && [ "$(stat -c %d "$work" 2>/dev/null)" != "$(stat -c %d "$runtime" 2>/dev/null)" ]; then
+        log "$runtime and $game are on two volumes: the runtime's files cannot be swapped"
+        rm -rf "$work/stage" "$work/new" "$work/unz" "$work/plan"
+        finish 6 "This update also replaces mkw-recomp, which is on another drive than the game's folder. Nothing was changed: update mkw-recomp from its start screen, then update the mod again."
     fi
 
     # ---- 4: never while the game runs
