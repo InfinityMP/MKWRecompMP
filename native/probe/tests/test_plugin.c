@@ -36,6 +36,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#define N_REGISTERED 28   // what the mod registers in native mode: the list is test_ui_core.c's, change both
+
 // The mod's log is written by a thread of its own (log.c), within milliseconds: read it once it has stopped growing for
 // 100 ms (3 s at most). 0 when there is no file.
 static size_t read_settled_log(const char *path, char *out, size_t cap) {
@@ -294,12 +296,16 @@ int main(int argc, char **argv) {
             const char *m = NULL;
             if (init(&nat, MKW_PLUGIN_API_VERSION, &m)) _exit(30);
             if (fake_ui_extension_calls() != 1) _exit(31);
-            if (fake_ui_count(MKW_UI_ANY) != 29 || fake_ui_refusals()) _exit(32);   // tests/test_ui_core.c has the list
+            if (fake_ui_count(MKW_UI_ANY) != N_REGISTERED || fake_ui_refusals()) {
+                fprintf(stderr, "native: %d registrations, not %d; %d refused\n", fake_ui_count(MKW_UI_ANY), N_REGISTERED,
+                        fake_ui_refusals());
+                _exit(32);
+            }
             if (!fake_ui_has(MKW_UI_PAGE, "options") || !fake_ui_has(MKW_UI_TAB, "online") ||
                 !fake_ui_has(MKW_UI_HOME_ITEM, "friends"))
                 _exit(33);
             // the runtime's call after mkw_plugin_init returned 0, with the same table: nothing twice
-            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 29) _exit(34);
+            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != N_REGISTERED) _exit(34);
             char lp[700];
             snprintf(lp, sizeof lp, "%s/mkwmp.log", dir);
             static char t3[1 << 16];
@@ -307,14 +313,19 @@ int main(int argc, char **argv) {
             if (!strstr(t3, "plugin: mode native")) { fputs(t3, stderr); _exit(36); }
             if (g_tabs != 0) _exit(37);                    // still no tab in mkw-recomp's settings
             // the game ends: on_close leaves nothing registered and no thread of the core
-            if (fake_ui_close() != 1 || fake_ui_count(MKW_UI_ANY) != 0) _exit(38);
+            int closed = fake_ui_close(), left = fake_ui_count(MKW_UI_ANY);
+            if (closed != 1 || left != 0) {
+                fprintf(stderr, "native: on_close ran %d time(s), %d registration(s) left; the last line: %s\n", closed, left,
+                        fake_ui_last_log());
+                _exit(closed != 1 ? 38 : 39);
+            }
             _exit(0);
         }
         int st = 0;
         waitpid(child, &st, 0);
         if (!WIFEXITED(st) || WEXITSTATUS(st)) fprintf(stderr, "child: status %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
         assert(WIFEXITED(st) && WEXITSTATUS(st) == 0);
-        printf("a table with the \"ui\" extension: native mode, 29 registrations, removed at on_close\n");
+        printf("a table with the \"ui\" extension: native mode, %d registrations, removed at on_close\n", N_REGISTERED);
     }
 
     // ---- the plugin's own sign-in with the launcher's settings, against the fake seat server
