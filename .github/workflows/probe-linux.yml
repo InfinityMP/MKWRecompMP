@@ -6,7 +6,7 @@ name: probe-linux
 
 on:
   push:
-    branches: [probe-plat, voice-linux, probe-plugin, plugin-v1, plugin-seat, plugin-camera]
+    branches: [main, probe-plat, voice-linux, probe-plugin, plugin-v1, plugin-seat, plugin-camera]
     paths: ["native/probe/**", "native/voice/**", "native/camera/**", "npln", ".github/workflows/probe-linux.yml"]
   pull_request:
     paths: ["native/probe/**", "native/voice/**", "native/camera/**", "npln", ".github/workflows/probe-linux.yml"]
