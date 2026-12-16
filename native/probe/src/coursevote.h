@@ -1,21 +1,23 @@
-// The course vote of online races (games 1.9.0 and 1.8.0; read in both builds' disassembly 2026-12-15, not proven live
-// yet).
+// The course vote of online races (games 1.9.0 and 1.8.0; read in both builds' disassembly 2026-12-15/16, not proven
+// live yet).
 //
-// The four courses offered are never one of the last COURSEVOTE_KEEP raced.
-// Online, the mesh host's game draws the options in one call (the enter 0x1d25850 of the node
-// AIGlobalSeqSendVoteElection, through the generator 0x2467280) and sends them to everyone. (2.0.13 hooked the other
-// caller, AIGlobalSeqVoteCourse, which draws only when the game is not in a session: no effect online.) It leaves out
-// (0x2468990) what its lists of recent races name: the last 24 raced courses (g + 0x1f8), and every neighbour on the map
-// of the last 7 destinations (g + 0x1e8). With the roads between the courses (202) that leaves plenty. With Classic VS,
-// always on online, every race is on one of the 30 courses themselves: 0 to 3 are left for 4 options, a slot that gets
-// none keeps what it held, and a lobby races the same few courses over and over.
+// Online, the mesh host's game draws the four options in one call (the enter 0x1d25850 of the node
+// AIGlobalSeqSendVoteElection, through the generator 0x2467280) and sends them to everyone. (The other caller,
+// AIGlobalSeqVoteCourse, draws only when the game is not in a session.) It leaves out (0x2468990) what its lists of
+// recent races name: the last 24 raced courses (g + 0x1f8), and every neighbour on the map of the last 7 destinations
+// (g + 0x1e8). With the roads between the courses (202) that leaves plenty. With Classic VS (on online from 2.0.8 to
+// 2.0.14) every race is on one of the 30 courses themselves: after some eight races 0 to 4 are left for 4 options, a slot
+// that gets none keeps what it held, and a lobby races the same few over and over. So Classic VS is off online since
+// 2.0.15 (hacks.h), and a normal draw is the game's alone.
 //
-// So during that call, and only then, the lists are cut: the raced courses to the newest KEEP, the destinations to the
-// newest one (the game takes it as where the lobby is now; its neighbours are never left out). Only a list's head and
-// count change, never a course in it, and they are put back after it, for the game's other readers. Emptying the lists
-// instead would be worse: the game prefers courses at a certain distance from the current one and would go back and
-// forth between a few (simulated with its own rule). KEEP must leave the generator enough: it skips up to 5 courses per
-// option at random, so fewer than 9 can leave a slot empty. Only when the last race was on a course itself, not a road.
+// What 2.0.13 and 2.0.14 did about it, for who tries again with Classic VS on: during the call, cut the raced list to the
+// newest 16 and the destinations to the newest one (where the lobby is now). 2.0.13 did it in VoteCourse (no effect
+// online), 2.0.14 only when the newest entries of both lists were equal, which never is: the raced list holds courses
+// (Race_AirshipFortress_A_00), the other the areas they are in (AirshipFortress_00, 0xca4e20). Emptying the lists is
+// worse (the game prefers courses at a certain distance and goes back and forth between a few), and at least 9 courses
+// must be left: the game skips up to 5 per option at random.
+// The cut is now only for a draw that left an option empty (below). Only a list's head and count change, never a course
+// in it, and they are put back after it, for the game's other readers.
 //
 // The vote never stands still without options (the frozen track vote of 2026-12-15: "I cannot choose", "racing in the
 // void"). A guest waits in AIGlobalSeqVoteCourse's update until it has all four options (0x246a0b0), without end. The
@@ -42,7 +44,6 @@
 #include <stdint.h>
 
 enum {
-    COURSEVOTE_KEEP = 16,
     COURSEVOTE_GRACE_MS = 3000,    // a host without options waits this long for its own draw or a late message
     COURSEVOTE_DREW_MS = 60000,    // a draw this recent is this vote's
 };

@@ -99,6 +99,7 @@ static void test_lists(void) {
 
 // ---- the fake nodes
 enum { FN_DRAW = 0x1000, FN_VOTE = 0x2000, FN_HOST = 0x3000, FN_CONN = 0x4000, FN_OTHER = 0x5000, COURSES = 30 };
+enum { AREA = 1000 };   // the list of destinations holds areas, never the id of a course (0xca4e20, 0x6d5230)
 static struct game_addrs A;
 static uint64_t g_vt[32], g_vt2[32], g_vtv[32], g_vtv2[32], g_global;
 static _Alignas(16) uint8_t g_node[0x100], g_gen[0x40], g_vote[0x100], g_got[4][12], g_g[0x300], g_opt[4][12];
@@ -116,7 +117,7 @@ static void game_draw(Cpu *c) {
     int n = g_saw_raced = list_get(&g_raced, v), m = 0;
     for (int i = 0; i < n; i++) out[m++] = v[i];
     n = g_saw_dests = list_get(&g_dests, v);
-    for (int i = 0; i < n - 1; i++) out[m++] = v[i] - 1, out[m++] = v[i] + 1;
+    for (int i = 0; i < n - 1; i++) assert(v[i] > AREA), out[m++] = v[i] - AREA - 1, out[m++] = v[i] - AREA + 1;
     for (uint32_t id = 1, k = 0; id <= (uint32_t)g_courses && k < 4; id++) {
         int left_out = 0;
         for (int i = 0; i < m; i++) left_out |= out[i] == id;
@@ -233,11 +234,16 @@ static void install(void) {
 }
 
 // 24 races on courses 1..24 (the newest 24), the last 7 destinations among them
+static void dests_of(const uint32_t *raced) {   // the areas of 7 races
+    uint32_t v[7];
+    for (int i = 0; i < 7; i++) v[i] = AREA + raced[i];
+    list_set(&g_dests, 7, 3, v, 7);
+}
 static void lay_out(void) {
     uint32_t v[24];
     for (int i = 0; i < 24; i++) v[i] = 1u + (uint32_t)i;
     list_set(&g_raced, 24, 9, v, 24);
-    list_set(&g_dests, 7, 3, v + 17, 7);
+    dests_of(v + 17);
 }
 
 static void test_draw(void) {
@@ -246,34 +252,19 @@ static void test_draw(void) {
     draw(g_vt);   // offline: the game's own lists
     assert(g_saw_raced == 24 && g_saw_dests == 7 && !memcmp(&r, &g_raced, sizeof r));
     probe_set_online();
-    draw(g_vt);   // the last 16 left out and one place; the lists are back after it
-    assert(g_saw_raced == 16 && g_saw_dests == 1);
-    for (int i = 0; i < 4; i++) assert(option(i) == i + 1);   // the oldest ones are back in the draw
-    assert(!memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
-    assert(logged("course vote: this game is the host: options 00000001 00000002 00000003 00000004 after 00000018 "
-                  "(recent courses left out, 24 races listed)"));
-    draw(g_vt2);   // another node class with the same function
+    draw(g_vt);   // a normal draw online: the game's own rule too
     assert(g_saw_raced == 24 && g_saw_dests == 7);
-    g_raced.items[(9 + 23) % 24] = 777;   // the last race was on a road (its id is not its destination's)
-    draw(g_vt);
+    for (int i = 0; i < 4; i++) assert(option(i) == 25 + i);
+    assert(!memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
+    assert(logged("course vote: this game is the host: options 00000019 0000001a 0000001b 0000001c after 00000018 "
+                  "(24 races listed)"));
+    draw(g_vt2);   // another node class with the same function
     assert(g_saw_raced == 24 && g_saw_dests == 7);
     list_set(&g_raced, 24, 0, NULL, 0), list_set(&g_dests, 7, 0, NULL, 0);
     draw(g_vt);
     assert(g_saw_raced == 0 && g_saw_dests == 0);
     lay_out(), g_is_host = 0, draw(g_vt), g_is_host = 1;   // a guest draws nothing
     for (int i = 0; i < 4; i++) assert(!option(i));
-    // 200 races, won by any option: no course comes back within 16 races, four options always
-    uint32_t hist[400];
-    int n = 0;
-    list_set(&g_raced, 24, 0, NULL, 0), list_set(&g_dests, 7, 0, NULL, 0);
-    for (int race = 0; race < 200; race++) {
-        uint32_t id = race ? (uint32_t)option((race * 7) % 4) : 12;
-        for (int k = 1; k <= 16 && k <= n; k++) assert(hist[n - k] != id);
-        hist[n++] = id;
-        game_push(&g_raced, id), game_push(&g_dests, id);
-        draw(g_vt);
-        for (int i = 0; i < 4; i++) assert(option(i));
-    }
 }
 
 // ---- empty options
@@ -284,18 +275,18 @@ static void new_vote(int is_host) {
 static void enter_send(void) { run(g_node, g_vt, A.cv_slot, 0x7777); }   // without clearing what the slots hold
 
 static void test_first_draw(void) {
-    // 18 courses in the game, 16 left out: two are left for a host that never drew: drawn again with eight left out
+    // 18 courses in the game, all of them raced: none is left for a host that never drew: drawn again with eight left out
     uint32_t v[24];
     for (int i = 0; i < 24; i++) v[i] = 1u + (uint32_t)(i % 18);
     List r, d;
-    list_set(&g_raced, 24, 5, v, 24), list_set(&g_dests, 7, 2, v + 17, 7), r = g_raced, d = g_dests;
+    list_set(&g_raced, 24, 5, v, 24), dests_of(v + 17), r = g_raced, d = g_dests;
     g_courses = 18, new_vote(1), memset(g_opt, 0, sizeof g_opt);
     enter_send();
     assert(g_sent == 2 && option(0) && option(1) && option(2) && option(3));
     assert(g_saw_raced == 8 && g_saw_dests == 1 && !memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
     assert(logged("the draw left an option empty (") && logged("drawn again, all four are there"));
-    // also when the last race was on a road (the game's own rule first)
-    g_raced.items[(5 + 23) % 24] = 777, g_dests = d;
+    // also when the last race was on a road
+    g_raced.items[(5 + 23) % 24] = 777;
     memset(g_opt, 0, sizeof g_opt), g_sent = 0, enter_send();
     assert(g_sent == 2 && option(3));
     // three courses in all: it gives up after two more draws, the lists as they were
@@ -344,8 +335,8 @@ static void test_new_host(void) {
     assert(g_sent == 1 && g_vote[A.vc_made] == 1 && got_all());
     for (int i = 0; i < 4; i++)
         assert(r32(g_got[i] + 4) == option(i) && r32(g_got[i]) == 7 && r32(g_got[i] + 8) == 99);   // 8 bytes of the 12
-    assert(g_saw_raced == 16 && g_saw_dests == 1);   // the recent courses are left out here too
-    assert(logged("became the host of a vote without options for 3 s: drew and sent 00000001"));
+    assert(g_saw_raced == 24 && g_saw_dests == 7);   // by the game's own rule
+    assert(logged("became the host of a vote without options for 3 s: drew and sent 00000019"));
     vote_frame();
     assert(g_sent == 1);   // once
     // the host just before its first frame in the vote (its enter ran as a guest's): held for a moment, then the same.
@@ -372,7 +363,7 @@ static void test_new_host(void) {
     // few courses left: more draws, as above
     uint32_t v[24];
     for (int i = 0; i < 24; i++) v[i] = 1u + (uint32_t)(i % 18);
-    list_set(&g_raced, 24, 5, v, 24), list_set(&g_dests, 7, 2, v + 17, 7);
+    list_set(&g_raced, 24, 5, v, 24), dests_of(v + 17);
     new_vote(0), g_courses = 18, memset(g_opt, 0, sizeof g_opt), enter_send(), g_is_host = 1, held_frame();
     for (int i = 0; i < 3; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4), held_frame();
     plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 100), vote_frame();
@@ -396,7 +387,6 @@ int main(int argc, char **argv) {
     log_init();
     install();
     test_draw();
-    plat_sleep_ms(1200);   // 200 votes in a moment filled the log's ring: let it empty
     test_first_draw();
     test_new_host();
     printf("course vote (%s): the lists, the guards, the draw, the empty options, the new host and their log passed\n", argv[1]);

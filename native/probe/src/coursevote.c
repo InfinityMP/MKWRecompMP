@@ -115,7 +115,7 @@ static struct { uint64_t node, ms; int drew; } g_send;
 static struct { uint64_t node, since, last; } g_wait;
 static int g_again;   // inside a draw of ours: the hook only passes it on
 
-// Run the node's enter with the host's lists cut to `keep` races and the current place. first: it is the game's own
+// Run the node's enter with the host's lists cut to `keep` races and the current place (0: as they are). first: it is the game's own
 // call (the original, with the registers as they came); else a call of ours.
 static void draw(Cpu *c, const struct game_addrs *a, uint64_t node, int keep, int first) {
     uint64_t g = rd64(at(a->re_global));
@@ -149,11 +149,10 @@ static void hook_draw(Cpu *c) {
     if (!g) { guesthook_original(c, g_orig_draw); return; }
     g_send.node = node, g_send.ms = plat_ms(), g_send.drew = 0;
     g_wait.node = 0;   // a new vote
-    uint32_t last = coursevote_newest(at(rd64(at(g + a->cv_raced))));
-    int32_t n_raced = last ? rds32(at(rd64(at(g + a->cv_raced))) + L_COUNT) : 0;
-    // a race on a course itself is the same id in both lists, a race on a road to it is not
-    int cut = last && last == coursevote_newest(at(rd64(at(g + a->cv_dests))));
-    draw(c, a, node, cut ? COURSEVOTE_KEEP : 0, 1);   // the game's own call first (the plugin API needs c->pc as it came)
+    const uint8_t *raced = at(rd64(at(g + a->cv_raced)));
+    uint32_t last = coursevote_newest(raced);
+    int32_t n_raced = last ? rds32(raced + L_COUNT) : 0;
+    draw(c, a, node, 0, 1);   // by the game's own rule: the game's own call first (the plugin API needs c->pc as it came)
     uint64_t ret = c->x[0], gen = rd64(at(node + a->cv_gen));
     if (gen && online_host(c, a)) {
         g_send.drew = 1;
@@ -166,8 +165,8 @@ static void hook_draw(Cpu *c) {
             say("the draw left an option empty (%08x %08x %08x %08x): drawn again, %s", was[0], was[1], was[2], was[3],
                 full ? "all four are there" : "still not all four");
         }
-        say("this game is the host: options %08x %08x %08x %08x after %08x (%s, %d races listed)", opt[0], opt[1],
-            opt[2], opt[3], last, cut ? "recent courses left out" : "the game's own rule", n_raced);
+        say("this game is the host: options %08x %08x %08x %08x after %08x (%d races listed)", opt[0], opt[1],
+            opt[2], opt[3], last, n_raced);
     }
     c->x[0] = ret;
 }
@@ -193,7 +192,7 @@ static int before_vote(Cpu *c, const struct game_addrs *a, uint64_t node, uint64
         say("this game is the host of a vote without options for %u s, and has no node to draw with", waited);
         return PASS;
     }
-    static const int keep[] = {COURSEVOTE_KEEP, 8, 1};
+    static const int keep[] = {0, 8, 1};
     int full = draw_full(c, a, send, keep, 3, opt);
     g_send.drew = 1, g_send.ms = now;
     uint64_t gen = rd64(at(send + a->cv_gen));
@@ -247,7 +246,7 @@ int coursevote_install(const struct game_addrs *a) {
         return 0;
     }
     int vote = guesthook_vtable(a->vc_vtable, a->vc_slot, hook_vote, &g_orig_vote);
-    mkwmp_log("course vote: on: online, as the host, the options leave out the last %d raced courses and are never empty; "
-              "a new host sends options when there are none (%s)", COURSEVOTE_KEEP, vote ? "on" : "off");
+    mkwmp_log("course vote: on: online, as the host, the options are never empty; "
+              "a new host sends options when there are none (%s)", vote ? "on" : "off");
     return 1;
 }
