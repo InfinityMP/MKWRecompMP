@@ -2,7 +2,7 @@
 
 **Playing online**
 
-- **Classic VS is now off online.** Lobbies race the roads between courses again, which move everyone around the map and bring new courses into the vote. With Classic VS on, lobbies ended up repeating the same few courses. The mod turns it off when you go online, and off again if you switch it on while online. It stays off afterwards; you can switch it back on in mkw-recomp's Settings › Hacks when you play offline. This is a first step while we work on a better way to offer Classic VS online.
+- **Classic VS and Classic Grand Prix are now off online.** Lobbies race the roads between courses again, which move everyone around the map and bring new courses into the vote. With Classic VS on, lobbies ended up repeating the same few courses. The mod turns both off when you go online, and off again if you switch one on while online. They stay off afterwards; you can switch them back on in mkw-recomp's Settings › Hacks when you play offline. This is a first step while we work on a better way to offer Classic VS online.
 - **Course votes that freeze.** When the host left at the wrong moment, the next host had no courses to offer, nobody could choose, and the lobby stood still. The new host's game now draws four courses and sends them to everyone (games 1.8.0 and 1.9.0). The new host needs this version for it to work. We could not reproduce the freeze ourselves: if a vote still freezes, please send us the host's `mkwmp.log`.
 - **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
 

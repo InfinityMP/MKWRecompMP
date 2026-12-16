@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
 // No online play with mkw-recomp's cheating hacks (the user's rule, 2026-11-28). Only what can be used to cheat counts:
 // Turbo, Freeze keys, a fixed seed ("Same randomness every time"), an input script, a logic rate other than 60. Unlock
-// everything, Skip movies, Straight to stay allowed. Online, Classic GP is turned on and Classic VS off (below).
+// everything, Skip movies, Straight to stay allowed. Classic GP / VS are turned off online (below).
 //
 // Every runtime: the settings are read with the runtime's cfg_get (g_rt) when the player goes online, then about once a
 // second while online. Plugin API 6 also has hacks_lock: locked while online, the runtime neutralises the live hacks
@@ -67,14 +67,14 @@ unsigned hacks_watch(void);
 // The player left online (or was made to): the runtime's hacks are unlocked.
 void hacks_offline(void);
 
-// ---- Classic Grand Prix (MKW_CLASSIC_GP) on and Classic VS (MKW_CLASSIC_VS) off for everyone online. They change which
+// ---- Classic Grand Prix and Classic VS (MKW_CLASSIC_GP, MKW_CLASSIC_VS): off for everyone online. They change which
 // course a race after the first is on (the course itself, not the road to it): two players who differ would load
-// different races. Classic VS was on from 2.0.8 to 2.0.14 (the user's rule, 2026-12-14). It is off since 2.0.15 (the
+// different races. Both were forced on from 2.0.8 to 2.0.14 (the user's rule, 2026-12-14) and are off since 2.0.15 (the
 // user's decision, 2026-12-16): the roads take the lobby around the map; without them the game's rule against recent
 // courses leaves too few of its 30 courses, and lobbies repeat the same ones (coursevote.h).
-// Allowed going online (hacks_going_online 0), and in hacks_watch, a switch that is not so is changed in Settings > Hacks
-// with MkwPluginApi.settings_set (it stays so afterwards; the runtime applies it live to later races). One try per
-// switch for each time online it is seen wrong (a runtime without the row, or an environment that pins it, is not asked
+// Allowed going online (hacks_going_online 0), and in hacks_watch, a switch that is on is turned off in Settings > Hacks
+// with MkwPluginApi.settings_set (it stays off afterwards; the runtime applies it live to later races). One try per
+// switch for each time online it is seen on (a runtime without the row, or an environment that pins it, is not asked
 // every second); logged once per try.
 enum { HACKS_TAB = 6 };   // settings_tabs' order: the Hacks tab
 #define HACKS_CLASSIC_GP MKWMP_CFG("CLASSIC_GP")

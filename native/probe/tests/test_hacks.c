@@ -193,28 +193,24 @@ int main(void) {
     CHECK(hacks_preview() == 0);
     hacks_set_native(0, NULL);
 
-    // ---- Classic Grand Prix on and Classic VS off: when going online, again when switched while online, once per try
+    // ---- Classic Grand Prix and VS: turned off when going online, again when switched on while online, once per try
     hacks_set_runtime(NULL, fake_toast);
-    set("MKW_CLASSIC_GP", "0"), set("MKW_CLASSIC_VS", "1");   // as 2.0.8 to 2.0.14 left VS
+    set("MKW_CLASSIC_GP", "1"), set("MKW_CLASSIC_VS", "on");   // as 2.0.8 to 2.0.14 left them
     CHECK(hacks_going_online() == 0);   // no settings_set: nothing asked, nothing refused
     hacks_set_classic(fake_set, fake_apply);
     g_sets = 0, g_applies = 0;
-    CHECK(hacks_going_online() == 0 && g_sets == 2 && g_applies == 1 && g_set_tab == HACKS_TAB);
-    CHECK(!strcmp(g_set_id, "MKW_CLASSIC_VS") && !strcmp(g_set_value, "0"));
+    CHECK(hacks_going_online() == 0 && g_sets == 2 && g_applies == 1 && g_set_tab == HACKS_TAB && !strcmp(g_set_value, "0"));
     CHECK(strstr(g_line, "hacks: MKW_CLASSIC_VS on: turned off for online play") == g_line);
     CHECK(hacks_watch() == 0 && g_sets == 2 && g_applies == 1);   // not off yet (the frame has not come): not asked again
-    set("MKW_CLASSIC_GP", "1"), set("MKW_CLASSIC_VS", "0");
-    CHECK(hacks_watch() == 0 && g_sets == 2);
-    set("MKW_CLASSIC_VS", "");   // never set: off
+    set("MKW_CLASSIC_GP", "0"), set("MKW_CLASSIC_VS", "");   // off, and never set
     CHECK(hacks_watch() == 0 && hacks_going_online() == 0 && g_sets == 2);
-    set("MKW_CLASSIC_VS", "on");   // the player switched it on while online
-    CHECK(hacks_watch() == 0 && g_sets == 3 && g_applies == 2 && !strcmp(g_set_id, "MKW_CLASSIC_VS") && !strcmp(g_set_value, "0"));
+    set("MKW_CLASSIC_GP", "1");   // the player switched it on while online
+    CHECK(hacks_watch() == 0 && g_sets == 3 && g_applies == 2 && !strcmp(g_set_id, "MKW_CLASSIC_GP") && !strcmp(g_set_value, "0"));
     CHECK(hacks_watch() == 0 && g_sets == 3);
     CHECK(hacks_going_online() == 0 && g_sets == 4);   // a new going online tries again
     g_set_result = -1;   // the runtime refuses (no such row): logged, not applied
-    set("MKW_CLASSIC_GP", "off"), set("MKW_CLASSIC_VS", "0");
+    set("MKW_CLASSIC_GP", "0"), set("MKW_CLASSIC_VS", "1");
     CHECK(hacks_going_online() == 0 && g_sets == 5 && g_applies == 3 && strstr(g_line, "(refused by the runtime)"));
-    CHECK(!strcmp(g_set_id, "MKW_CLASSIC_GP") && !strcmp(g_set_value, "1"));
     set("MKW_TURBO", "4");   // refused online: nothing is changed
     CHECK(hacks_going_online() == HACK_TURBO && g_sets == 5);
     hacks_set_classic(NULL, NULL);

@@ -169,10 +169,10 @@ void hacks_offline(void) {
     g_locked = 0;
 }
 
-// ---- Classic Grand Prix on and Classic VS off for everyone online
+// ---- Classic Grand Prix and Classic VS: off for everyone online
 static int (*g_set)(int, const char *, const char *);
 static void (*g_apply)(void);
-static volatile unsigned g_classic_tried;   // the switches changed since they were last seen right
+static volatile unsigned g_classic_tried;   // the switches turned off since they were last seen off
 
 void hacks_set_classic(int (*set)(int, const char *, const char *), void (*apply)(void)) {
     g_set = set;
@@ -180,23 +180,22 @@ void hacks_set_classic(int (*set)(int, const char *, const char *), void (*apply
     g_classic_tried = 0;
 }
 
-// The switches it asked the runtime to change (bit 1 Grand Prix, 2 VS)
+// The switches it asked the runtime to turn off (bit 1 Grand Prix, 2 VS)
 static unsigned classic_enforce(int fresh) {
-    static const struct { const char *key; int on; } want[2] = {{HACKS_CLASSIC_GP, 1}, {HACKS_CLASSIC_VS, 0}};
+    static const char *const keys[2] = {HACKS_CLASSIC_GP, HACKS_CLASSIC_VS};
     if (!g_set || !g_rt.cfg_get) return 0;
     if (fresh) g_classic_tried = 0;   // each going online tries again
     unsigned changed = 0;
     for (unsigned i = 0; i < 2; ++i) {
         const unsigned bit = 1u << i;
-        if (hacks_cfg_bool(g_rt.cfg_get(want[i].key)) == want[i].on) {
+        if (!hacks_cfg_bool(g_rt.cfg_get(keys[i]))) {
             g_classic_tried &= ~bit;
             continue;
         }
         if (g_classic_tried & bit) continue;
         g_classic_tried |= bit;
-        const int r = g_set(HACKS_TAB, want[i].key, want[i].on ? "1" : "0");
-        mkwmp_log("hacks: %s %s: turned %s for online play%s", want[i].key, want[i].on ? "off" : "on", want[i].on ? "on" : "off",
-                  r ? " (refused by the runtime)" : "");
+        const int r = g_set(HACKS_TAB, keys[i], "0");
+        mkwmp_log("hacks: %s on: turned off for online play%s", keys[i], r ? " (refused by the runtime)" : "");
         if (!r) changed |= bit;
     }
     if (changed && g_apply) g_apply();
@@ -219,7 +218,7 @@ unsigned hacks_going_online(void) {
 unsigned hacks_watch(void) {
     const unsigned mask = decide_now();
     if (!mask) {
-        classic_enforce(0);   // the player switched one while online
+        classic_enforce(0);   // the player switched one on while online
         return 0;
     }
     hacks_offline();
