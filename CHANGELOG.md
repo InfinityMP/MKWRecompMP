@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.17 — 2026-12-18
+
+- **Server (npln 13b7890)**: `[identity] also_issuer` lists more names the Identity Provider may sign tokens under, so a seat takes tokens issued as https://id.infinitymp.dev while `[identity] url` stays https://id.anarqz.dev (the first step of moving the provider to id.infinitymp.dev). Nothing changes until it is set.
+- **Mod**: unchanged from 2.0.16. The mod has no built-in Identity Provider: it uses the one the server names, and keeps accounts saved under https://id.anarqz.dev when that becomes https://id.infinitymp.dev (npln a566c7b, since 2.0.16).
+
 ## 2.0.16 — 2026-12-17
 
 - **The official server is https://mkwrecompmp.infinitymp.dev** (Infinity moves to infinitymp.dev). A `server` setting, or a saved account's, that names one of its old addresses (http://216.238.102.237:7000, https://mkwrecompmp.anarqz.dev, the retired https://mkw.anarqz.dev) is moved to it once, at start; the gamertags and PINs kept for the official server stay under the same key, so nobody is signed out. The old addresses keep working for older versions: the seat takes identity tokens for all of them (`[identity] also_accept`). `NPLN_RETIRED_SERVER` is a list now, separated by ',', the oldest first (npln).

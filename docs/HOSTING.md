@@ -339,6 +339,7 @@ By default your server keeps its own accounts: players register a gamertag and a
 
       [identity]
       url = "https://id.anarqz.dev"            # the provider's public address, without a path
+      also_issuer = ["https://id.infinitymp.dev"]  # its new address: Infinity's provider is moving there (2.0.17 or newer)
       # internal_url = "http://127.0.0.1:7999" # only if the provider runs on this same machine
 
 **The endpoint is required**, listed or not: the provider signs each player's sign-in for that address alone, so it must be exactly the one players use (`http` or `https`, host, and port if there is one). The server refuses to start without it. In sections 1 and 2 it is `http://<public IP>:7000` unless `MKWMP_DOMAIN` (section 1) or `MKWMP_ENDPOINT` (`--endpoint`) says otherwise. If `server.toml` already has an `[announce]` section, keep it and only check its `endpoint`. Being listed still depends on `beholder_url`.
