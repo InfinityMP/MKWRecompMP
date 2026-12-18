@@ -8,7 +8,7 @@
 
 **License**
 
-- **MKWRecompMP is now under the GNU AGPL, version 3 or later.** It is built on NobodyPlaysLonelyNow, which moved to the AGPL. Options › About now says so and links to both projects' source code. Nothing changes in how you play.
+- **The license changed to the GNU AGPL, version 3 or later.**
 
 ---
 **MKWRecompMP 2.0.15**: no more being stuck on the same 3 tracks online, and a fix for votes that freeze.
