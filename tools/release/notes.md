@@ -1,7 +1,7 @@
 **MKWRecompMP 2.0.17**: a server update for Infinity's move to infinitymp.dev.
 
 - **Nothing changes for players.** The mod is the same as in 2.0.16. Update to keep playing online.
-- **Hosting a server with Infinity accounts? Update it.** Infinity's account service is moving to id.infinitymp.dev. In `server.toml`, under `[identity]`, add `also_issuer = ["https://id.infinitymp.dev"]` so your server keeps letting players in after the move. Servers with their own accounts have nothing to do.
+- **Hosting a server?** Update it. Servers on Infinity accounts keep working through the account service's move to id.infinitymp.dev, with nothing to set up.
 
 ---
 **MKWRecompMP 2.0.16**: the official server has a new address, infinitymp.dev.
