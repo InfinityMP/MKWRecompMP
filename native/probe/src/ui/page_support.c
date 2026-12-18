@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Support: see page_support.h. The settings and mkw.ini are read and written on the core's worker; the
 // report's zip is made on a thread of its own (it reads and compresses some megabytes). A build only shows what they
 // left.

@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game overlay's model: the answers of the MKWMP launcher's GET /local/v1/toasts and GET /local/v1/overlay/view
 // (docs/contracts/LAUNCHER_API.md, "In-game toasts (v1)" and "In-game overlay (v1)"), read into what the mod draws.
 // Ported from Infinity's overlay (overlay/src/v4/toast_model.h, overlay_model.h): the JSON reader as it is, the view in

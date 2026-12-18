@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // "No answer to the network check": see natwatch.h.
 #include "natwatch.h"
 

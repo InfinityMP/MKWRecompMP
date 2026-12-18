@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The account's lines for the pages that speak of it: see account_text.h. They were Options > Profile's, which
 // Options > Account (page_account.c) replaced; the keys keep their "profile." names so the catalogs keep their texts.
 //

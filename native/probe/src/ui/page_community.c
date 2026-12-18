@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "community": see page_community.h. The setting and the pictures are read on the core's worker (a file and
 // a decode are no work for the UI thread); the build and the canvas only use what that left.
 #include "page_community.h"

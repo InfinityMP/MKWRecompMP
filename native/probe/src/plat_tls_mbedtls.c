@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // plat_tls.h over mbedTLS 3.6 (build_builtin.py fetches it; configuration: mkwmp_mbedtls_config.h), for the PS5 build on
 // the PS5, where no TLS library of the system can be loaded.
 //

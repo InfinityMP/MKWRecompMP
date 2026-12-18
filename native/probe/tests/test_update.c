@@ -227,13 +227,21 @@ int main(int argc, char **argv) {
                            "button upd.install \"" START_INSTALL "\" primary\nsection \"What is new\"\n")));
     assert(registered("home update card \"MKWRecompMP update\" \"Version 1.1.0 is out. Open Mods > MKWRecompMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
-    assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
+    assert(has("section \"License\"\ntext normal \"Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later)") &&
+           has("It comes with no warranty. Source code: https://github.com/InfinityMP/MKWRecompMP\"\n") &&
            has("text normal \"Created by Alexandre (anarqz) and contributors.\"\n") &&
+           // NobodyPlaysLonelyNow's attribution line and license, as they are (npln/ADDITIONAL-TERMS.md)
+           has("text normal \"Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow\"\n"
+               "text dim \"GNU AGPL-3.0-or-later + ADDITIONAL-TERMS.md\"\n"
+               "row_action about.npln \"NobodyPlaysLonelyNow\" \"github.com/InfinityMP/NobodyPlaysLonelyNow\"\n") &&
            has("section \"Links\"\nrow_action about.github \"MKWRecompMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n") &&
            has("text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"));
     fake_ui_press("about.github");
     page();
     assert(!strcmp(fake_ui_opened_url(), "https://github.com/InfinityMP/MKWRecompMP"));
+    fake_ui_press("about.npln");
+    page();
+    assert(!strcmp(fake_ui_opened_url(), "https://github.com/InfinityMP/NobodyPlaysLonelyNow"));
     assert(fake_ui_close() == 1);
     // the answer is kept: the next start, and the game, ask nothing
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");

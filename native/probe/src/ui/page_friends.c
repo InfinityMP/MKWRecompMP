@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Friends, its home items, Options > Notifications and the friend toasts: see page_friends.h.
 //
 // mkw_ui.h version 1 as vendored: a list item has one named icon and no state tone (gap G2: "user", the state as

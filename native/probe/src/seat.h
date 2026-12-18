@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Seat client: the probe asks mkwmp-launcher's local seat API for a seat when the game first asks
 // for the network (Online Play). Contract (docs/contracts/SEAT_API.md, local API):
 //   POST http://<launcher>/local/v1/seat, Authorization: Bearer <launcher_token>, no body

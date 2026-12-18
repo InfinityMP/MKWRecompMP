@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // "Your PC can't keep up" (pace.h): a thread of its own reads the runtime's game clock once a second while the game is
 // online, and when a race runs slower than real time for long enough it says so with the runtime's toast and a line in
 // mkwmp.log (the speed, for a report). Nothing runs offline: started at the first Online Play.

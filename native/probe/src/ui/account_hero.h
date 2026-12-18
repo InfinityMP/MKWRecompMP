@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The Account page's hero (npln inf_ui.h's InfHero) in the runtime's builder: one compact banner, a single row of the
 // runtime's own (avatar, gamertag, status, a detail at the right) in a dark column over the Infinity art, with a
 // glowing ring in the state's colour and sparks round the avatar (popping in when it appears), and a thin line in that

@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: proximity voice's spatial processing (NR-7; docs/launcher/PROXIMITY_VOICE.md §3, owner decisions of
 // 2026-10-31). Header-only and free of Windows, so the private tests check it sample by sample. The mixer
 // (voice_audio.cpp) owns one SeatProcessor and one Track per relay voice seat and one Scene (the listener).

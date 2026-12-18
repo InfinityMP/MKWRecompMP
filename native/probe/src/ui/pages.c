@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // What the mod registers with the runtime (ui.h's helpers over mkw_ui.h), in both hosts:
 //   - the page "options": the runtime opens it from Mods > MKWMP > Options. [sidebar | content], one entry per
 //     subject;

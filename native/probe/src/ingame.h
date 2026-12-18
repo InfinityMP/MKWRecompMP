@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game overlay: the MKWMP launcher's toasts and its overlay page drawn by the mod inside the game's own frames
 // (docs/contracts/LAUNCHER_API.md, "In-game toasts (v1)" and "In-game overlay (v1)"; ported from Infinity's v4
 // overlay). The game draws, the launcher decides: the mod asks the launcher's local API what to show (long polls on

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 /* mkwmp-camera.dll (Linux: libmkwmp-camera.so): the player's webcam for the GameChat camera of MKW 1.8.0
  * (the probe's camera.c shows it above the kart). The probe loads the library from the mod's folder the first time the
  * camera is turned on or its settings are shown, so a broken camera driver cannot stop the game from starting, and

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The console-style overlay (launcher/docs/OVERLAY.md): in the game, the shortcut the player chose in the launcher (by
 // default the Guide button, Select+Start or Select held for a second) or Shift+Tab bring the MKWMP launcher over the
 // game instead of mkw-recomp's menu, with the picture the game was showing; the launcher gives the game back

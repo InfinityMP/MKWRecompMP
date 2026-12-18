@@ -1,7 +1,6 @@
 {
   "about.available": {"key": "update.available", "args": ["version"]},
   "about.github": "settings.support.repo",
-  "about.gpl": "settings.about.gpl",
   "about.links": "settings.about.links",
   "about.not_affiliated": "settings.about.not_affiliated",
   "about.title": "settings.about",

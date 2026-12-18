@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // plat.h's last section for the PS5 build (build_builtin.py). As plat_secret_posix.c, except:
 //   - random bytes from the kernel's generator (kern.arandom; plat_random says why not arc4random_buf);
 //   - a secret is a plain file without the owner and mode check: the console has one user, and the title's data folder

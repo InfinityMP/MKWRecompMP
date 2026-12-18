@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "camera-test" (Options > Voice & Camera > Test camera): the chosen camera's live picture through a canvas
 // (triangles with a texture the page updates from camlib.c's newest frame). Only the player sees it: nothing is sent
 // anywhere. Work package M7 of docs/native-ui/PHASE3-MOD-ONLINE.md.

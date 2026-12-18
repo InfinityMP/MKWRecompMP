@@ -1,11 +1,22 @@
 # NOTICE
 
-mkwmp is free software under the **GNU General Public License, version 3 or later** (`LICENSE`),
-the same as ForzaInfinity, whose voice chat it reuses. Copyright (C) 2026 Alexandre and
-contributors.
+mkwmp (MKWRecompMP) is free software under the **GNU Affero General Public License, version 3 or later**
+(`LICENSE`, SPDX `AGPL-3.0-or-later`), from 2.0.16 on. Copyright (C) 2026 Alexandre (anarqz) and contributors.
+Releases up to 2.0.15 were under the GNU General Public License, version 3 or later, and keep it. Its contributors
+agreed to the move to the AGPL.
 
 Every release zip ships this file and `LICENSE` next to the binaries, and the server image has them in
-`/usr/share/doc/mkwmp/`.
+`/usr/share/doc/mkwmp/`. The source of every release is at https://github.com/InfinityMP/MKWRecompMP.
+
+## NobodyPlaysLonelyNow
+
+Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow
+
+The mod core (`npln/mod-core`, compiled into `mkwmp.dll` / `mkwmp.so` and the PS5 build) and the server (`npln/rust`,
+linked into the `server` binary) come from NobodyPlaysLonelyNow, a git submodule (`npln/`), under the GNU AGPL,
+version 3 or later, with the additional terms in `npln/ADDITIONAL-TERMS.md`: the attribution line above, shown on the
+mod's About page (Options › About) with the license and where the source is, and the mod core's permission to link a
+game program (its section 3). The server prints the line at start and with `--version`.
 
 ## Code from ForzaInfinity
 
@@ -44,8 +55,11 @@ On the PS5 the MKWRecompMP mod runs inside MKWMP-PS5, a native PS5 port of the g
 PortWorld-PS5 by elmonomalvad0 (github.com/elmonomalvad0/PortWorld-PS5), released under the GNU General Public
 License, version 3 or later. MKWMP-PS5 carries this repository as a git submodule and links the mod into its own title
 as a built-in plugin, from `native/probe/builtin-plugin.json` (written by `native/probe/build_builtin.py`). This
-repository contains no PortWorld code, and the mod's releases do not ship it. A title built from both is a combined
-work under the GPL, version 3 or later: whoever distributes it must offer the complete corresponding source of both.
+repository contains no PortWorld code, and the mod's releases do not ship it. A title built from both combines
+PortWorld's code (GPL, version 3 or later) with the mod (AGPL, version 3 or later, and the mod core's additional
+terms); GPLv3 and AGPLv3 section 13 allow it, and each part keeps its own license. Whoever distributes such a title
+must offer the complete corresponding source of both, and the title shows the mod's About page with the attribution
+line, the license and the source link.
 MKWRecompMP is not affiliated with or endorsed by PortWorld's author or by the game's publisher.
 
 The PS5 build reads the console's random numbers (`kern.arandom`) and looks names up through the console's own

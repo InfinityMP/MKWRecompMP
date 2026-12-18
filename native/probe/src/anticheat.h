@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Cheat checks of an online race, the rules (research ANTICHEAT-ITEMS-SPEED-1.8.0.md §5, game 1.8.0): every race
 // player's item uses and kart positions in, flags out. Pure logic, no game and no OS (tests/test_anticheat.c);
 // achook.c owns the hooks, the reads of guest memory, who a race player is, and the sending.

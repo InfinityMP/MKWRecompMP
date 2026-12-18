@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 /* mkwmp-voice.dll (Linux: libmkwmp-voice.so): lobby voice chat inside the game process (docs/contracts/VOICE_API.md).
  * The probe loads it when the game goes online and drives it through this C ABI; the library owns the audio engine
  * (ForzaInfinity's: WASAPI on Windows, PulseAudio on Linux, AEC3 echo cancellation, AGC, RNNoise, Opus; plus

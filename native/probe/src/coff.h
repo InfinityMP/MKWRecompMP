@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Resolve mkw.exe runtime functions by name from its COFF symbol table.
 #ifndef MKWMP_COFF_H
 #define MKWMP_COFF_H

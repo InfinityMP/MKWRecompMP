@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The game's online calls (gRPC over HTTP/2), read from the plaintext its embedded OpenSSL writes and reads.
 //
 // The game's own traffic to an NPLN server is TLS, so the network trace never names a call. The mod hands every

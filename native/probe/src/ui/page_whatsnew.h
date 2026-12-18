@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > What's New (the old launcher's What's New page): MKWMP's changelog, newest first, one card per release.
 // The card is the release's version and date (and "This version" on the one that runs) over its highlights: the bold
 // lead of each item ("No more freezes online."). Pressed, it opens the page "whatsnew-notes" with that release's whole

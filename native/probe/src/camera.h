@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The GameChat camera of MKW 1.8.0 and 1.9.0, fed by MKWMP: the player's webcam, or a
 // test pattern, shown above the kart, and the other players' pictures above theirs. Plugin backend only, 1.8.0 and 1.9.0 only,
 // and only on a runtime with plugin API 3 (native_image_create / native_image_touch): anything less and nothing is

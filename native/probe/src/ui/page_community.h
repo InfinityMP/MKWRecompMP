@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "community": the invitation to the official Discord server, a drawer with a banner (the mod's
 // assets/community-bg.jpg with assets/community-logo.png over it, drawn in a canvas), the message, Join and Not now.
 // Shown by itself once per player: the first time they go online through the game's Online Play after the mod was

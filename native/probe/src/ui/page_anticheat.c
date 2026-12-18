@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Anti-cheat: see page_anticheat.h. The setting is read and written on the core's worker (the settings are
 // the host's); the build shows what it last read.
 #include "page_anticheat.h"

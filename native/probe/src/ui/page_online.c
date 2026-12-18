@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "online" (the overlay's tab): see page_online.h. A build copies the core's snapshot, the other network's
 // view and this file's own seat state, and formats text. Nothing is asked of a server here.
 #include "page_online.h"

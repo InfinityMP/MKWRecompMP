@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Name-based UUIDs (RFC 4122 version 5, SHA-1). The lobby derives a player's user id from the
 // launcher name this way (rust/lobby/src/users.rs); the probe has to arrive at the same bytes.
 #ifndef MKWMP_UUID5_H

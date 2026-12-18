@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // plat.h for the PS5 build (build_builtin.py): the mod built into the title, on the payload SDK's FreeBSD libc.
 // As plat_posix.c, except where the console differs:
 //   - no /proc: the "executable's folder" is the folder the title keeps its data in (the mod's home is <that>/mods/mkwmp,

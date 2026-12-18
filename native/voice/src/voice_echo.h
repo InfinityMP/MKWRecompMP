@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: voice chat's acoustic echo canceller (release 2.0.0; VOICE_CHAT.md §3.2). WebRTC's AEC3 with its
 // 100 Hz high-pass, from the standalone WebRTC AudioProcessing module (BSD-3-Clause, see NOTICE), always on. The far
 // end is what the speakers play: a WASAPI loopback of the output the voice plays to (the game and the voice mix), or,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The controller under Wine / Proton: XInput asked from the mod (winepad.h says why and when).
 #include "winepad.h"
 

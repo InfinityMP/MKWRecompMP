@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Previous races: who is in the online lobby, by the id the server gave them, next to the name their game shows
 // (docs/contracts/LAUNCHER_API.md "Previous races: POST /local/v1/roster"; research LOBBY-ROSTER-1.8.0.md).
 //

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Transport to mkwmp-launcher's local API (docs/contracts/LAUNCHER_API.md): one HTTP/1.1
 // request per call over loopback, `Authorization: Bearer <launcher_token>` from mkwmp.toml.
 // seat.c (POST /local/v1/seat) and friends.c (GET /local/v1/friends) are built on it.

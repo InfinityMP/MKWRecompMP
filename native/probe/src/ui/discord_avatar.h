@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Friends' Discord avatars on Infinity (SeatApiFriend.avatar_url: a 64-pixel PNG on Discord's CDN), as textures for
 // ui_person_item. Loaded live from Discord the first time a build shows one, on the core's worker, one picture per job:
 // no Infinity token goes with it, a redirect is never followed, only a PNG of at most 256 pixels a side is kept. Held

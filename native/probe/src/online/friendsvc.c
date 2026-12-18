@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Friends on an MKWMP server: see friendsvc.h. g_life orders start and stop (held over the join, never taken by the
 // service's thread or a job); g_lock guards the view, the account in use and its token (held for copies only, never
 // over a request or a seam's call).

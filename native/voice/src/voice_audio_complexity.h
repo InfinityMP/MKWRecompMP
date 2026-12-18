@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: the voice decoder's adaptive complexity (OD-154, VC-3, Windows/Deck parity). One rule on every
 // platform, with no platform input at all: every decoder starts at 7 (NoLACE). The playback thread reports, for each
 // 20 ms mix frame with decoding in it, the decode cost per 20 ms of audio times the talkers (PLC included; a packet

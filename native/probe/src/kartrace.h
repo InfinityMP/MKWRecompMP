@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // MKWMP_TRACE_KART on 1.8.0: per-kart race progress and the anti-stall watchdog's inputs (research
 // GAME-1.8.0-PROTOCOL.md §10). Pure logic: decoding a kart controller from guest memory through a readability cache,
 // the watchdog's rules as the game evaluates them, change detection, the log line. npln.c owns the hooks and the log.

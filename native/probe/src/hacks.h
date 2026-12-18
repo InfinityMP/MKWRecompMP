@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // No online play with mkw-recomp's cheating hacks (the user's rule, 2026-11-28). Only what can be used to cheat counts:
 // Turbo, Freeze keys, a fixed seed ("Same randomness every time"), an input script, a logic rate other than 60. Unlock
 // everything, Skip movies, Straight to stay allowed. Classic GP / VS are turned off online (below).

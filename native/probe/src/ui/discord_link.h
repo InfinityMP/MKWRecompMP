@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // DISCORD_REQUIRED: an Identity Provider with [discord] required plays only gamertags tied to a Discord account, which
 // the player does in the Infinity Discord server's #my-account channel. The texts that say so: the page "discord-link"
 // (page_community.c) and one line for a toast or a page's error line (the account's lines, Online, Friends). Apart from the page

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "online": what the in-game overlay's tab Online shows (docs/native-ui/PHASE3-MOD-ONLINE.md, work package
 // M5). [sidebar | content]: Status (the network PLAY goes to, the server and the account, the seat or the place in
 // line, the hacks that keep the game offline), Friends (ui/page_friends.c registers that entry), Current Lobby and

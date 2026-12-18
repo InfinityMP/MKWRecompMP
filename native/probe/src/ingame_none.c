@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // ingame.h without the in-game overlay, for the built-in build (build_builtin.py): the overlay draws the MKWMP
 // launcher's toasts and page, and there is no launcher beside a console; its C++ and its fonts (#embed) are left out.
 // Every call answers INGAME_NONE's way, as after a fault: nothing is drawn, the callers take their other path.

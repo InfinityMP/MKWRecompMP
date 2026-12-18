@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The course vote of online races (games 1.9.0 and 1.8.0; read in both builds' disassembly 2026-12-15/16, not proven
 // live yet).
 //

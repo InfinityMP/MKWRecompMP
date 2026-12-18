@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The MKWMP launcher's local API (docs/contracts/LAUNCHER_API.md), answered inside the game when no launcher runs: the
 // plugin build with the account the MKWMP launcher wrote into the mod's settings. seat.c, friends.c and voice.c keep asking
 // /local/v1/... through launcher.c, which hands the requests here instead of to a socket (launcher_set_direct), and

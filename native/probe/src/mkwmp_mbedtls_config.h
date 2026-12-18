@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mbedTLS's configuration for the built-in (PS5) build (build_builtin.py: MBEDTLS_CONFIG_FILE): the library's default
 // set, with what the console does not have taken out and its entropy taken from the console's generator.
 #ifndef MKWMP_MBEDTLS_CONFIG_H

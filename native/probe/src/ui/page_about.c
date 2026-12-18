@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > About: see page_about.h. A build copies online/update.c's view and formats text; the check and the
 // updater's start are jobs and calls of that file, never of a build's own.
 #include "page_about.h"
@@ -14,12 +16,17 @@
 
 #define REPO_URL "https://github.com/InfinityMP/MKWRecompMP"
 #define CREATOR "Alexandre (anarqz)"
+// NobodyPlaysLonelyNow's attribution line and its license (npln/ADDITIONAL-TERMS.md, sections 1 and 3): shown as they
+// are, in every language, next to the mod's own license and source.
+#define NPLN_URL "https://github.com/InfinityMP/NobodyPlaysLonelyNow"
+#define NPLN_CREDIT "Built on NobodyPlaysLonelyNow by anarqz, " NPLN_URL
+#define NPLN_LICENSE "GNU AGPL-3.0-or-later + ADDITIONAL-TERMS.md"
 
 // English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *title, *what, *version, *checking, *latest, *latest_text, *dev, *available, *available_text, *whats_new,
         *install, *install_now, *live_text, *live_text_open, *installed, *installed_text, *installed_reopen, *no_package, *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha,
-        *required, *required_text, *home, *home_text, *in_game, *license, *gpl, *creator, *not_affiliated, *links, *github,
+        *required, *required_text, *home, *home_text, *in_game, *license, *agpl, *creator, *not_affiliated, *links, *github,
         *github_desc, *details, *runtime, *plugin_api, *running_game, *running_start, *account, *account_desc,
         *account_on, *reading, *not_set_up, *toast_title, *toast_text;
 } kAboutEn = {
@@ -56,8 +63,9 @@ static const struct {
     .home_text = K("about.home_text", "Version %s is out. Open Mods > MKWRecompMP > Options > About."),
     .in_game = K("updates.in_game", "The update is installed after the game is closed."),
     .license = K("about.license", "License"),
-    .gpl = K("about.gpl", "Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later): you may use, study, "
-                          "share and change it under that license. It comes with no warranty."),
+    .agpl = K("about.agpl", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you "
+                            "may use, study, share and change it under that license. It comes with no warranty. Source code: "
+                            "https://github.com/InfinityMP/MKWRecompMP"),
     .creator = K("about.creator", "Created by %s and contributors."),
     .not_affiliated = K("about.not_affiliated", "A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files."),
     .links = K("about.links", "Links"),
@@ -200,9 +208,12 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     build_update(b, &v);
 
     b->section(b, kAbout.license);
-    b->text(b, MKW_UI_TONE_NORMAL, kAbout.gpl);
+    b->text(b, MKW_UI_TONE_NORMAL, kAbout.agpl);
     snprintf(line, sizeof line, kAbout.creator, CREATOR);
     b->text(b, MKW_UI_TONE_NORMAL, line);
+    b->text(b, MKW_UI_TONE_NORMAL, NPLN_CREDIT);
+    b->text(b, MKW_UI_TONE_DIM, NPLN_LICENSE);
+    if (b->row_action(b, "about.npln", "NobodyPlaysLonelyNow", "github.com/InfinityMP/NobodyPlaysLonelyNow", NULL)) ui_open_url(NPLN_URL);
     b->text(b, MKW_UI_TONE_DIM, kAbout.not_affiliated);
 
     b->section(b, kAbout.links);

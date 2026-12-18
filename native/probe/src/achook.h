@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The cheat checks of online races, the game side (anticheat.h has the rules): what every race player's kart does,
 // read from guest memory, and the flags sent to the launcher as POST /local/v1/race/flag (LAUNCHER_API.md "Cheat
 // checks"; research ANTICHEAT-ITEMS-SPEED-1.8.0.md).

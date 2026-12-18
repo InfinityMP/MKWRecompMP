@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "camera-test": see page_camera_test.h. A build copies the settings and the camera library's state and formats
 // text; the picture is drawn by the canvas's callback, which takes the newest frame, updates the page's texture with it
 // and draws two rectangles (a dark box, the picture fitted into it).

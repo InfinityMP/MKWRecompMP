@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 /* A captured picture (BGRA, BGR24, YUY2, UYVY, NV12, I420 or YV12, as DirectShow and V4L2 hand them out) to the RGBA picture the game
  * shows: cropped around the centre to the target's aspect ratio, scaled (four samples per target pixel), mirrored on
  * request. Pure functions, unit-tested (tests/camera_convert_test.c). */

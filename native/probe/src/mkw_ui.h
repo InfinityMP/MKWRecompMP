@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Vendored from mkw-recomp (adriadam10/mkw-recomp, branch main) at 88791113b514: runtime/plugin/mkw_ui.h, last changed in 88791113 2026-12-07 (PR #1161). Not edited here: native/probe/vendor_headers.py writes it.
 // mkw-recomp plugin extension "ui", version 1: a mod's pages, tabs, home-screen items and toasts, drawn by the runtime
 // in its own look. A plugin includes this header instead of mkw_plugin.h (it brings it along) and links against

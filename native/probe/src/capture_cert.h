@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Generated local capture certificate. Rebuild the probe after regenerating.
 static const unsigned char kCaptureCert[] = {
     0x30, 0x82, 0x03, 0x23, 0x30, 0x82, 0x02, 0x0b, 0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x09, 0x00,

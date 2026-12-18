@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The current lobby without a launcher (docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.7, work package M6): who is in
 // the game's online lobby now, and for this online session (from the first roster to "left", the game's end or
 // another network) the names each id used, so a player who renames mid-session is still the same player. A port of

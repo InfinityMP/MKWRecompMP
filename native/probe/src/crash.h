@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Crash records: what the game process leaves behind when it dies, so a crash in the field says where it happened.
 //
 // One record per fatal event, appended to <game folder>\mkwmp-crash.log (never truncated; see "size" below), and a

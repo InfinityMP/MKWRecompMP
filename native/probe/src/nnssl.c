@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 #include "plat_tls.h"   // plat_net.h first (nnssl.h)
 #include "nnssl.h"
 

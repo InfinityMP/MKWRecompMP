@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game toasts, plugin API 5: the launcher's ToastHost card (Controls/ToastHost.xaml) drawn with the mod's own
 // Dear ImGui: sizes in the launcher's stage units (1080 high) scaled to the picture, its colours (sent in the answer:
 // the player's theme), Nunito, its line icons. Ported from Infinity's overlay (overlay/src/v4/toasts_v4.cpp: Frame,

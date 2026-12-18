@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game overlay page (plugin API 5): the MKWMP launcher's overlay page drawn in the game's own frames
 // (docs/contracts/LAUNCHER_API.md, "In-game overlay (v1)"). The game keeps running, the screen, the focus and its full
 // screen; while the page is open the runtime hands the pad, the keyboard and the mouse to it (overlay_capture) and the

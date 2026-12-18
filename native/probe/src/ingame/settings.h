@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The runtime's settings (plugin API 6: settings_tabs / settings_rows / settings_set) as the overlay page draws them:
 // a row the runtime replays copied into the mod's own strings, and what a press on it sends back, with the semantics of
 // the runtime's own menu (ui/menu/option_rows.cpp: opt_choice_list, opt_slider, opt_slider_auto). Header only, no OS

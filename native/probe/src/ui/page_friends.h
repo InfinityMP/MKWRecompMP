@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Friends, as descriptors (docs/native-ui/PHASE3-MOD-ONLINE.md, work package M4; section 8, D5: a page first):
 //   - the page "friends", a right-side drawer (MKW_UI_PRESENT_DRAWER: the friends icon, "Friends" and "N of M online"
 //     in its header; the old launcher's friends panel), and the same content as the entry Friends of the page "online".

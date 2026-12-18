@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > What's New: see page_whatsnew.h. The changelog is read and cut into releases once, when the page is
 // registered; a build only formats the cards it holds.
 #include "page_whatsnew.h"

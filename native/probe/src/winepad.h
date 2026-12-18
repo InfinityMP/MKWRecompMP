@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The controller under Wine / Proton (winepad.c): XInput asked from the mod, so that mkw-recomp's SDL sees the pad.
 //
 // On the ROG Xbox Ally X under Proton (SteamOS Game Mode) the game logged "input: no gamepad" and never found Steam

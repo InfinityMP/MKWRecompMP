@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Client config read by the probe from <game dir>\mkwmp.toml (written by the launcher).
 // Presence of the file opts the game into multiplayer; its absence means a stock offline
 // launch. Even when present the probe stays dormant (stock offline behaviour) until the game

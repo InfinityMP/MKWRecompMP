@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // What the mod's two canvases (the microphone's level bar in ui/page_voice.c, the camera's picture in
 // ui/page_camera_test.c) share: a white texture for plain colour (every draw command of MkwDrawList names a texture)
 // and a coloured, textured rectangle as two triangles. UI thread only (a canvas's draw runs there).

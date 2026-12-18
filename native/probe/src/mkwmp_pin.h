@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The saved account secret (the "pin" setting and the account store's entry): a 6-digit PIN, or since Discord
 // sign-in a device key "d.<8 hex>.<32 hex>" (43 characters today, up to 47 allowed). The servers take either wherever
 // a PIN goes (presence, tokens, seat join, profile delete), so the mod's own code only carries it: every buffer that

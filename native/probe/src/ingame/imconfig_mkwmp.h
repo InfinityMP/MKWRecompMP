@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Dear ImGui's compile-time options for the mod's own copy (third_party/imgui, v1.91.8 as Infinity's overlay vendors
 // it): every translation unit that includes imgui.h gets this first (-DIMGUI_USER_CONFIG, build_plugin.py). The mod
 // uses ImGui as a draw-list library only (no windows, no widgets, no files), inside the game's process:

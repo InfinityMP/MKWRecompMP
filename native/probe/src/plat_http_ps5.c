@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // plat_http.h for the PS5 build: no system HTTP library to load there (the Linux build loads libcurl), so the
 // mod speaks HTTP/1.1 itself: plat_net.h's sockets, plat_tls_new_public for https (mbedTLS, Mozilla's roots compiled
 // in; plat_tls_mbedtls.c), http_parse.c for the answer. One connection per request (Connection: close).

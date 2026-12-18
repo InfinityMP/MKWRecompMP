@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The voice library seen from the mod's pages: see voicedev.h.
 #include "voicedev.h"
 

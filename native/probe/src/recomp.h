@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Interface to the mkw-recomp runtime embedded in mkw.exe.
 //
 // mkw.exe is a static recompilation: the Switch ARM64 game is lifted to C. The guest's nn::* SDK

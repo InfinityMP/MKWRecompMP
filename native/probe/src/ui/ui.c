@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The mod's UI through mkw-recomp's "ui" extension: see ui.h. g_lock guards the table in use and the list of what is
 // registered (held over a call into the runtime, which copies and returns: it never calls back from there). Start and
 // stop are one at a time by g_busy, a flag and not a lock: the runtime calls them one after the other, and a fault

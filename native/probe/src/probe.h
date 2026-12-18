@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The start-up shared by both loaders: dllmain.c (winmm.dll proxy, COFF backend) and backend_plugin.c (mkw-recomp's
 // plugin API). Each loader fills g_rt its own way between the two calls; everything else is here, so they cannot drift.
 #ifndef MKWMP_PROBE_H

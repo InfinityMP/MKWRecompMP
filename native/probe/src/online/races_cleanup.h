@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The one-time removal of the retired "Previous Races" history (gone after 2.0.11): races/races.json (and a
 // races.json.tmp a write left) in each folder the mod kept it in, then that races folder when nothing else is in it.
 // Nothing is read from those files.

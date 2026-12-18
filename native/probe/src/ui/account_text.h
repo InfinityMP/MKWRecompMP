@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The account's lines for the pages that speak of it (report): where the account is kept, and how an action of
 // online/account.c ended; and whether the player is set up for online play. Options > Account (page_account.c, NPLN's
 // shared page, with the first-run welcome and the consent) has its own texts.

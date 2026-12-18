@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The voice library seen from the mod's pages (docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.9, work package M7): the
 // microphone and output lists, the device tests (level, hear myself, chime), who is in the voice room, and the players the
 // player muted. Works in both hosts: the library (mkwmp-voice.dll / libmkwmp-voice.so, native/voice) is loaded from the

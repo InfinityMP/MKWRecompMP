@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The camera's pictures on the wire (video/v1 on the voice relay): MJPEG, every frame
 // one standalone baseline JPEG of 256x144, at most ten a second, starting at quality 40 and kept at or under 6 KiB (the
 // relay allows a sender 64 KiB/s). The size travels only inside the JPEG (its SOF0), so the decoder takes any picture

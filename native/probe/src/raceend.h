@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The race-end fallback of online races (game 1.9.0; read in 1.9.0's disassembly 2026-12-15, not proven live yet).
 //
 // A device takes the server's final result (the referee's document, status 1) only when it saw every listed racer

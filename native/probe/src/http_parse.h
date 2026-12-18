@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The parts of an HTTP/1.1 client that need no socket (http_parse.c), for plat_http_ps5.c, the mod's own client where
 // no system HTTP library exists (the PS5 build). Pure functions: tests/test_http_parse.c runs them anywhere.
 #ifndef MKWMP_HTTP_PARSE_H

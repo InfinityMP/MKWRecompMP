@@ -2,20 +2,20 @@
 # 548 keys. A text is the launcher's (map.json names the launcher key) or ours (i18n/src/<lang>.json).
 
 language  file          launcher  ours
-de        de.json            187   361
-es        es.json            187   361
-fr        fr.json            187   361
-it        it.json            187   361
-ja        ja.json            185   363
-ko        ko.json            185   363
-nl        nl.json            187   361
-pl        pl.json            187   361
-pt-BR     pt-BR.json         187   361
-pt-PT     pt.json            187   361
-ru        ru.json            187   361
-tr        tr.json            186   362
-zh-Hans   zh-Hans.json       186   362
-zh-Hant   zh-Hant.json       186   362
+de        de.json            186   362
+es        es.json            186   362
+fr        fr.json            186   362
+it        it.json            186   362
+ja        ja.json            184   364
+ko        ko.json            184   364
+nl        nl.json            186   362
+pl        pl.json            186   362
+pt-BR     pt-BR.json         186   362
+pt-PT     pt.json            186   362
+ru        ru.json            186   362
+tr        tr.json            185   363
+zh-Hans   zh-Hans.json       185   363
+zh-Hant   zh-Hant.json       185   363
 
 ## Launcher texts that could not be used as they are (written in i18n/src/<lang>.json instead)
 ja friends.summary [friends.summary]: placeholder order differs: total online

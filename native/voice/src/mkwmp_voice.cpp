@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: the C ABI (mkwmp_voice.h) and the relay client (docs/contracts/VOICE_API.md §2, §5). One network
 // thread: a UDP socket connected to the relay, control up on change and every 5 s, voice and state down handed to the
 // engine (voice_audio.h). The engine runs only while the launcher's setting is on and the relay says this player is in

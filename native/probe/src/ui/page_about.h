@@ -1,7 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > About (work package M11 of docs/native-ui/PHASE3-MOD-ONLINE.md, and the old launcher's Settings > About):
 // the mod's name and version, its update card over online/update.c (checking, "You're on the latest version",
 // "Version X is available" with "Update and restart", which starts the mod's updater (it runs outside the game) and asks
-// the host to quit; "Check now" and the update channel), the license (GPL-3.0-or-later), its creator, the GitHub
+// the host to quit; "Check now" and the update channel), the license (AGPL-3.0-or-later, with the source link), its creator, NobodyPlaysLonelyNow's attribution line and
+// license (npln/ADDITIONAL-TERMS.md: as they are, in every language, the line opening its page), the GitHub
 // repository, and the details: the mkw-recomp build and the plugin API it runs on, and the account in this profile.
 // When a seat server asks for a newer mod than this one (decision D6), the page says so: online play on that server
 // is off until the update, offline play is not touched. While an update is known, the start screen's home shows a

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Account: the Infinity Account page (npln mod-core/src/infinity/: inf.h, inf_page.h), the one place the
 // player picks a gamertag, links Discord and sees how they are connected. NPLN describes the page once with a neutral
 // builder (inf_ui.h); this file fills that builder from the runtime's (mkw_ui.h), so the page is the runtime's own, in

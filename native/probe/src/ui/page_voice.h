@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Voice & Camera and the entry "Voice" of the Online tab (work package M7 of
 // docs/native-ui/PHASE3-MOD-ONLINE.md): the descriptors over online/voicedev.c (the voice library: device lists, tests,
 // the voice room, the muted players) and camlib.c (the camera library: device list, preview). Settings are the mod's

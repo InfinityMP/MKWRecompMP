@@ -9,8 +9,9 @@ This page describes what the project is and is not. It is not legal advice.
 ## What MKWRecompMP contains
 
 - **Its own code only.** The launcher, the server, the game patch (`winmm.dll`), the mkw-recomp mod
-  (`mkwmp-mod.zip`) and the voice and camera libraries (`mkwmp-voice`, `mkwmp-camera`) are written by MKWRecompMP contributors and published under GPL-3.0-or-later. The third-party
-  components (all open source) are listed in [NOTICE.md](../NOTICE.md).
+  (`mkwmp-mod.zip`) and the voice and camera libraries (`mkwmp-voice`, `mkwmp-camera`) are written by MKWRecompMP contributors and published under AGPL-3.0-or-later (GPL-3.0-or-later up to 2.0.15). The mod core and the
+  server engine come from [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow) (AGPL-3.0-or-later, with
+  additional terms). The third-party components (all open source) are listed in [NOTICE.md](../NOTICE.md).
 - **No game content.** The current source tree and the release downloads contain no game code, decompiled code,
   game assets, art, music, fonts, game files, encryption keys or firmware.
 - **Specifications, not copies.** The `.proto` files in `npln/contracts/` describe the messages the game client sends

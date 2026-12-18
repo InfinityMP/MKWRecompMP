@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Notifications for friends on an MKWMP server: "Ana is online", "Ana is playing", "Bia wants to be your friend"
 // (docs/native-ui/PHASE3-MOD-ONLINE.md, work package M4). A port of the launcher's FriendWatch.cs, pure: successive
 // friends lists are compared; the first list after a start is only remembered (friends already online then do not

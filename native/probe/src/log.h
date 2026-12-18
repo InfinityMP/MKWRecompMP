@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Session logger: writes <game dir>\mkwmp.log, fresh each session, every line
 // timestamped (thread-safe). A line is queued and written by the log's own thread, so
 // the thread that logs never waits for the drive. This is the file players

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Breadcrumbs: what the crash record (crash.h) says about the session besides the fault itself.
 //
 //   - events: a lock-free ring of the last CRUMB_EVENTS interesting things (seat, lobby, Pia peers, matchmaking,

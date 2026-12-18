@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The mod's data folder (%LOCALAPPDATA%\mkwmp, $XDG_DATA_HOME/mkwmp or ~/.local/share/mkwmp; MKWMP_DATA_DIR wins, for
 // tests), and the one-time removal of what the retired Nextendo provider (removed in 2.0.7) left there.
 #ifndef MKWMP_DATADIR_H

@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game toasts' cards: the launcher's list (GET /local/v1/toasts) turned into what is on screen, with the
 // timing of the launcher's ToastHost. Ported from Infinity's overlay (overlay/src/v4/toasts_v4.cpp: Sync, the
 // constants, the animation), without its invite toasts (no toast of the MKWMP launcher is one). No OS, no ImGui: both

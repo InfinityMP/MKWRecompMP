@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: which capture endpoint voice chat may use (VOICE_CHAT.md §14.2). Never a monitor or loopback:
 // with no microphone, PulseAudio/PipeWire's only source is the output's monitor ("Monitor of ...", "*.monitor"), and
 // Wine lists it as an ordinary input; capturing it would send the game's own sound to the lobby. The same goes for

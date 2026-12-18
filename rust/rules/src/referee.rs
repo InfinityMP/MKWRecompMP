@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 //! The match referee (live-verified 2026-11-13).
 //!
 //! - Every member writes `@@RefereeRequest/<ussid>/Request/<key>` (create) once per match, with

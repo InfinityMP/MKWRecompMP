@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: the audio engine's inside, shared by the engine (voice_audio.cpp: the codec chains, the mix, the
 // session, its device workers and their watchdog, the public API) and the one device backend built with it
 // (voice_audio_wasapi.cpp on Windows, voice_audio_pulse.cpp on Linux). A backend only opens, polls and closes devices,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Previous races, the game side (roster.h has the logic): the lobby's members, read from the game's member tree after
 // the online race controller's own update, sent to the launcher as POST /local/v1/roster (LAUNCHER_API.md).
 //

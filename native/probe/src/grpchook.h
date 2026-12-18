@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The game's online calls in the mod's log (grpctrace.h): the plaintext of its gRPC's TLS, read at the SSL frame
 // protector's protect / unprotect (gRPC 1.38's tsi, game 1.8.0). Those two are
 // reached through the protector's vtable, so an address override sees every call (SSL_write / SSL_read themselves

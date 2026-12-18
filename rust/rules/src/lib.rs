@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 //! MKW on the shared NPLN engine: MKWMP's identity ([`PRODUCT`]) and the game's rules ([`WorldRules`]).
 
 pub mod referee;

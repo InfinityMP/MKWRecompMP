@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Voice & Camera and the Online tab's "Voice": see page_voice.h. A build copies the settings the worker read,
 // the voice library's view and the camera library's list, and formats text. What the player does is a call that queues
 // work on the core's worker (a settings write, a device test). The meter is a canvas: its draw reads the library's

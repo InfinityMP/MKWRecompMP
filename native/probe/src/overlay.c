@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The console-style overlay, the mod's part (overlay.h; launcher/docs/OVERLAY.md).
 //
 // Threads: the pad filter runs on the game's input thread (plugin API 4), the picture callback on the present thread;

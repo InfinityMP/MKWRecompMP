@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game overlay's core (../ingame.h): the tier, the drawing the runtime calls on its present thread, the mod's
 // own Dear ImGui frame handed over as triangles (plugin API 5: the counterpart of Infinity's dx12.cpp, a renderer
 // back end of a hundred lines), the input the runtime hands the page, the fonts (baked on a thread of their own, an

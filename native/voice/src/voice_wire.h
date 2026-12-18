@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: the relay's datagrams (docs/contracts/VOICE_API.md §2). STUN indications (RFC 5389 header, magic
 // 0x2112A442), big-endian, attributes padded to 4 bytes. Header only, no Windows: tests/voice_wire_test.cpp.
 //   0x3E93 voice: txid {ver = 1, flags (bit 0 end of spurt), seq u16, ts u32 (20 ms units), up: 4 random | down: seat,

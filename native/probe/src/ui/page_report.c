@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "report" (Report Abuse): see page_lobby.h. A player reported to the host of the MKWMP server in use: who,
 // one of six reasons, optional details (500 characters; a text row holds 255 bytes, so two rows). One report waits
 // for review at a time: while one does, the page shows it and offers to withdraw it. A player of Current Lobby

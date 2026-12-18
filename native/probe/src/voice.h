@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Voice chat, probe side (docs/contracts/VOICE_API.md §4, §5, §6). With the plugin backend and a relay that speaks
 // friend rooms, voice exists in a private friend room only, for everyone in it; a matchmade race or battle has none
 // (room mode, roomnet.c: the relay routes it, and the voice library keeps the engine off outside a room). Nothing is

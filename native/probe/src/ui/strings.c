@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The mod's texts in the menu language: see strings.h. The runtime holds the catalogs (mods/mkwmp/i18n/<lang>.json)
 // and picks the language; what is here is the English wording's place as the fallback, and the check that a catalog's
 // text can stand where the English one is printed.

@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game overlay's shared kit (kit.h). Nunito is embedded (OFL, fonts.c); the icons are the launcher's
 // Themes/Icons.xaml paths, stroked or filled here. Ported from Infinity's overlay (overlay/src/v4/kit_v4.cpp).
 #include "kit.h"

@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: the audio engine's Linux device backend (voice_audio_engine.h): PulseAudio, or PipeWire's pulse server
 // (pipewire-pulse), which serves the same protocol (the Steam Deck's case). libpulse.so.0 is loaded at run time and the
 // few functions used here are resolved by name: the library links nothing but libc, and a system without libpulse gets

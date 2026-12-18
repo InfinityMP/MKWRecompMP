@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game overlay's shared kit, for the toasts (toasts_exact.cpp) and the page (page.cpp): Nunito at the launcher's
 // sizes, its line icons, its colours and a few text helpers. Ported from Infinity's overlay (overlay/src/v4/kit_v4.*)
 // without its WinHTTP (the mod's own HTTP is used) and with the fonts as an atlas of the mod's own, built off the

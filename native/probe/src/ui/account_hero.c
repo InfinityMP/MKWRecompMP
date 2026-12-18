@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The Account page's hero (InfHero, npln infinity/inf_ui.h) in the runtime's builder: see account_hero.h.
 #include "account_hero.h"
 

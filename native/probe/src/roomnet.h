@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The friend room on the network (docs/contracts/VOICE_API.md section 6, VIDEO_API.md): what joins the plugin's chat
 // room (chatroom.h), the GameChat camera (camera.h) and the voice library's room API (native/voice/src/mkwmp_voice.h).
 // Plugin backend only.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Support: the old launcher's Settings > Support, in the mod.
 //   - Found a Bug?: the logs as a zip on the Desktop and the GitHub issue opened with the versions filled in
 //     (online/bugreport.h), then where the zip is, "Open an Issue" again and "Show in Folder";

@@ -2,6 +2,7 @@
  "about.account": "이 프로필의 계정",
  "about.account_desc": "모드의 설정을 다시 불러옵니다.",
  "about.account_on": "%s (%s)",
+ "about.agpl": "GNU Affero General Public License 버전 3 또는 그 이후 버전(AGPL-3.0-or-later)에 따른 자유 소프트웨어입니다. 이 라이선스에 따라 사용, 연구, 공유, 수정할 수 있습니다. 어떠한 보증도 제공되지 않습니다. 소스 코드: https://github.com/InfinityMP/MKWRecompMP",
  "about.creator": "%s 및 기여자들이 만들었습니다.",
  "about.details": "세부 정보",
  "about.github_desc": "브라우저에서 프로젝트 페이지를 엽니다. 소스 코드, 릴리스와 릴리스 노트, 문제를 신고하는 곳이 있습니다.",

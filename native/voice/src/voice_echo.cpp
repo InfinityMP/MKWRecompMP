@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: AEC3 + high-pass around the WebRTC AudioProcessing module's own classes (voice_echo.h). The same
 // order as its AudioProcessing does for one capture and one render channel at 48 kHz: render split into three bands →
 // AEC3 analysis; capture full-band high-pass → AEC3 analysis → split → AEC3 → merge. Only these classes are linked

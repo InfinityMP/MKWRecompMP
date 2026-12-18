@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Current Lobby and the page of one player, and the hooks' way into the mod's own lobby: see page_lobby.h. A build
 // copies the lobby (only when it changed) and formats text: no request, no file, no wait.
 #include "page_lobby.h"

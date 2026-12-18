@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Ghost data transfers (time-trial ghosts: the game's document attachments), the parts without a runtime or a socket.
 //
 // The game moves a ghost's bytes outside its gRPC channel: its own HTTP client asks a signed link for the bytes (GET:

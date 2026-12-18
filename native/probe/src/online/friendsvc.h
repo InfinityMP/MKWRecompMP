@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Friends on an MKWMP server without a launcher (docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.6, work package M4):
 // the presence ("online" for friends), the friends list kept current by the server's long poll, and the actions on it
 // (ask, accept, decline, cancel, remove). A port of the launcher's FriendsLoopAsync and FriendActionAsync

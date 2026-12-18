@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // "No answer to the network check" (issue #46): a thread of its own looks at natcheck.h twice a second while the game is
 // online, writes one line to mkwmp.log per NAT check, and when the game gave up on one (2318-0201) that got no reply at
 // all, says so with the runtime's toast, once per run. Replies that did arrive never blame the player's network.

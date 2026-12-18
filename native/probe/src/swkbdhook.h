@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The game's code entry (nn::swkbd::ShowKeyboard: "search group ID", the Room ID) on the launcher's on-screen keyboard in
 // the overlay (ingame.h ingame_text_entry), instead of mkw-recomp's digits-only number pad.
 //

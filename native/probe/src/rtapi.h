@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The probe's only view of the mkw-recomp runtime (docs/PLUGIN-API-READINESS.md).
 //
 // Everything outside the backend calls the runtime through g_rt and nothing else. Two backends fill it: coff.c, from

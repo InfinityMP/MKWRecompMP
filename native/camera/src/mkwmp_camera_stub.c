@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 /* mkwmp_camera.h where there is no capture yet (Linux; V4L2 is the plan: /dev/video* with VIDIOC_QUERYCAP, YUYV or
  * MJPG, mmap streaming, which also lists OBS's v4l2loopback device). The device list is empty and a start fails, so
  * the probe shows nothing (the game's images stay empty), or the test pattern when that is the device chosen. */

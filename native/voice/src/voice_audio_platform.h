@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: the few OS primitives the audio engine's session machinery uses (voice_audio.cpp): events, worker
 // threads that can be waited for with a timeout and then left behind, and the clocks. On Windows each one is the very
 // Win32 call the engine always made (CreateEventW, WaitForMultipleObjects, CreateThread, GetTickCount64,

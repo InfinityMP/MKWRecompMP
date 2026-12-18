@@ -2,6 +2,7 @@
  "about.account": "Account in dit profiel",
  "about.account_desc": "Leest de instellingen van de mod opnieuw.",
  "about.account_on": "%s op %s",
+ "about.agpl": "Vrije software onder de GNU Affero General Public License, versie 3 of later (AGPL-3.0-or-later): je mag het gebruiken, bestuderen, delen en wijzigen onder die licentie. Het wordt geleverd zonder enige garantie. Broncode: https://github.com/InfinityMP/MKWRecompMP",
  "about.creator": "Gemaakt door %s en bijdragers.",
  "about.details": "Details",
  "about.github_desc": "Opent de projectpagina in je browser: de broncode, de releases met hun notities en waar je een probleem meldt.",

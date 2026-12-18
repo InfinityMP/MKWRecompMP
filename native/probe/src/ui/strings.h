@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The mod's texts in the menu language, through mkw-recomp's catalogs for mods (mkw_ui.h, "Languages"). A text has a
 // stable key and its English wording, side by side in the source:
 //     K("account.nav", "Account")                         in a page's table of texts

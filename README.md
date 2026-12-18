@@ -17,7 +17,7 @@ with friends, voice chat and camera.
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/gDuReeg3TG)
 [![Latest release](https://img.shields.io/github/v/release/InfinityMP/MKWRecompMP?style=for-the-badge&logo=github&label=release&color=1553FA)](https://github.com/InfinityMP/MKWRecompMP/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/InfinityMP/MKWRecompMP/total?style=for-the-badge&color=00B4D8)](https://github.com/InfinityMP/MKWRecompMP/releases)
-[![License: GPL-3.0](https://img.shields.io/github/license/InfinityMP/MKWRecompMP?style=for-the-badge&color=7B61FF)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/github/license/InfinityMP/MKWRecompMP?style=for-the-badge&color=7B61FF)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/InfinityMP/MKWRecompMP?style=for-the-badge&color=F5A623)](https://github.com/InfinityMP/MKWRecompMP/stargazers)
 
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square&logo=windows&logoColor=white)
@@ -293,9 +293,10 @@ Requests that help obtain or copy games, keys or firmware, unlock paid content o
 ## Credits and license
 
 - Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. Its new interface (0.1.21) comes from MKWRecompMP's launcher.
-- On the PS5, MKWRecompMP runs inside **MKWMP-PS5**, a native PS5 port of the game built on **[PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5)** by [elmonomalvad0](https://github.com/elmonomalvad0), released under the GNU General Public License, version 3 or later. MKWMP-PS5 builds this mod into its title (see "On the PS5" above). This repository contains none of PortWorld's code. A PS5 title built with the mod is a combined work under the GPL, version 3 or later: whoever distributes one must offer its complete source, both the port's and MKWRecompMP's.
+- On the PS5, MKWRecompMP runs inside **MKWMP-PS5**, a native PS5 port of the game built on **[PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5)** by [elmonomalvad0](https://github.com/elmonomalvad0), released under the GNU General Public License, version 3 or later. MKWMP-PS5 builds this mod into its title (see "On the PS5" above). This repository contains none of PortWorld's code. A PS5 title built with the mod combines the port (GPL, version 3 or later) with the mod (AGPL, version 3 or later): whoever distributes one must offer its complete source, both the port's and MKWRecompMP's.
+- Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow. Its mod core and server are under the GNU AGPL, version 3 or later, with [additional terms](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/ADDITIONAL-TERMS.md).
 - Third-party components and their licenses: [NOTICE.md](NOTICE.md). The art in this repository is MKWRecompMP's own.
 
-MKWRecompMP is free software under the **GNU General Public License, version 3 or later**. See [LICENSE](LICENSE).
+MKWRecompMP is free software under the **GNU Affero General Public License, version 3 or later** (from 2.0.16; earlier releases stay under the GPL, version 3 or later). See [LICENSE](LICENSE).
 
 <p align="center"><img src="assets/site/art/glyph.png" alt="MKWRecompMP" width="56"></p>

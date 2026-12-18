@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 //! Every player's VR, kept in a SQLite file of this game's own (`vr.db`, next to the lobby's `server.toml`).
 //!
 //! What the game knows of a rating (1.9.0 code, `0x21333e0` / `0x21334a0`): a raw value (`Rating`, kept between 500

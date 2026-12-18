@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The one place stb_image.h (v2.34, Sean Barrett, public domain / MIT: the licence is at the end of the header) is
 // compiled: JPEG and PNG only (what discord_avatar.c loads), no files, no SIMD (the mod's DLLs run on any x86-64 CPU),
 // no float paths. Its warnings are the vendored file's own.

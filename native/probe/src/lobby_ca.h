@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The lobby's TLS trust anchor.
 //
 // The game's gRPC runs on its embedded OpenSSL, which verifies the lobby's

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // crash.h. Everything between a fault and the record's last line uses fixed buffers, a formatter of its own and
 // kernel32 only: no heap, no C runtime locks, no loader lock (modules are read from the PEB's list).
 #include "crash.h"

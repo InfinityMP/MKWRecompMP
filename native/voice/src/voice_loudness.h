@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: what keeps every voice at the same, safe loudness on the listener's side (VOICE_API.md §5). Header only,
 // no Windows, unit-tested on its own (tests/voice_loudness_test.cpp).
 //

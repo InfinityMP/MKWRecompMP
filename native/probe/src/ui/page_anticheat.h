@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Anti-cheat: the switch of the real-time cheat checks (achook.c: every race player's item uses and kart
 // speeds read during an online race, flags into Current Lobby), marked Experimental. On by default. Stored in the mod's
 // settings as anticheat_realtime ("0" off, anything else or nothing: on), the same file the game reads at its start

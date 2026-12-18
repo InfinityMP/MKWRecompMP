@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 /* mkwmp_camera.h on Windows: DirectShow. Devices are the video input category's filters, so the list has the real
  * webcams (through the kernel streaming proxy) and software sources such as the OBS Virtual Camera, which Media
  * Foundation does not list. Capture is source -> Sample Grabber -> Null Renderer, the grabber asked for RGB32 first

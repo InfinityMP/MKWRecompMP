@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: voice chat's audio engine (OD-154, VC-3, docs/launcher/VOICE_CHAT.md §3.2, §12.4, §13). Capture,
 // processing, Opus, jitter buffers, decoding, mixing and playback, on the engine's own threads: never on the game's
 // Present thread, never touching D3D12. Any failure turns voice off for the session and logs; the overlay and the

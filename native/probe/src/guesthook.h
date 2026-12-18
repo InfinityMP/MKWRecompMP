@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Hooking guest virtual calls without override slots. Every indirect guest call goes
 // through the recomp's rt_dispatch, which falls back to a host registry for addresses outside the guest modules
 // (g_host; coff.c). We register {fake address, our fn} there (g_rt.host_fn_at) and point a guest vtable slot at the

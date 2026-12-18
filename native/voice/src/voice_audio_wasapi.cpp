@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: the audio engine's Windows device backend (voice_audio_engine.h). WASAPI shared mode both ways (capture,
 // playback and the output's loopback for the echo reference) and the endpoint lists, through COM. Every call here
 // runs on a device worker of voice_audio.cpp (ListDevices: on its caller's thread, never the game's); the rules in

@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: the voice audio engine's test seam (VC-3). The same processing, codec, jitter buffers and mixer as
 // Start(), with no device and no thread: the caller feeds capture buffers and pulls the mix. Used by the private
 // tests only; Stop() ends it like a real session.

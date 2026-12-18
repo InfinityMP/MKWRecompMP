@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // "Your PC can't keep up": whether the game runs slower than real time in an online race, from the runtime's game
 // clock (plugin API 7: MkwPluginApi.game_clock). The game time moves in 60 Hz ticks at each present; when frames miss
 // their interval the race itself slows down (slow motion), which the other players see as this player lagging.

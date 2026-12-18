@@ -2,6 +2,7 @@
  "about.account": "Konto in diesem Profil",
  "about.account_desc": "Liest die Einstellungen des Mods neu.",
  "about.account_on": "%s auf %s",
+ "about.agpl": "Freie Software unter der GNU Affero General Public License, Version 3 oder später (AGPL-3.0-or-later): Du darfst sie unter dieser Lizenz nutzen, untersuchen, weitergeben und verändern. Sie kommt ohne jede Gewährleistung. Quellcode: https://github.com/InfinityMP/MKWRecompMP",
  "about.creator": "Erstellt von %s und Mitwirkenden.",
  "about.details": "Details",
  "about.github_desc": "Öffnet die Projektseite in deinem Browser: den Quellcode, die Versionen mit ihren Hinweisen und wo du ein Problem meldest.",

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // System friend list: what nn::friends::GetFriendList gives the game.
 //
 // The game only shows an NPLN friend (lobby: SubscribeFriendUsers) whose account id is also

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The game's code entry on the launcher's on-screen keyboard (swkbdhook.h).
 #include "swkbdhook.h"
 

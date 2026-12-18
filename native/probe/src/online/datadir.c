@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The mod's data folder and the removal of the retired Nextendo provider's files: see datadir.h.
 #include "datadir.h"
 

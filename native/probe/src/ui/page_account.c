@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Options > Account: NPLN's Infinity Account page through the runtime's builder: see page_account.h.
 #include "page_account.h"
 

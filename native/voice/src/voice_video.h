@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp voice: video/v1 above the datagrams (voice_wire.h; VIDEO_API.md). A frame is one standalone JPEG, cut into
 // chunks of at most 1100 bytes, one per datagram; the receiver puts a frame together again from its chunks, in any
 // order, and drops a frame with a chunk missing. Header only, no sockets, no clock of its own (every call is given

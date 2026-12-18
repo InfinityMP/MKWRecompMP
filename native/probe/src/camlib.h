@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The capture library (native/camera: mkwmp-camera.dll / libmkwmp-camera.so), loaded from the mod's folder the first
 // time the camera is wanted, and driven from one thread of this file's own: loading it, listing devices (COM) and
 // opening a camera can each take a while, and the caller is the game's thread (camera.c). Every function here returns at once and may be called from any thread.

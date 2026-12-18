@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // What the game's NAT check got (issue #46). As it joins a session, Pia opens a few UDP sockets one after another and
 // sends 16-byte probes on each: a big-endian kind and twelve zero bytes. The server (rust/gateway/src/nat.rs, UDP 10025)
 // answers kinds 101-103 with the sender's public port and address; kind 0 gets no

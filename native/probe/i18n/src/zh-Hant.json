@@ -2,6 +2,7 @@
  "about.account": "這個個人檔案中的帳號",
  "about.account_desc": "重新讀取模組的設定。",
  "about.account_on": "%s，位於 %s",
+ "about.agpl": "本軟體為自由軟體，採用 GNU Affero General Public License 第 3 版或更新版本（AGPL-3.0-or-later）：你可以依該授權條款使用、研究、分享及修改它。本軟體不提供任何擔保。原始碼：https://github.com/InfinityMP/MKWRecompMP",
  "about.creator": "由 %s 與貢獻者製作。",
  "about.details": "詳細資料",
  "about.github_desc": "在瀏覽器中開啟專案頁面：原始碼、各版本及其說明，以及回報問題的地方。",

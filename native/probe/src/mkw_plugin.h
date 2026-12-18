@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Vendored from mkw-recomp (adriadam10/mkw-recomp, tag v0.1.22) at 8250da3c79cf: runtime/plugin/mkw_plugin.h, last changed in 080a9b9a 2026-12-03. Not edited here: native/probe/vendor_headers.py writes it.
 // mkw-recomp native plugin API, version 7 (version 1; a mod's settings and its options page in 2; images in 3; the pad
 // filter, the menu and the shown picture in 4; an overlay's triangles, textures and input in 5; the in-game menu's

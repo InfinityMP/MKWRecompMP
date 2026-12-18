@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Report Abuse without a launcher (docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.7, work package M6): a player
 // reported to the host of the MKWMP server in use (who, one of six reasons, optional details of at most 500
 // characters), the one report that waits for review, and taking it back. A port of the launcher's report calls

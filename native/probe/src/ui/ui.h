@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The mod's UI through mkw-recomp's "ui" extension (mkw_ui.h): the three modes the mod runs in, the life of its UI in
 // a host, and the registration helpers its pages use. Descriptors only: the runtime lays out and draws; nothing here
 // draws, and nothing here touches the game (this code also runs in the start screen's process, which has no game).

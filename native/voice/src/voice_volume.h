@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // Infinity overlay: voice chat's volume sliders (VOICE_CHAT.md §15). Every slider is 1..100, 100 by default: the voice
 // chat volume (the mix of every other player), this player's microphone volume and each other player's volume. A
 // slider only lowers (100 is unity gain, never a boost), so the levels the engine was tuned for stay the ceiling.

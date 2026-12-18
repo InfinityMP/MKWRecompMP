@@ -956,7 +956,7 @@ dependencies = [
 
 [[package]]
 name = "mkwmp"
-version = "2.0.15"
+version = "2.0.16"
 dependencies = [
  "axum",
  "bytes",
@@ -979,7 +979,7 @@ dependencies = [
 
 [[package]]
 name = "mkwmp-rules"
-version = "2.0.15"
+version = "2.0.16"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -993,6 +993,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "nex"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "gateway",
+ "hmac",
+ "md-5",
+ "rand 0.8.8",
+ "rustls",
+ "rustls-pki-types",
+ "sha1",
+ "sha2",
+ "ticket",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+]
+
+[[package]]
 name = "npln-server"
 version = "0.1.1"
 dependencies = [
@@ -1001,6 +1020,7 @@ dependencies = [
  "gateway",
  "identity",
  "lobby",
+ "nex",
  "product",
  "rand 0.8.8",
  "rcgen",
@@ -1013,6 +1033,7 @@ dependencies = [
  "time",
  "tokio",
  "toml",
+ "tracing",
  "tracing-subscriber",
 ]
 

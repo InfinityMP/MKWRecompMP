@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-only; see LICENSE and NOTICE.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The in-game toasts on plugin API 1 to 4 (the official mkw-recomp 0.1.18): the same cards, places and timing as
 // toasts_exact.cpp, with what MkwOverlay offers there: filled rounded rectangles and text in the runtime menu's one
 // font at its one size. So: no Nunito and no bold (the title is told apart by its colour), a letter in the disc in

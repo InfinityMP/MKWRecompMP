@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // mkwmp-updater: the MKWMP mod's own updater (docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.11, decision D2). It
 // ships inside the mod's folder and runs OUTSIDE the game: the mod (online/update.c) found a newer release, the
 // player chose Update, the mod started this program and the game closed.

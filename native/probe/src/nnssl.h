@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The console's TLS service for the game's HTTP client, answered on the host: ghost data (time-trial ghosts) is a
 // document attachment, and the game moves an attachment's bytes with its own libcurl over nn::ssl (the nnssl C API)
 // and the nnsocket C API, not over the gRPC channel (which runs on the game's embedded OpenSSL and needs none of
