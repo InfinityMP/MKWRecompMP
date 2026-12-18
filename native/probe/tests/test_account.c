@@ -223,14 +223,34 @@ static void test_pure(void) {
     assert(account_server_key("http://mkw.example", b) && strcmp(a, b));
     assert(account_server_key("mkw.example:8905", b) && strcmp(a, b));
     assert(!account_server_key("", b) && !b[0] && !account_server_key(NULL, b) && !account_server_key("a b", b));
-    // the official server moved: its old address reads as the new one, and both keep the old address's key
+    // the official server moved, more than once: each old address reads as the new one, and all keep the oldest's key
     assert(seatapi_retired("https://mkw.anarqz.dev") && seatapi_retired(" HTTPS://MKW.anarqz.dev/ ") &&
            !seatapi_retired("http://mkw.anarqz.dev") && !seatapi_retired("https://mkw.anarqz.dev.example") && !seatapi_retired(NULL));
+    assert(seatapi_retired("http://216.238.102.237:7000") && seatapi_retired("http://216.238.102.237:7000/") &&
+           !seatapi_retired("https://216.238.102.237:7000") && !seatapi_retired("http://216.238.102.237:70001") &&
+           !seatapi_retired("http://216.238.102.237"));
+    assert(seatapi_retired("https://mkwrecompmp.anarqz.dev") && seatapi_retired("HTTPS://MKWRecompMP.anarqz.dev/") &&
+           !seatapi_retired("https://mkwrecompmp.anarqz.de") && !seatapi_retired(""));
+    assert(!seatapi_retired(SEATAPI_DEFAULT_SERVER) && !seatapi_retired("https://mkw.anarqz.dev,http://216.238.102.237:7000"));
     char base[300];
-    assert(seatapi_base("https://mkw.anarqz.dev/", base, sizeof base) && !strcmp(base, "http://216.238.102.237:7000"));
-    assert(seatapi_base("", base, sizeof base) && !strcmp(base, "http://216.238.102.237:7000"));
-    assert(account_server_key(SEATAPI_RETIRED_SERVER, a) && !strcmp(a, "d7d3d6c1b5ac669f"));   // a profile's key before the move
+    assert(seatapi_base("https://mkw.anarqz.dev/", base, sizeof base) && !strcmp(base, "https://mkwrecompmp.infinitymp.dev"));
+    assert(seatapi_base("http://216.238.102.237:7000", base, sizeof base) && !strcmp(base, "https://mkwrecompmp.infinitymp.dev"));
+    assert(seatapi_base("https://mkwrecompmp.anarqz.dev", base, sizeof base) && !strcmp(base, "https://mkwrecompmp.infinitymp.dev"));
+    assert(seatapi_base("", base, sizeof base) && !strcmp(base, "https://mkwrecompmp.infinitymp.dev"));
+    seatapi_retired_first(base, sizeof base);
+    EXPECT_TEXT(base, "https://mkw.anarqz.dev");
+    assert(account_server_key("https://mkw.anarqz.dev", a) && !strcmp(a, "d7d3d6c1b5ac669f"));   // a profile's key before the moves
     assert(account_server_key(SEATAPI_DEFAULT_SERVER, b) && !strcmp(a, b));
+    assert(account_server_key("http://216.238.102.237:7000", b) && !strcmp(a, b));
+    assert(account_server_key("https://mkwrecompmp.anarqz.dev/", b) && !strcmp(a, b));
+    // the server list too: a listing that still announces an old address is the official server in use
+    assert(servers_same("https://mkwrecompmp.anarqz.dev", SEATAPI_DEFAULT_SERVER) &&
+           servers_same("HTTPS://mkwrecompmp.anarqz.dev/", "https://mkwrecompmp.infinitymp.dev/") &&
+           servers_same("http://216.238.102.237:7000", SEATAPI_DEFAULT_SERVER) &&
+           !servers_same("https://mkwrecompmp.anarqz.dev:8443", SEATAPI_DEFAULT_SERVER) &&
+           !servers_same("https://other.example", SEATAPI_DEFAULT_SERVER));
+    assert(servers_base("https://mkw.anarqz.dev/", base, sizeof base) && !strcmp(base, "https://mkwrecompmp.infinitymp.dev"));
+    assert(servers_base("other.example:7000", base, sizeof base) && !strcmp(base, "http://other.example:7000"));   // unchanged
     char host[64];
     account_server_host("https://Mkw.example/", host, sizeof host);
     EXPECT_TEXT(host, "Mkw.example");

@@ -66,7 +66,7 @@ static void servers_setup(void) {
     char dir[460] = "";
     if (mod[0]) snprintf(dir, sizeof dir, "%s/data", mod);
     servers_set_dir(dir);
-    servers_set_default_beholder("https://beholder.anarqz.dev");
+    servers_set_default_beholder("https://beholder.infinitymp.dev");
     providers_set(kProviders, (int)(sizeof kProviders / sizeof kProviders[0]));
 }
 

@@ -28,8 +28,10 @@ from modcore import product_defines  # noqa: E402
 # game: the id at Beholder and the Identity Provider; id stays for the accounts, the folders and the release files
 PRODUCT = dict(id="mkwmp", game="mkwrecompmp", name="MKWRecompMP", repo="InfinityMP/MKWRecompMP", env="MKWMP", runtime="mkw-recomp",
                runtime_key_prefix="MKW_",
-               default_server="http://216.238.102.237:7000",   # the official server, on a plain address since 2026-12-06
-               retired_server="https://mkw.anarqz.dev",        # its old address, whose name no longer resolves
+               default_server="https://mkwrecompmp.infinitymp.dev",   # the official server, on infinitymp.dev since 2.0.16
+               # its old addresses, the oldest first (whose key its kept profiles stay under): the name that no longer
+               # resolves, the plain address of 2026-12-06, and its anarqz.dev name (both still answer)
+               retired_server="https://mkw.anarqz.dev,http://216.238.102.237:7000,https://mkwrecompmp.anarqz.dev",
                release_key="release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw")
 INCLUDES = [MODCORE / "src", MODCORE / "src" / "online", MODCORE / "src" / "updater"]   # after a file's own folder
 CORE_FLAGS = [f"-I{i}" for i in INCLUDES] + product_defines(**PRODUCT)

@@ -10,7 +10,7 @@
 #      with the release key below;
 #   2. creates the `mkwmp` user and its data folder /var/lib/mkwmp (keys, registry.db, config);
 #   3. writes the config: server name, region, seats, the privacy policy, and [announce], so the
-#      server lists itself in the public server directory (https://beholder.anarqz.dev);
+#      server lists itself in the public server directory (https://beholder.infinitymp.dev);
 #   4. installs two systemd services, mkwmp-seat (launchers, HTTP) and mkwmp-lobby (the game);
 #   5. opens the ports in ufw (SSH stays open); with --domain, puts Caddy (automatic HTTPS) in front;
 #   6. checks that GET /ping answers and that the directory lists the server.
@@ -23,7 +23,7 @@ set -euo pipefail
 REPO="InfinityMP/MKWRecompMP"
 # The public half of the MKWMP release key (native/probe/src/updater/updater.c kKeys), base64url.
 RELEASE_KEY="Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw"
-DEFAULT_BEHOLDER="https://beholder.anarqz.dev"
+DEFAULT_BEHOLDER="https://beholder.infinitymp.dev"
 PREFIX=/opt/mkwmp
 DATA=/var/lib/mkwmp
 SVC_USER=mkwmp
@@ -47,7 +47,7 @@ usage: deploy-mkwmp-server.sh [options]          install or upgrade
   --capacity N        players seated at once; the rest queue (default 50)
   --privacy-file F    your privacy policy (Markdown); default: a template to edit
   --no-announce       don't list this server in the public server directory
-  --beholder URL      list it in another directory (default https://beholder.anarqz.dev)
+  --beholder URL      list it in another directory (default https://beholder.infinitymp.dev)
   --version TAG       install this release (e.g. v1.3.1) instead of the latest
   --no-firewall       leave ufw alone (open the ports yourself)
   --yes               don't ask; use the flags, the last run's settings, or the defaults

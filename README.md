@@ -197,7 +197,7 @@ Everything else, including moving a server the cloud setup script installed to D
 - The **MKWRecompMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWRecompMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. It doesn't modify the game's files.
 - The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWRecompMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
 - The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWRecompMP and SpaceAnimalsMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
-- **[Beholder](https://github.com/InfinityMP/beholder)** is the server directory: public servers announce themselves at `beholder.anarqz.dev`, and the mod lists them.
+- **[Beholder](https://github.com/InfinityMP/beholder)** is the server directory: public servers announce themselves at `beholder.infinitymp.dev`, and the mod lists them.
 
 ## Build it yourself
 

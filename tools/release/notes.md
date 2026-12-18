@@ -1,3 +1,12 @@
+**MKWRecompMP 2.0.16**: the official server has a new address, infinitymp.dev.
+
+**Playing online**
+
+- **The official server is now at mkwrecompmp.infinitymp.dev.** Infinity is moving to its own domain. If your Servers page still has an old address, the mod moves you to the new one by itself: same gamertag, same PIN, nothing to do. Older versions keep working on the old addresses.
+- **The server list comes from beholder.infinitymp.dev.** Same list as before. If you typed in a different directory, the mod keeps it.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
+
+---
 **MKWRecompMP 2.0.15**: no more being stuck on the same 3 tracks online, and a fix for votes that freeze.
 
 **Playing online**

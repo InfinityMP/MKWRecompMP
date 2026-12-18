@@ -95,7 +95,7 @@ A change to `.env` applies with `docker compose up -d`.
 | **Private** (the default) | `MKWMP_ANNOUNCE=false` | add your address in the mod themselves |
 | **Public** | `MKWMP_ANNOUNCE=true`, and `MKWMP_REGION` (a short tag such as `sa-east`, `us-east`, `eu-west`; may be empty); `MKWMP_PUBLIC_IP` must be a public address | see your server in the mod's server list (Options › Account › Advanced) |
 
-A public server announces itself to the public directory, `https://beholder.anarqz.dev` (`MKWMP_BEHOLDER` for another), with its name, address, region and how many seats are taken: no player data. Its name, `MKWMP_NAME`, is up to 32 letters, digits, spaces and `_ . -`. When the address, the name or the region can't be listed, the server stops at start and says which.
+A public server announces itself to the public directory, `https://beholder.infinitymp.dev` (`MKWMP_BEHOLDER` for another), with its name, address, region and how many seats are taken: no player data. Its name, `MKWMP_NAME`, is up to 32 letters, digits, spaces and `_ . -`. When the address, the name or the region can't be listed, the server stops at start and says which.
 
 **Your privacy policy.** Players see it in the mod and accept it. Without your own they see the server's [default](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/rust/identity/src/privacy-default.md). Write yours in Markdown so it's true for your server (who you are, how to reach you, how long you keep logs), then put it in the volume as `privacy.md`:
 
@@ -213,7 +213,7 @@ When Windows asks whether to let it through the firewall, allow it. Players add 
 
 Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 
-A server run this way is not in the public server list unless you add `--beholder https://beholder.anarqz.dev` and `--region <tag>` (1.3); the address must then be your public IP, and `--beholder none` takes it off the list. `--privacy privacy.md` makes `mkwmp-data/privacy.md` your privacy policy (1.3). Settings of your own go in `mkwmp-data/server.local.toml` (1.2): `server host` writes `server.toml` again on every start.
+A server run this way is not in the public server list unless you add `--beholder https://beholder.infinitymp.dev` and `--region <tag>` (1.3); the address must then be your public IP, and `--beholder none` takes it off the list. `--privacy privacy.md` makes `mkwmp-data/privacy.md` your privacy policy (1.3). Settings of your own go in `mkwmp-data/server.local.toml` (1.2): `server host` writes `server.toml` again on every start.
 
 ## 3. A Linux VM with systemd
 
@@ -230,7 +230,7 @@ It asks for the server name and region, then:
 2. creates the `mkwmp` user and `/var/lib/mkwmp` (keys, `registry.db`, `server.toml`, `privacy.md`);
 3. installs two services, `mkwmp-seat` (the mod) and `mkwmp-lobby` (the game), and keeps their logs 7 days;
 4. opens the ports from 1.1 in ufw (SSH stays open);
-5. lists your server in the public server directory (`https://beholder.anarqz.dev`), so it shows in the mod's server list (Options › Account › Advanced);
+5. lists your server in the public server directory (`https://beholder.infinitymp.dev`), so it shows in the mod's server list (Options › Account › Advanced);
 6. checks that `/ping` answers from outside and that the directory lists it.
 
 At the end it prints the address players use: `http://<public IPv4>:7000`.
@@ -320,7 +320,7 @@ To move a server the script installed to the image later, see 1.7.
 
 8. **Optional: your privacy policy and the server list.**
    - `[privacy] file = "/opt/mkwmp/config/privacy.md"`: the policy your players accept in the mod (`GET /privacy`). Without it they see a generic default. `enforce = true` refuses seats, friends and reports to players who haven't accepted the current text.
-   - `[announce] beholder_url` + `endpoint` (your public `https://` seat API URL) lists your server in a beholder's server browser. Set `key_file = "/var/lib/mkwmp/beholder-ed25519.key"`: the unit's `/opt/mkwmp/keys` is read-only and the key is made on first start. The public beholder is `https://beholder.anarqz.dev`; its API is in [InfinityMP/beholder](https://github.com/InfinityMP/beholder/blob/main/docs/API.md).
+   - `[announce] beholder_url` + `endpoint` (your public `https://` seat API URL) lists your server in a beholder's server browser. Set `key_file = "/var/lib/mkwmp/beholder-ed25519.key"`: the unit's `/opt/mkwmp/keys` is read-only and the key is made on first start. The public beholder is `https://beholder.infinitymp.dev`; its API is in [InfinityMP/beholder](https://github.com/InfinityMP/beholder/blob/main/docs/API.md).
    - To run a beholder yourself, use [InfinityMP/beholder](https://github.com/InfinityMP/beholder), the one behind the public list. The server announces itself over its v2 API, and over v1 only if the beholder answers 404 to v2. `server beholder` (`config/beholder.toml`) is the older directory built into this program: it only knows v1.
    - `[identity]` uses an Identity Provider's accounts: section 4.
 

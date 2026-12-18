@@ -2,6 +2,14 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.16 — unreleased
+
+- **The official server is https://mkwrecompmp.infinitymp.dev** (Infinity moves to infinitymp.dev). A `server` setting, or a saved account's, that names one of its old addresses (http://216.238.102.237:7000, https://mkwrecompmp.anarqz.dev, the retired https://mkw.anarqz.dev) is moved to it once, at start; the gamertags and PINs kept for the official server stay under the same key, so nobody is signed out. The old addresses keep working for older versions: the seat takes identity tokens for all of them (`[identity] also_accept`). `NPLN_RETIRED_SERVER` is a list now, separated by ',', the oldest first (npln).
+- **The default server directory is https://beholder.infinitymp.dev** (the same Beholder as beholder.anarqz.dev, which stays up). A directory the player typed in is kept. The deploy script, the Docker image and HOSTING.md list community servers there too.
+- **The server list keeps the official server**: a Beholder listing that still announces an old address (the official server announces https://mkwrecompmp.anarqz.dev for now) is the server in use, and choosing it keeps the new address (npln servers.c).
+- **Server (npln 144f092, from f743dc2)**: main's lobby commits a1b9f36 (rooms by list, message receipts), 7d6d3e6, 2ba9747 (live list kinds and words) and 9777634 (ranked groups, search timeouts, rounds); network-game-id's lobby hooks (off by default, not used by MKW); the official server's old addresses as a list (099e63d); the shared accounts file reads https://id.infinitymp.dev as https://id.anarqz.dev (a566c7b).
+- **Unchanged**: the Identity Provider stays https://id.anarqz.dev, the issuer its tokens name and the address the mod keeps accounts under; the lobby address comes from the seat as before.
+
 ## 2.0.15 — 2026-12-16
 
 - **Classic VS and Classic Grand Prix are off online** (the mod had them on for everyone since 2.0.8): on, they broke online play, with lobbies stuck on the same 3 tracks. The intermissions (the roads between the courses) move the lobby around the world map and bring new courses into the vote; Classic VS puts the course itself in each one's place. Only the 30 courses were left in the vote, and after about eight races the game's own rule against recent courses left 0 to 4 of them for four options. Going online now turns both off in mkw-recomp's Hacks tab, and off again when one is switched on while online. 2.0.14's change to the game's rule never ran (it compared a course's id with an area's) and is gone from the normal draw.
