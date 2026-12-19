@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 //! MKW on the shared NPLN engine: MKWMP's identity ([`PRODUCT`]) and the game's rules ([`WorldRules`]).
 
+pub mod records;
 pub mod referee;
 pub mod vr;
 
@@ -78,14 +79,15 @@ fn own_referee_doc(name: &str, ussid: u32) -> Option<bool> {
     Some(n.parse::<u32>().is_ok_and(|n| n == ussid))
 }
 
-/// MKW's rules, with every player's VR.
+/// MKW's rules, with every player's VR and the time trials' records and ghosts.
 #[derive(Debug)]
 pub struct WorldRules {
     vr: Arc<vr::Store>,
+    records: Arc<records::Records>,
 }
 
 impl Default for WorldRules {
-    /// Ratings kept only while the server runs.
+    /// Ratings and records kept only while the server runs.
     fn default() -> Self {
         Self::new(vr::Store::memory())
     }
@@ -93,12 +95,21 @@ impl Default for WorldRules {
 
 impl WorldRules {
     pub fn new(vr: vr::Store) -> Self {
-        Self { vr: Arc::new(vr) }
+        Self::with_records(vr, records::Records::memory())
+    }
+
+    pub fn with_records(vr: vr::Store, records: records::Records) -> Self {
+        Self { vr: Arc::new(vr), records: Arc::new(records) }
     }
 
     /// Where the ratings are.
     pub fn ratings(&self) -> &vr::Store {
         &self.vr
+    }
+
+    /// The time trials' records and ghosts (the ghost port serves their bytes).
+    pub fn records(&self) -> Arc<records::Records> {
+        self.records.clone()
     }
 }
 
@@ -245,6 +256,12 @@ impl GameRules for WorldRules {
     /// The game reads its profiles on the way into the online menu, before anything says its version (no ticket yet,
     /// and none at all after a server restart): an unknown version gets every field. Only a known 1.0.0 gets `Rating`
     /// alone, as it always did (its reader looks keys up by name and asks for no other).
+    /// The time trials: records (leaderboard `TimeAttack`) and ghosts (Ugcstore documents and their links). Everything
+    /// else of these services stays the lobby's.
+    fn call(&self, path: &str, user: &str, name: Option<&str>, body: &[u8], now: f64) -> Option<Result<Vec<u8>, (u32, String)>> {
+        self.records.call(path, user, name, body, now)
+    }
+
     fn stored_document(&self, name: &str, build: Option<&str>) -> Fields {
         let r = vr::profile_of(name).map(|(scope, user)| self.vr.get(user, scope)).unwrap_or_default();
         let fields = Fields::new().with("Rating", Value::Double(r.rating));

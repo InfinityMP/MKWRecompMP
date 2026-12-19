@@ -148,6 +148,7 @@ The cloud script checks the download against the release's signed checksums, ins
 | 7000 | TCP | the mod: seats, and the server's own gamertags and friends (80/443 instead with a domain) |
 | 8905, 8906 | TCP | the game: sign-in, matchmaking, sessions, Gamesync |
 | 3478, 10025 | UDP | the game: TURN relay and NAT check |
+| 8908 | TCP | the game: time-trial ghosts (HTTPS) |
 | 8907 | UDP | voice chat and camera relay (friend rooms) |
 | 49152–49407 | UDP | relayed race traffic |
 

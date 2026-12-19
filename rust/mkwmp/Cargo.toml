@@ -14,12 +14,16 @@ path = "src/main.rs"
 mkwmp-rules = { path = "../rules" }
 npln-server.workspace = true
 seat = { path = "../../npln/rust/seat" }
-tokio.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+# The ghost port (src/ghosts.rs): the lobby's config and certificate, HTTPS.
+config = { path = "../../npln/rust/config" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
 
 [dev-dependencies]
 lobby.workspace = true
 gateway = { path = "../../npln/rust/gateway" }
-config = { path = "../../npln/rust/config" }
 product.workspace = true
 tokio = { version = "1", features = ["full"] }
 axum = "0.7"

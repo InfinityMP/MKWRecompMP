@@ -29,7 +29,7 @@ DATA=/var/lib/mkwmp
 SVC_USER=mkwmp
 STATE="$DATA/deploy.env"          # the settings of the last run, reused by the next
 UNITS="mkwmp-seat mkwmp-lobby"
-TCP_PORTS="8905 8906"             # NPLN, Gamesync (the game); 7000 (seat API) unless --domain
+TCP_PORTS="8905 8906 8908"        # NPLN, Gamesync, time-trial ghosts (the game); 7000 (seat API) unless --domain
 UDP_PORTS="3478 8907 10025"       # TURN relay, voice/camera relay, NAT check
 UDP_RANGE="49152:49407"           # TURN relay sockets
 
@@ -451,7 +451,7 @@ esac
 cat <<EOF
 
    Open these in your cloud provider's firewall as well (inbound):
-     TCP $SEAT_PORTS, 8905, 8906
+     TCP $SEAT_PORTS, 8905, 8906, 8908
      UDP 3478, 8907, 10025, 49152-49407
    Logs:      journalctl -u mkwmp-seat -u mkwmp-lobby -f
    Back up:   $DATA (registry.db = gamertags and friends; keys/ = this server's identity)

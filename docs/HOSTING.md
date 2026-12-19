@@ -5,7 +5,7 @@ An MKWRecompMP server runs the online services that MKW (under mkw-recomp) conne
 | Part | What it does | Reached by | Ports |
 | --- | --- | --- | --- |
 | `server seat` | gamertags + PINs, friends, seats, queue, signed seat tickets | the MKWRecompMP mod, over HTTP(S) | TCP 7000 |
-| `server lobby` | the game's online services: matchmaking, sessions, Gamesync, TURN relay, NAT check, voice chat and camera relay (friend rooms only) | the game, directly | TCP 8905, 8906; UDP 3478, 8907, 10025, 49152–49407 |
+| `server lobby` | the game's online services: matchmaking, sessions, Gamesync, TURN relay, NAT check, voice chat and camera relay (friend rooms only) | the game, directly | TCP 8905, 8906, 8908; UDP 3478, 8907, 10025, 49152–49407 |
 
 Gamertags, hashed PINs and friendships are kept in one SQLite file. Seats and queues live in memory: after a restart, players' mods rejoin on their own.
 
@@ -48,6 +48,7 @@ When it's running, note its **public IPv4** address.
 | TCP | 7000 | anywhere | the seat API: the mod signs in, takes seats (use 80 and 443 instead with a domain, 1.4) |
 | TCP | 8905 | anywhere | the game's online services (NPLN, TLS) |
 | TCP | 8906 | anywhere | Gamesync (the game's match data) |
+| TCP | 8908 | anywhere | time-trial ghosts (HTTPS; `MKWMP_UGC_PORT`, 0 = none) |
 | UDP | 3478 | anywhere | TURN relay, for players who can't connect to each other directly |
 | UDP | 49152–49407 | anywhere | the TURN relay's sockets |
 | UDP | 8907 | anywhere | voice chat and camera relay (friend rooms) |
@@ -55,7 +56,7 @@ When it's running, note its **public IPv4** address.
 
 In Vultr: Network → Firewall → Add Firewall Group, add the rules (IPv4, and IPv6 if you enabled it), then on the group's **Linked Instances** tab add your VM. If the VM's own firewall (ufw) is on, open the same ports there too:
 
-    ufw allow 7000,8905,8906/tcp && ufw allow 3478,8907,10025/udp && ufw allow 49152:49407/udp
+    ufw allow 7000,8905,8906,8908/tcp && ufw allow 3478,8907,10025/udp && ufw allow 49152:49407/udp
 
 Outbound traffic must stay open: the VM downloads the image, and a public server announces itself to the directory over HTTPS. Log in with `ssh root@<public IPv4>` and go on with 1.2.
 
@@ -80,7 +81,7 @@ On Unraid, install it from Apps instead: search for MKWRecompMP. The template ha
   - `vr.db`: every player's VR, per gamertag and mode (written by the lobby; the shipped `mkwmp-lobby-rs.service` sets `MKWMP_VR_DB=/var/lib/mkwmp/vr.db`, its only writable place under `ProtectSystem=strict`; without it, `server lobby <config>` keeps it next to its config. If the file cannot be opened the lobby logs `ERROR vr store: memory only` and the VR is lost at the next restart).
 
   Later starts keep them, and write `server.toml` again from `.env`: what you add to it by hand is lost. Settings of your own (the `[table] key` ones in 1.6) go in `server.local.toml` in the volume, which every start merges into `server.toml`, its values first; copy it into the volume the same way as `privacy.md` (1.3).
-- Open these ports in the firewall, and on a home router forward them to the machine: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
+- Open these ports in the firewall, and on a home router forward them to the machine: TCP 7000, 8905, 8906, 8908 and UDP 3478, 8907, 10025, 49152–49407.
 - Players add `http://<MKWMP_PUBLIC_IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed), register a gamertag on your server, and press PLAY.
 - Plain `http://` is fine on a LAN. On the internet, PINs and the lobby certificate would travel unencrypted, so use HTTPS (1.4).
 
@@ -211,7 +212,7 @@ Docker Desktop on Windows and macOS can't run the server: even with host network
 
 When Windows asks whether to let it through the firewall, allow it. Players add `http://<that IP>:7000` in the mod (Options › Account › Advanced: the address of a server that is not listed).
 
-Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
+Ports: TCP 7000, 8905, 8906, 8908 and UDP 3478, 8907, 10025, 49152–49407.
 
 A server run this way is not in the public server list unless you add `--beholder https://beholder.infinitymp.dev` and `--region <tag>` (1.3); the address must then be your public IP, and `--beholder none` takes it off the list. `--privacy privacy.md` makes `mkwmp-data/privacy.md` your privacy policy (1.3). Settings of your own go in `mkwmp-data/server.local.toml` (1.2): `server host` writes `server.toml` again on every start.
 

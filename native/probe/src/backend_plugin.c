@@ -660,8 +660,8 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     if (g_active) {
         use_camera(api, api_version);   // the GameChat camera: 1.8.0 on plugin API 3, else off (logged)
         g_camera = 1;
-        // ghost transfers (nnssl.h), which only go in before the game loads: a server that issues attachment links gets
-        // them; MKWMP servers issue none yet, and the overrides stay unused there.
+        // ghost transfers (nnssl.h), which only go in before the game loads: the server's links name its ghost port
+        // (https://<tenant name>:8908/ugc/..., rust/mkwmp/src/ghosts.rs), which the name rules keep with its port.
         if (g_undecided || g_native_capable) nnssl_register();
     }
     else {
