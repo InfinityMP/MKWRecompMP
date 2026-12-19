@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.18 — 2026-12-19
+
+- **Time-trial records and ghosts on our own servers (npln 6149aa8)**: each server keeps its own TimeAttack leaderboards and one ghost per player per course (`records.db` and `ghosts/`, beside `vr.db`). A time replaces a player's record, and a ghost the stored one, only when it is strictly faster. Players write only their own documents and commit only their own uploads. Classification (top, around the player, friends), GetScore, UpdateHolder, GetDocument, CommitDocuments (one WriteResult per write: an empty answer crashed the game), IssueUploadUri and IssueAttachmentUri are answered by the game's rules (`rust/rules/src/records.rs`).
+- **The ghost port, TCP 8908** (HTTPS with the lobby's certificate, `rust/mkwmp/src/ghosts.rs`): the upload and download links; whole or resumable PUT (308 + Range), GET, 4 MiB per ghost, links expire after 30 (upload) and 15 (download) minutes. `MKWMP_UGC_PORT` moves it (0 = none), `MKWMP_UGC_HOST` names it in the links. `MKWMP_TRACE_UGC=1` logs every leaderboard and ugcstore call in full, for local tests only (the bodies hold player names). The deploy script, README and HOSTING.md open 8908.
+- **Mod**: unchanged apart from a comment; it already sends the game's HTTPS to the server's explicit port and checks the certificate against the server's CA.
+
 ## 2.0.17 — 2026-12-18
 
 - **Server (npln 13b7890)**: `[identity] also_issuer` lists more names the Identity Provider may sign tokens under, so a seat takes tokens issued as https://id.infinitymp.dev while `[identity] url` stays https://id.anarqz.dev (the first step of moving the provider to id.infinitymp.dev). Nothing changes until it is set.

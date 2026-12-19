@@ -1,3 +1,17 @@
+**MKWRecompMP 2.0.18**: Time Trials records and ghosts are back online.
+
+**Time Trials**
+
+- **Send your ghosts and see the classification again.** After a time trial, send your ghost to the server. Each course's classification shows the fastest times, the times around yours and your friends' times, and you can race other players' ghosts.
+- **Only your best counts.** Each player keeps one time and one ghost per course. A slower run never replaces it, only a faster one.
+- **Each server keeps its own records**, like VR.
+- **Update to keep playing online.** As with every release, online play needs this version; the mod opens **Update to play online** if yours is older.
+
+**Hosting a server?**
+
+- **Open TCP 8908** for ghosts, in your firewall and your cloud provider's. Running the deploy script again does it for the server's own firewall. HOSTING.md has the details.
+
+---
 **MKWRecompMP 2.0.17**: a server update for Infinity's move to infinitymp.dev.
 
 - **Nothing changes for players.** The mod is the same as in 2.0.16. Update to keep playing online.
