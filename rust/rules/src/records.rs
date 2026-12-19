@@ -680,7 +680,7 @@ impl Records {
                 old.map(|o| format!(" (replaces {} ms)", o.msec)).unwrap_or_default()
             );
         }
-        Some(Ok(Vec::new()))
+        Some(Ok(commit_reply(body, now)))
     }
 
     fn count_of(&self, user: &str) -> i64 {
@@ -864,6 +864,15 @@ fn printable(b: &[u8]) -> Option<&str> {
 }
 
 /// Every ghost document, delete and upload link in a message, at any depth.
+/// The answer to a CommitDocuments: `{1 repeated WriteResult, 2 Timestamp}`, one plain result `{1 {}}` per write of
+/// the request (its repeated field 2), like npln's WriteDocuments answer (lobby msgs.rs `write_response`). The game
+/// reads a result for each of its writes: an empty answer crashed it after the upload (live test, 2026-12-19).
+fn commit_reply(body: &[u8], now: u64) -> Vec<u8> {
+    let writes = wire::repeated_bytes(body, 2).map(|w| w.len()).unwrap_or(0).max(1);
+    let out = (0..writes).fold(Msg::new(), |m, _| m.msg(1, &Msg::new().bytes(1, b"")));
+    out.msg(2, &wire::seconds(now)).into_bytes()
+}
+
 fn walk(buf: &[u8], depth: usize, out: &mut Found) {
     if depth > 10 {
         return;
@@ -996,6 +1005,23 @@ mod tests {
         let path = uri.trim_start_matches("https://ugc.test:8908");
         assert_eq!(r.http("PUT", path, None, bytes, 1001).status, 200);
         uri
+    }
+
+    #[test]
+    fn a_commit_answers_one_result_per_write() {
+        // The game's shape (live trace): {1 parent, 2 Write{1 set{1 Document}}, 2 Write{5 attach{1 name, 2 link}}, 3 ""}.
+        let doc = Msg::new().bytes(1, "tenants/current/documents/users/u/publicItems/gs_1").msg(2, &Msg::new());
+        let body = Msg::new()
+            .bytes(1, "tenants/current")
+            .msg(2, &Msg::new().msg(1, &Msg::new().msg(1, &doc)))
+            .msg(2, &Msg::new().msg(5, &Msg::new().bytes(1, "n").bytes(2, "l")))
+            .bytes(3, b"")
+            .into_bytes();
+        let reply = commit_reply(&body, 1234);
+        let results = wire::repeated_bytes(&reply, 1).unwrap();
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|r| r == &[0x0a, 0x00]));
+        assert_eq!(wire::bytes_field(&reply, 2).unwrap(), Some(&[0x08, 0xd2, 0x09][..]));
     }
 
     /// CommitDocuments as inferred: {1 {1 write {1 {1 Document}, 5 {1 name, 2 key, 3 upload uri}}}}.
