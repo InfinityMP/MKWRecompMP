@@ -1,6 +1,4 @@
-**MKWRecompMP 2.0.19-rc.1** (Alpha test version): more races on the courses themselves online, and no more Discord popup.
-
-This is a test version for the Alpha channel (Options › About › Update channel). To go back, choose Stable: you get the next stable release when it's newer than this one.
+**MKWRecompMP 2.0.19**: more races on the courses themselves online, and no more Discord popup.
 
 **Playing online**
 
@@ -8,14 +6,14 @@ This is a test version for the Alpha channel (Options › About › Update chann
 - **More courses to vote for.** The vote now skips fewer recently raced courses, so lobbies don't get stuck offering the same few.
 - **No more Discord popup.** The invitation that opened the first time you went online is gone: signing in already uses Discord. The Discord page is still in Options › Infinity.
 
-**Testing it**
+**Updating**
 
-- **Play it in a friend room where everyone has 2.0.19-rc.1.** Everyone in a race must pick the next race the same way. Players on 2.0.18 may pick differently and load a different course, so mixed lobbies aren't a fair test.
+- **This update is required to play online.** Everyone in a race must pick the next race the same way, so older versions can't race with this one.
 - **Tell us how it goes.** If a race loads a different course for you than for the others, or every race is still an intermission, send us `mods/mkwmp/mkwmp.log` and `logs/mkw.log`.
 
 **Hosting a server?**
 
-- **Nothing to change for this test version.** The stable 2.0.19 will ask servers to set `[seats] min_mod_version = "2.0.19"`.
+- **Set `[seats] min_mod_version = "2.0.19"`** so older mods aren't seated with this one.
 
 ---
 **MKWRecompMP 2.0.18**: Time Trials records and ghosts are back online.
