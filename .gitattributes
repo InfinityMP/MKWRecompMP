@@ -1,1 +1,2 @@
 *.sh text eol=lf
+native/probe/i18n/*.json text eol=lf
