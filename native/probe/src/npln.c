@@ -2060,7 +2060,13 @@ static void install_profile_dispatch_trace(void) {
     // The race-end fallback of online races (raceend.h; its own guards; game 1.9.0)
     raceend_install(row);
     // The options of an online course vote (coursevote.h; its own guards; games 1.8.0 and 1.9.0)
-    coursevote_install(row);
+    // Classic VS for 2 races in 3 (hacks.h) reads the raced course from the same lists
+    if (coursevote_install(row)) {
+        char off[8] = "";
+        if (plat_getenv("MKWMP_NO_MIXED_CLASSIC", off, sizeof off) && !strcmp(off, "1"))
+            mlog("hacks: mixed Classic VS off (MKWMP_NO_MIXED_CLASSIC=1): every race after the first an intermission");
+        else hacks_set_raced(coursevote_raced_now);
+    }
     // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)
     grpc_install(row);
     // Install-time guards (GAME-1.8.0-ADDRESSES.md §3). The error-service post is the one functional target here:

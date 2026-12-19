@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // No online play with mkw-recomp's cheating hacks (the user's rule, 2026-11-28). Only what can be used to cheat counts:
 // Turbo, Freeze keys, a fixed seed ("Same randomness every time"), an input script, a logic rate other than 60. Unlock
-// everything, Skip movies, Straight to stay allowed. Classic GP / VS are turned off online (below).
+// everything, Skip movies, Straight to stay allowed. Classic GP is turned off online, Classic VS set per race (below).
 //
 // Every runtime: the settings are read with the runtime's cfg_get (g_rt) when the player goes online, then about once a
 // second while online. Plugin API 6 also has hacks_lock: locked while online, the runtime neutralises the live hacks
@@ -13,6 +13,7 @@
 #define MKWMP_HACKS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -68,21 +69,44 @@ unsigned hacks_watch(void);
 // The player left online (or was made to): the runtime's hacks are unlocked.
 void hacks_offline(void);
 
-// ---- Classic Grand Prix and Classic VS (MKW_CLASSIC_GP, MKW_CLASSIC_VS): off for everyone online. They change which
-// course a race after the first is on (the course itself, not the road to it): two players who differ would load
-// different races. Both were forced on from 2.0.8 to 2.0.14 (the user's rule, 2026-12-14) and are off since 2.0.15 (the
-// user's decision, 2026-12-16): the roads take the lobby around the map; without them the game's rule against recent
-// courses leaves too few of its 30 courses, and lobbies repeat the same ones (coursevote.h).
-// Allowed going online (hacks_going_online 0), and in hacks_watch, a switch that is on is turned off in Settings > Hacks
-// with MkwPluginApi.settings_set (it stays off afterwards; the runtime applies it live to later races). One try per
-// switch for each time online it is seen on (a runtime without the row, or an environment that pins it, is not asked
-// every second); logged once per try.
+// ---- Classic Grand Prix and Classic VS (MKW_CLASSIC_GP, MKW_CLASSIC_VS). They change which course a race after the
+// first is on (the course itself, not the road to it): two players who differ would load different races. Both were
+// forced on from 2.0.8 to 2.0.14 (the user's rule, 2026-12-14) and off from 2.0.15 to 2.0.18 (2026-12-16): with only
+// courses the game's rule against recent courses left too few of its 30, and lobbies repeated the same ones; with only
+// roads nearly every race was an intermission.
+// From 2.0.19 (the user's decision, 2026-12-19): Classic Grand Prix stays off online; Classic VS makes about 2 races in
+// 3 a course and 1 an intermission. The rule needs only what every player of a race has: when the game adds a race's
+// course c to its list of raced courses (hacks_set_raced: the list's head or count moved, so the same course twice
+// counts too), the next race is an intermission when hacks_road_after(c) (mix32(c) % 3 == 0), else a course, and
+// MKW_CLASSIC_VS is set to match while race c is run (the runtime rewrites the game's roads live, in seconds, for later
+// races). A player who joins at a race's start decides from that race, as the others do. The rule is a fixed split of
+// the courses: 1 in 3 of them leads to an intermission, so the share is about 1 in 3 over many courses, not per lobby,
+// and two intermissions in a row happen. The host's draw leaves out fewer recent races to keep options (coursevote.h).
+// The raced list as it was when going online (the game's history from before this lobby) decides nothing: until the
+// first race here the switch is off.
+// NOT PROVEN LIVE (2026-12-19): that the runtime's live scan reaches the copies online VS reads its roads from (proven
+// for Grand Prix only), when the game adds the raced course, and whether each game or only the host resolves the road
+// (if each game does, a player whose switch is behind races a different course). The mod logs every decision
+// ("race on ...") and the runtime its scans ("classic: ... vs on for future races: N places").
+// Every player of a lobby must run this rule: older mods are refused by the servers' min_mod_version.
+// Allowed going online (hacks_going_online 0), and in hacks_watch, a switch that differs from what is wanted is set in
+// Settings > Hacks with MkwPluginApi.settings_set: at once for a new decision, again every 5 ticks while the value does
+// not follow, with a warning in the log after 3 tries (a set that never lands, an environment that pins the value).
+// Leaving online turns Classic VS off again if this mod asked for it on, also while that set is still queued, and nothing
+// is set after it. Without a reader (no addresses for the game build, MKWMP_NO_MIXED_CLASSIC=1) both stay off online,
+// as in 2.0.18.
 enum { HACKS_TAB = 6 };   // settings_tabs' order: the Hacks tab
 #define HACKS_CLASSIC_GP MKWMP_CFG("CLASSIC_GP")
 #define HACKS_CLASSIC_VS MKWMP_CFG("CLASSIC_VS")
 // set: MkwPluginApi.settings_set (API 6), or NULL (nothing is changed). apply: makes a queued set happen (from
 // another thread settings_set only queues it for the next frame the mod's overlay draws), or NULL.
 void hacks_set_classic(int (*set)(int tab, const char *id, const char *value), void (*apply)(void));
+// now: the game's raced list (coursevote_raced_now): its newest course and its head and count, 1 when read; NULL:
+// Classic VS stays off.
+void hacks_set_raced(int (*now)(uint32_t *newest, uint32_t *pushes));
+// Pure: MurmurHash3's 32-bit finaliser; whether the race after one on `course` is an intermission (0 for course 0).
+uint32_t hacks_mix32(uint32_t h);
+int hacks_road_after(uint32_t course);
 
 #ifdef __cplusplus
 }

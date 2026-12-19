@@ -72,6 +72,16 @@ static int fake_set(int tab, const char *id, const char *value) {
 }
 static void fake_apply(void) { ++g_applies; }
 
+static uint32_t g_raced_now, g_raced_pushes;
+static int g_raced_ok = 1;
+static int fake_raced(uint32_t *newest, uint32_t *pushes) {
+    if (!g_raced_ok) return 0;
+    *newest = g_raced_now, *pushes = g_raced_pushes;
+    return 1;
+}
+static void race(uint32_t course) { g_raced_ok = 1, g_raced_now = course, ++g_raced_pushes; }   // the game adds a raced course
+static void raced_unreadable(void) { g_raced_ok = 0; }
+
 int main(void) {
     // ---- the runtime's cfg-bool
     CHECK(!hacks_cfg_bool(NULL) && !hacks_cfg_bool("") && !hacks_cfg_bool("0") && !hacks_cfg_bool("off") && !hacks_cfg_bool("False"));
@@ -200,7 +210,7 @@ int main(void) {
     hacks_set_classic(fake_set, fake_apply);
     g_sets = 0, g_applies = 0;
     CHECK(hacks_going_online() == 0 && g_sets == 2 && g_applies == 1 && g_set_tab == HACKS_TAB && !strcmp(g_set_value, "0"));
-    CHECK(strstr(g_line, "hacks: MKW_CLASSIC_VS on: turned off for online play") == g_line);
+    CHECK(strstr(g_line, "hacks: MKW_CLASSIC_VS turned off for online play") == g_line);
     CHECK(hacks_watch() == 0 && g_sets == 2 && g_applies == 1);   // not off yet (the frame has not come): not asked again
     set("MKW_CLASSIC_GP", "0"), set("MKW_CLASSIC_VS", "");   // off, and never set
     CHECK(hacks_watch() == 0 && hacks_going_online() == 0 && g_sets == 2);
@@ -214,6 +224,68 @@ int main(void) {
     set("MKW_TURBO", "4");   // refused online: nothing is changed
     CHECK(hacks_going_online() == HACK_TURBO && g_sets == 5);
     hacks_set_classic(NULL, NULL);
+
+    // ---- mixed Classic VS (2.0.19): the rule. About 1 race in 3 after a course is an intermission; the same course always
+    // gives the same answer (every player decides alike); course 0 (unknown) is never one
+    int roads = 0;
+    for (uint32_t c = 1; c <= 30000; ++c) roads += hacks_road_after(c * 2654435761u);
+    CHECK(roads > 9500 && roads < 10500);
+    CHECK(!hacks_road_after(0) && hacks_road_after(0x1234567u) == hacks_road_after(0x1234567u));
+    CHECK(hacks_mix32(0) == 0 && hacks_mix32(1) == 0x514e28b7u);   // MurmurHash3's fmix32
+    uint32_t road = 0, course = 0;
+    for (uint32_t c = 1; !road || !course; ++c) *(hacks_road_after(c) ? &road : &course) = c;
+
+    // ---- mixed Classic VS: switched per race from the course the game adds to its raced list, off before the first race
+    // here and when leaving
+    set("MKW_TURBO", "off"), set("MKW_CLASSIC_GP", "0"), set("MKW_CLASSIC_VS", "0");
+    g_set_result = 0, g_sets = 0, g_applies = 0;
+    hacks_set_classic(fake_set, fake_apply);
+    hacks_set_raced(fake_raced);
+    raced_unreadable();   // unreadable when going online: the first read later is the history, not a race
+    CHECK(hacks_going_online() == 0 && g_sets == 0);
+    race(course);   // the game's history from before this lobby: the same course as the first race here, below
+    CHECK(hacks_watch() == 0 && g_sets == 0);
+    race(course);   // the first race here, on the same course again: a race all the same
+    CHECK(hacks_watch() == 0 && g_sets == 1 && g_applies == 1 && !strcmp(g_set_id, "MKW_CLASSIC_VS") && !strcmp(g_set_value, "1"));
+    CHECK(strstr(g_line, "MKW_CLASSIC_VS turned on for online play"));
+    for (int i = 0; i < 4; ++i) CHECK(hacks_watch() == 0 && g_sets == 1);   // queued: given a moment
+    CHECK(hacks_watch() == 0 && g_sets == 2);   // still not on after 5 ticks: asked again
+    set("MKW_CLASSIC_VS", "1");   // the frame came
+    CHECK(hacks_watch() == 0 && g_sets == 2);
+    race(road);   // a race after which comes an intermission
+    CHECK(hacks_watch() == 0 && g_sets == 3 && !strcmp(g_set_value, "0") && strstr(g_line, "MKW_CLASSIC_VS turned off"));
+    set("MKW_CLASSIC_VS", "0");
+    raced_unreadable();   // unreadable for a moment (a draw has the list cut): the decision stands
+    CHECK(hacks_watch() == 0 && g_sets == 3);
+    g_raced_ok = 1;
+    race(course);
+    CHECK(hacks_watch() == 0 && g_sets == 4 && !strcmp(g_set_value, "1"));
+    hacks_offline();   // leaving with the set still queued (VS reads 0): off all the same, and nothing set after it
+    CHECK(g_sets == 5 && !strcmp(g_set_value, "0") && strstr(g_line, "MKW_CLASSIC_VS turned off: offline"));
+    race(course);
+    CHECK(hacks_watch() == 0 && g_sets == 5);   // a watch that was under way when the player left
+    hacks_offline();   // once
+    CHECK(g_sets == 5);
+    // a set that never lands: warned in the log after 3 tries
+    g_lines = 0;
+    CHECK(hacks_going_online() == 0 && g_sets == 5);
+    race(course);
+    for (int i = 0; i < 11; ++i) hacks_watch();
+    CHECK(g_sets == 8 && strstr(g_line, "MKW_CLASSIC_VS is still not on after 3 tries"));
+    for (int i = 0; i < 20; ++i) hacks_watch();
+    CHECK(g_sets == 12);   // still asked, every 5 ticks, without more lines
+    set("MKW_CLASSIC_VS", "1");
+    CHECK(hacks_watch() == 0 && strstr(g_line, "MKW_CLASSIC_VS is on at last"));
+    hacks_offline();
+    set("MKW_CLASSIC_VS", "0");
+    // the player's own Classic VS from offline is turned off going online, and not turned on again when leaving
+    const int before = g_sets;
+    set("MKW_CLASSIC_VS", "1");
+    CHECK(hacks_going_online() == 0 && g_sets == before + 1 && !strcmp(g_set_value, "0"));
+    set("MKW_CLASSIC_VS", "0");
+    hacks_offline();
+    CHECK(g_sets == before + 1);
+    hacks_set_raced(NULL), hacks_set_classic(NULL, NULL);
 
     printf("test_hacks: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -9,8 +9,8 @@
 // recent races name: the last 24 raced courses (g + 0x1f8), and every neighbour on the map of the last 7 destinations
 // (g + 0x1e8). With the roads between the courses (202) that leaves plenty. With Classic VS (on online from 2.0.8 to
 // 2.0.14) every race is on one of the 30 courses themselves: after some eight races 0 to 4 are left for 4 options, a slot
-// that gets none keeps what it held, and a lobby races the same few over and over. So Classic VS is off online since
-// 2.0.15 (hacks.h), and a normal draw is the game's alone.
+// that gets none keeps what it held, and a lobby races the same few over and over. So Classic VS was off online in 2.0.15
+// to 2.0.18, and is on for 2 races in 3 from 2.0.19 (hacks.h), with the shorter list below.
 //
 // What 2.0.13 and 2.0.14 did about it, for who tries again with Classic VS on: during the call, cut the raced list to the
 // newest 16 and the destinations to the newest one (where the lobby is now). 2.0.13 did it in VoteCourse (no effect
@@ -18,8 +18,10 @@
 // (Race_AirshipFortress_A_00), the other the areas they are in (AirshipFortress_00, 0xca4e20). Emptying the lists is
 // worse (the game prefers courses at a certain distance and goes back and forth between a few), and at least 9 courses
 // must be left: the game skips up to 5 per option at random.
-// The cut is now only for a draw that left an option empty (below). Only a list's head and count change, never a course
-// in it, and they are put back after it, for the game's other readers.
+// From 2.0.19, 2 races in 3 are on the courses themselves again (mixed Classic VS, hacks.h): every draw of the host
+// leaves out only the newest COURSEVOTE_KEEP_RACED races (at most about 6 courses of 30, plus the neighbours of the
+// last 7 destinations), and a draw that left an option empty also cuts the destinations (below). Only a list's head and
+// count change, never a course in it, and they are put back after it, for the game's other readers.
 //
 // The vote never stands still without options (the frozen track vote of 2026-12-15: "I cannot choose", "racing in the
 // void"). A guest waits in AIGlobalSeqVoteCourse's update until it has all four options (0x246a0b0), without end. The
@@ -48,10 +50,17 @@
 enum {
     COURSEVOTE_GRACE_MS = 3000,    // a host without options waits this long for its own draw or a late message
     COURSEVOTE_DREW_MS = 60000,    // a draw this recent is this vote's
+    COURSEVOTE_KEEP_RACED = 8,     // the newest races a host's draw leaves out (at least 9 courses must be left)
 };
 
 // Hook both nodes (1: at least the draw). Call once the game's code is loaded, while hooks can still go in.
 int coursevote_install(const struct game_addrs *a);
+// This game's list of raced courses (g + cv_raced): its newest entry (the course of the race now or last raced, the one
+// every player of that race loaded) and `pushes`, its head and count, which change with every course the game adds,
+// also the same course again. 1 when read; 0 before coursevote_install succeeded, while a draw has the list cut, when
+// two reads in a row differ (torn by the game's thread) or the list is unreadable. Any thread (reads only, each
+// pointer checked).
+int coursevote_raced_now(uint32_t *newest, uint32_t *pushes);
 
 // ---- pure logic (tests/test_coursevote.c) --------------------------------------------------------------------------
 // A list of the game: u32 *items +0, s32 capacity +8, s32 head +0xc, s32 count +0x10; entry i (0 the oldest) is at
@@ -63,6 +72,8 @@ struct coursevote_cut {
 };
 // The newest entry; 0 when the list is empty or not one this code understands.
 uint32_t coursevote_newest(const uint8_t *list);
+// head << 8 | count: changes with every entry added (a full list moves its head); 0 for a list that makes no sense.
+uint32_t coursevote_pushes(const uint8_t *list);
 // Keep the newest `keep` entries. Does nothing (on = 0) with no more than that, or with a list that makes no sense.
 void coursevote_cut(uint8_t *list, int keep, struct coursevote_cut *u);
 // Undo it, with what the game added meanwhile kept as the newest entries. A list that was cleared meanwhile stays.

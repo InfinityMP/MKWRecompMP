@@ -165,42 +165,136 @@ static void refused(unsigned mask, const char *what) {
     }
 }
 
+static void classic_release(void);
+
 void hacks_offline(void) {
     if (g_locked && g_lock) g_lock(0);
     g_locked = 0;
+    classic_release();
 }
 
-// ---- Classic Grand Prix and Classic VS: off for everyone online
+// ---- Classic Grand Prix: off for everyone online. Classic VS: off, or with a reader of the raced course on for 2 races
+// in 3 (hacks.h)
+enum { RETRY_TICKS = 5, LOUD_AFTER = 3 };   // hacks_watch ticks (about 1 s each) between tries; tries before a warning
 static int (*g_set)(int, const char *, const char *);
 static void (*g_apply)(void);
-static volatile unsigned g_classic_tried;   // the switches turned off since they were last seen off
+static int (*g_raced)(uint32_t *, uint32_t *);   // hacks_set_raced
+static volatile int32_t g_lock_classic;    // enforce and release one at a time (the online thread, the watch, a leave)
+static int g_live;                         // between going online and leaving: nothing is set outside it
+static unsigned g_tick;                    // classic_enforce calls
+static unsigned g_tried_at[2], g_tries[2]; // the tick of the last try per switch and the tries for what is wanted now
+static int g_want_seen[2];                 // the value those tries were for
+static int g_have_base;                    // the raced list was read once since going online
+static uint32_t g_pushes;                  // its head and count then, or at the last decision
+static uint32_t g_decided;                 // the raced course of the last decision (0: none yet)
+static int g_vs_want;                      // what that decision wants of MKW_CLASSIC_VS
+static int g_vs_ours;                      // this mod asked for MKW_CLASSIC_VS on (off again when leaving online)
+
+static void classic_lock(void) {
+    while (__atomic_exchange_n(&g_lock_classic, 1, __ATOMIC_ACQUIRE)) {}
+}
+static void classic_unlock(void) { __atomic_store_n(&g_lock_classic, 0, __ATOMIC_RELEASE); }
 
 void hacks_set_classic(int (*set)(int, const char *, const char *), void (*apply)(void)) {
+    classic_lock();
     g_set = set;
     g_apply = apply;
-    g_classic_tried = 0;
+    g_tries[0] = g_tries[1] = 0, g_tried_at[0] = g_tried_at[1] = 0, g_want_seen[0] = g_want_seen[1] = -1;
+    classic_unlock();
 }
 
-// The switches it asked the runtime to turn off (bit 1 Grand Prix, 2 VS)
-static unsigned classic_enforce(int fresh) {
+void hacks_set_raced(int (*now)(uint32_t *newest, uint32_t *pushes)) {
+    classic_lock();
+    g_raced = now;
+    g_have_base = 0, g_decided = 0, g_vs_want = 0;
+    classic_unlock();
+}
+
+uint32_t hacks_mix32(uint32_t h) {   // MurmurHash3's finaliser
+    h ^= h >> 16, h *= 0x85ebca6bu, h ^= h >> 13, h *= 0xc2b2ae35u, h ^= h >> 16;
+    return h;
+}
+
+int hacks_road_after(uint32_t course) { return course && hacks_mix32(course) % 3 == 0; }
+
+// MKW_CLASSIC_VS as the rule wants it now (1: on). A course the game adds to its raced list (its head or count moved,
+// also for the same course again) decides; the list as it was when going online is history and decides nothing.
+static int vs_wanted(void) {
+    uint32_t last = 0, pushes = 0;
+    if (!g_raced || !g_raced(&last, &pushes)) return g_decided ? g_vs_want : 0;
+    if (!g_have_base) {
+        g_have_base = 1, g_pushes = pushes;
+    } else if (pushes != g_pushes) {
+        g_pushes = pushes;
+        if (last) {
+            g_decided = last;
+            g_vs_want = !hacks_road_after(last);
+            mkwmp_log("hacks: race on %08x: the next race is %s (MKW_CLASSIC_VS %s)", last,
+                      g_vs_want ? "on a course" : "an intermission", g_vs_want ? "on" : "off");
+        }
+    }
+    return g_decided ? g_vs_want : 0;
+}
+
+// The switches it asked the runtime to change (bit 1 Grand Prix, 2 VS). Called with the lock held.
+static unsigned classic_enforce_locked(int fresh) {
     static const char *const keys[2] = {HACKS_CLASSIC_GP, HACKS_CLASSIC_VS};
     if (!g_set || !g_rt.cfg_get) return 0;
-    if (fresh) g_classic_tried = 0;   // each going online tries again
+    if (fresh) {   // each going online tries again, and decides again from the next race on
+        g_live = 1;
+        g_tries[0] = g_tries[1] = 0, g_want_seen[0] = g_want_seen[1] = -1;
+        g_have_base = 0, g_decided = 0, g_vs_want = 0;
+    }
+    if (!g_live) return 0;   // left online meanwhile
+    ++g_tick;
+    const int want[2] = {0, vs_wanted()};
     unsigned changed = 0;
     for (unsigned i = 0; i < 2; ++i) {
-        const unsigned bit = 1u << i;
-        if (!hacks_cfg_bool(g_rt.cfg_get(keys[i]))) {
-            g_classic_tried &= ~bit;
+        if (hacks_cfg_bool(g_rt.cfg_get(keys[i])) == want[i]) {
+            if (g_tries[i] >= LOUD_AFTER) mkwmp_log("hacks: %s is %s at last", keys[i], want[i] ? "on" : "off");
+            g_tries[i] = 0, g_want_seen[i] = want[i];
+            g_tried_at[i] = g_tick - RETRY_TICKS;   // as wanted: a change after it (the player's) is set at once
             continue;
         }
-        if (g_classic_tried & bit) continue;
-        g_classic_tried |= bit;
-        const int r = g_set(HACKS_TAB, keys[i], "0");
-        mkwmp_log("hacks: %s on: turned off for online play%s", keys[i], r ? " (refused by the runtime)" : "");
-        if (!r) changed |= bit;
+        if (g_want_seen[i] != want[i]) g_tries[i] = 0, g_want_seen[i] = want[i];   // a new decision: at once
+        else if (g_tick - g_tried_at[i] < RETRY_TICKS) continue;                  // asked: give it a moment
+        g_tried_at[i] = g_tick;
+        const int r = g_set(HACKS_TAB, keys[i], want[i] ? "1" : "0");
+        if (++g_tries[i] == LOUD_AFTER)   // a queued set that never lands, or a value the environment pins
+            mkwmp_log("hacks: %s is still not %s after %u tries%s: this game may race a different course than the others",
+                      keys[i], want[i] ? "on" : "off", g_tries[i], r ? " (refused by the runtime)" : "");
+        else if (g_tries[i] < LOUD_AFTER)
+            mkwmp_log("hacks: %s turned %s for online play%s", keys[i], want[i] ? "on" : "off",
+                      r ? " (refused by the runtime)" : "");
+        if (!r) {
+            changed |= 1u << i;
+            if (i == 1 && want[i]) g_vs_ours = 1;
+        }
     }
     if (changed && g_apply) g_apply();
     return changed;
+}
+
+static unsigned classic_enforce(int fresh) {
+    classic_lock();
+    const unsigned changed = classic_enforce_locked(fresh);
+    classic_unlock();
+    return changed;
+}
+
+// Leaving online: nothing is set any more, and Classic VS goes back off if this mod asked for it on (offline it would make
+// every VS race a course), also when that set is still queued
+static void classic_release(void) {
+    classic_lock();
+    g_live = 0;
+    g_have_base = 0, g_decided = 0, g_vs_want = 0;
+    if (g_vs_ours && g_set) {
+        g_vs_ours = 0;
+        const int r = g_set(HACKS_TAB, HACKS_CLASSIC_VS, "0");
+        mkwmp_log("hacks: %s turned off: offline%s", HACKS_CLASSIC_VS, r ? " (refused by the runtime)" : "");
+        if (!r && g_apply) g_apply();
+    }
+    classic_unlock();
 }
 
 unsigned hacks_going_online(void) {

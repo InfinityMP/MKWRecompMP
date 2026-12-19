@@ -25,6 +25,7 @@
 #include "../src/online/core.h"
 #include "../src/plat.h"
 #include "../src/ui/page_community.h"
+#include "../src/ui/page_online.h"
 #include "../src/ui/ui.h"
 
 #include <assert.h>
@@ -430,13 +431,9 @@ static void test_old_runtime(void) {
     printf("an older runtime: the dock icon without the Y shortcut, Friends as a page\n");
 }
 
-// ---- the Discord invitation, once per player: a popup on a runtime with MkwUiApi.popup, else the drawer. And Options
-// opens on Account with Infinity first: start_entry there, the hidden entry before it.
-static int invite_when_read(void) {   // the setting is read on the worker: the first call may come before it
-    for (int i = 0; i < 300; i++, plat_sleep_ms(10))
-        if (mkwmp_community_invite_once()) return 1;
-    return 0;
-}
+// ---- the Discord invitation: never by itself since 2.0.19 (signing in needs Discord); when asked for, a popup on a
+// runtime with MkwUiApi.popup, else the drawer. And Options opens on Account with Infinity first: start_entry there, the
+// hidden entry before it.
 
 // a runtime with popups and columns: the invitation in two columns, the card on the left
 static void test_invitation_columns(void) {
@@ -500,12 +497,14 @@ static void test_invitation(int popup) {
         assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
     }
 
-    assert(invite_when_read());
+    // going online through the game's Online Play shows nothing of the invitation, the first time either
+    mkwmp_online_play_clicked(1, "racer");
+    plat_sleep_ms(600);
+    assert(!fake_ui_popup_shown() && (!fake_ui_opened() || strcmp(fake_ui_opened(), "community")));
+    assert(!fake_ui_setting_is("community_invite", "1"));
+    mkwmp_community_show_page("community");   // asked for (as Options > Infinity's card does)
     if (popup) assert(!strcmp(fake_ui_popup_shown(), "community") && !fake_ui_opened());
     else assert(!fake_ui_popup_shown() && fake_ui_opened() && !strcmp(fake_ui_opened(), "community"));
-    assert(!mkwmp_community_invite_once());   // once
-    for (int i = 0; i < 300 && !fake_ui_setting_is("community_invite", "1"); i++) plat_sleep_ms(10);   // (the worker's)
-    assert(fake_ui_setting_is("community_invite", "1"));
 
     // Not now: the popup closes (the runtime takes its overlay down), or the drawer does
     fake_ui_press("cm.later");
@@ -523,7 +522,7 @@ static void test_invitation(int popup) {
     }
     assert(fake_ui_close() == 1);
     fake_ui_with_popup(0);
-    printf("invitation: %s, once; Not now closes it; Options opens on Account (%s)\n", popup ? "a popup" : "the drawer",
+    printf("invitation: never by itself going online; asked for, %s; Not now closes it; Options opens on Account (%s)\n", popup ? "a popup" : "the drawer",
            popup ? "start_entry" : "Infinity hidden until the page builds");
 }
 

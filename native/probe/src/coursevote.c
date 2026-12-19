@@ -33,6 +33,11 @@ uint32_t coursevote_newest(const uint8_t *list) {
     return rd32(at(rd64(list + L_ITEMS)) + 4 * (size_t)i);
 }
 
+uint32_t coursevote_pushes(const uint8_t *list) {
+    if (!sane(list)) return 0;
+    return (uint32_t)rds32(list + L_HEAD) << 8 | (uint32_t)rds32(list + L_COUNT);
+}
+
 void coursevote_cut(uint8_t *list, int keep, struct coursevote_cut *u) {
     memset(u, 0, sizeof *u);
     if (keep < 1 || !sane(list)) return;
@@ -116,14 +121,17 @@ static struct { uint64_t node, ms; int drew; } g_send;
 // The vote node in which this game has no options, since when, and its last such frame
 static struct { uint64_t node, since, last; } g_wait;
 static int g_again;   // inside a draw of ours: the hook only passes it on
+static volatile int32_t g_drawing;   // the host's lists are cut (draw): not this game's history for other threads
 
-// Run the node's enter with the host's lists cut to `keep` races and the current place (0: as they are). first: it is the game's own
-// call (the original, with the registers as they came); else a call of ours.
-static void draw(Cpu *c, const struct game_addrs *a, uint64_t node, int keep, int first) {
+// Run the node's enter with the host's raced list cut to `keep` races and its destinations to `keep_dests` (0: as they
+// are). first: it is the game's own call (the original, with the registers as they came); else a call of ours.
+static void draw(Cpu *c, const struct game_addrs *a, uint64_t node, int keep, int keep_dests, int first) {
     uint64_t g = rd64(at(a->re_global));
     uint8_t *raced = g ? at(rd64(at(g + a->cv_raced))) : NULL, *dests = g ? at(rd64(at(g + a->cv_dests))) : NULL;
     struct coursevote_cut r = {0}, d = {0};
-    if (keep && raced && dests) coursevote_cut(raced, keep, &r), coursevote_cut(dests, 1, &d);
+    plat_store(&g_drawing, 1);   // coursevote_raced_now reads nothing while a list is cut
+    if (keep && raced) coursevote_cut(raced, keep, &r);
+    if (keep_dests && dests) coursevote_cut(dests, keep_dests, &d);
     if (first) guesthook_original(c, g_orig_draw);
     else {
         g_again = 1;
@@ -132,13 +140,16 @@ static void draw(Cpu *c, const struct game_addrs *a, uint64_t node, int keep, in
     }
     if (d.on) coursevote_uncut(dests, &d);
     if (r.on) coursevote_uncut(raced, &r);
+    plat_store(&g_drawing, 0);
 }
 
 // Draw (and send) again until all four options have a course; the options after it
-static int draw_full(Cpu *c, const struct game_addrs *a, uint64_t node, const int *keep, int n, uint32_t opt[OPTIONS]) {
+// (keep[i] races and keep_dests[i] destinations at try i)
+static int draw_full(Cpu *c, const struct game_addrs *a, uint64_t node, const int *keep, const int *keep_dests, int n,
+                     uint32_t opt[OPTIONS]) {
     uint64_t gen = rd64(at(node + a->cv_gen));
     for (int i = 0; gen && i < n; i++) {
-        draw(c, a, node, keep[i], 0);
+        draw(c, a, node, keep[i], keep_dests[i], 0);
         if (options(gen + a->cv_options, opt)) return 1;
     }
     return 0;
@@ -154,16 +165,31 @@ static void hook_draw(Cpu *c) {
     const uint8_t *raced = at(rd64(at(g + a->cv_raced)));
     uint32_t last = coursevote_newest(raced);
     int32_t n_raced = last ? rds32(raced + L_COUNT) : 0;
-    draw(c, a, node, 0, 1);   // by the game's own rule: the game's own call first (the plugin API needs c->pc as it came)
+    // the game's own call first (the plugin API needs c->pc as it came), with only the newest COURSEVOTE_KEEP_RACED races
+    // left out: 2 races in 3 are on the courses themselves (hacks.h), and 24 of them would leave too few for 4 options
+    // A slot the draw gives no course keeps what it held: last vote's course on a game that was the host before, which
+    // looks like a full draw. Its course is cleared first, so the empty slot shows and is drawn again; put back on a
+    // game that is not the host (whose enter draws nothing).
+    uint64_t gen0 = rd64(at(node + a->cv_gen)), slot[OPTIONS] = {0};
+    uint32_t held[OPTIONS] = {0};
+    for (int i = 0; gen0 && i < OPTIONS; i++) {
+        slot[i] = rd64(at(gen0 + a->cv_options + 8 * (unsigned)i));
+        if (slot[i] && plat_mem_readable(at(slot[i])) >= 8) held[i] = rd32(at(slot[i] + 4)), wr32(at(slot[i] + 4), 0);
+        else slot[i] = 0;
+    }
+    draw(c, a, node, COURSEVOTE_KEEP_RACED, 0, 1);
     uint64_t ret = c->x[0], gen = rd64(at(node + a->cv_gen));
-    if (gen && online_host(c, a)) {
+    int host = gen && online_host(c, a);
+    for (int i = 0; !host && i < OPTIONS; i++)
+        if (slot[i] && !rd32(at(slot[i] + 4))) wr32(at(slot[i] + 4), (int32_t)held[i]);
+    if (host) {
         g_send.drew = 1;
-        static const int fewer[] = {8, 1};
+        static const int fewer[] = {COURSEVOTE_KEEP_RACED, 1}, fewer_dests[] = {1, 1};
         uint32_t opt[OPTIONS], was[OPTIONS];
         int full = options(gen + a->cv_options, opt);
         if (!full) {
             memcpy(was, opt, sizeof was);
-            full = draw_full(c, a, node, fewer, 2, opt);
+            full = draw_full(c, a, node, fewer, fewer_dests, 2, opt);
             say("the draw left an option empty (%08x %08x %08x %08x): drawn again, %s", was[0], was[1], was[2], was[3],
                 full ? "all four are there" : "still not all four");
         }
@@ -194,8 +220,8 @@ static int before_vote(Cpu *c, const struct game_addrs *a, uint64_t node, uint64
         say("this game is the host of a vote without options for %u s, and has no node to draw with", waited);
         return PASS;
     }
-    static const int keep[] = {0, 8, 1};
-    int full = draw_full(c, a, send, keep, 3, opt);
+    static const int keep[] = {COURSEVOTE_KEEP_RACED, COURSEVOTE_KEEP_RACED, 1}, keep_dests[] = {0, 1, 1};
+    int full = draw_full(c, a, send, keep, keep_dests, 3, opt);
     g_send.drew = 1, g_send.ms = now;
     uint64_t gen = rd64(at(send + a->cv_gen));
     for (int i = 0; full && i < OPTIONS; i++) {   // what the message does on every other game (type and course)
@@ -218,6 +244,28 @@ static void hook_vote(Cpu *c) {
         if (hold) return;
     }
     guesthook_original(c, g_orig_vote);
+}
+
+// One read of the raced list: its newest course and where its head and count stand (0: unreadable)
+static int raced_once(const struct game_addrs *a, uint32_t *newest, uint32_t *pushes) {
+    if (plat_mem_readable(at(a->re_global)) < 8) return 0;
+    uint64_t g = rd64(at(a->re_global));
+    if (!g || plat_mem_readable(at(g + a->cv_raced)) < 8) return 0;
+    const uint8_t *raced = at(rd64(at(g + a->cv_raced)));
+    if (!raced || plat_mem_readable(raced) < L_COUNT + 4 || !sane(raced)) return 0;
+    if (plat_mem_readable(at(rd64(raced + L_ITEMS))) < 4 * (size_t)rds32(raced + L_CAP)) return 0;
+    *newest = coursevote_newest(raced);
+    *pushes = coursevote_pushes(raced);
+    return 1;
+}
+
+int coursevote_raced_now(uint32_t *newest, uint32_t *pushes) {
+    const struct game_addrs *a = g_a;
+    uint32_t n1, p1, n2, p2;
+    if (!a || plat_load(&g_drawing) || !raced_once(a, &n1, &p1)) return 0;
+    if (!raced_once(a, &n2, &p2) || plat_load(&g_drawing) || n1 != n2 || p1 != p2) return 0;   // torn or cut meanwhile
+    *newest = n1, *pushes = p1;
+    return 1;
 }
 
 int coursevote_install(const struct game_addrs *a) {

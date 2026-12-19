@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
-// The page "community": see page_community.h. The setting and the pictures are read on the core's worker (a file and
+// The page "community": see page_community.h. The pictures are read on the core's worker (a file and
 // a decode are no work for the UI thread); the build and the canvas only use what that left.
 #include "page_community.h"
 
@@ -33,9 +33,6 @@ MKWMP_STR_TABLE(kCommunity, kCommunityEn)
 #define kLink (*mkwmp_discord_link_texts())
 
 enum { FILE_MAX = 2 << 20, SIDE_MAX = 2048, BANNER_H = 230, BANNER_POPUP_H = 150 };
-enum { DUE_UNKNOWN, DUE_YES, DUE_NO };
-
-static int32_t g_due;          // DUE_*: the setting as the worker read it
 static int32_t g_loading;      // the pictures' job was posted (again after a stop)
 static uint32_t g_bg, g_logo;  // their textures, 0 while there are none
 static int32_t g_bg_w = 1280, g_bg_h = 720;
@@ -48,7 +45,6 @@ static void release(void) {   // the core stops: the textures go before the tabl
     plat_store(&g_bg, 0);
     plat_store(&g_logo, 0);
     plat_store(&g_loading, 0);
-    plat_store(&g_due, DUE_UNKNOWN);
     if (ui && ui->texture_destroy) {
         if (bg) ui->texture_destroy(ui->ctx, bg);
         if (logo) ui->texture_destroy(ui->ctx, logo);
@@ -112,18 +108,6 @@ uint32_t mkwmp_community_art(uint32_t *logo, int32_t *bg_w, int32_t *bg_h) {
     if (bg_w) *bg_w = plat_load(&g_bg_w);
     if (bg_h) *bg_h = plat_load(&g_bg_h);
     return plat_load(&g_bg);
-}
-
-static void job_read(void *arg) {
-    (void)arg;
-    char v[8] = "";
-    online_core_setting_get(MKWMP_COMMUNITY_SETTING, v, sizeof v);
-    plat_store(&g_due, strcmp(v, "1") ? DUE_YES : DUE_NO);
-}
-
-static void job_seen(void *arg) {
-    (void)arg;
-    online_core_setting_set(MKWMP_COMMUNITY_SETTING, "1");
 }
 
 // ---- the banner: the background over the whole box (cut to its shape), the logo in the middle
@@ -409,15 +393,6 @@ static void show_page(const char *page_id) {
     }
 }
 
-int mkwmp_community_invite_once(void) {
-    int32_t due = DUE_YES;
-    if (!__atomic_compare_exchange_n(&g_due, &due, DUE_NO, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) return 0;
-    online_core_post(job_seen, NULL);   // the setting is written on the worker, never on the caller's thread
-    load_pictures();
-    show_page("community");
-    return 1;
-}
-
 // DISCORD_REQUIRED (online_core_on_discord_required): any thread, returns at once. The account's pages, the friends
 // service (every minute while refused) and the seat all say it: the page shows at most once every LINK_EVERY_MS.
 enum { LINK_EVERY_MS = 5 * 60 * 1000 };
@@ -443,7 +418,6 @@ int mkwmp_page_community_register(void) {
     register_entries(plat_load(&g_logo));
     start_watcher();
     online_core_on_discord_required(discord_required);
-    online_core_post(job_read, NULL);
     load_pictures();   // the logo is the sidebar entry's icon: read once, on the worker
     return 1;
 }

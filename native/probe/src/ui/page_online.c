@@ -243,13 +243,9 @@ void mkwmp_online_play_clicked(int online, const char *name) {
         char title[200];
         snprintf(title, sizeof title, TR("online.playing_as", "Playing as %s on %s"), name && name[0] ? name : "?", "Infinity");
         ui_toast(MKW_UI_TONE_INFO, "playing-as", title, "");
-        mkwmp_community_invite_once();   // the first time: the Discord invitation (ui/page_community.c)
         return;
     }
-    if (mkwmp_account_ready()) {   // set up, but the server or the session did not answer: their notices say why
-        mkwmp_community_invite_once();   // the invitation goes with the click itself, whatever the server answered
-        return;
-    }
+    if (mkwmp_account_ready()) return;   // set up, but the server or the session did not answer: their notices say why
     ui_toast(MKW_UI_TONE_WARN, "setup-needed", TR("online.setup_first", "Set up online play first"),
              TR("online.setup_first_text", "Choose your server and your account here, then pick Online Play again."));
     // the overlay opens on the tab Online (ui/pages.c registers it with the page "online"), Options > Account over it

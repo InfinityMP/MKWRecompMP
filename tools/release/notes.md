@@ -1,3 +1,21 @@
+**MKWRecompMP 2.0.19**: more races on the courses themselves online, and no more Discord popup.
+
+**Playing online**
+
+- **About 2 races in 3 are now on a full course, and 1 in 3 is an intermission.** Until now almost every race after a lobby's first was a road between two courses. The mod now switches Classic VS on or off before each race, the same way for every player in the race. Each course always leads to the same kind of next race, so the mix evens out over many courses rather than in every lobby, and two intermissions in a row can still happen.
+- **More courses to vote for.** The vote now skips fewer recently raced courses, so lobbies don't get stuck offering the same few.
+- **No more Discord popup.** The invitation that opened the first time you went online is gone: signing in already uses Discord. The Discord page is still in Options › Infinity.
+
+**Updating**
+
+- **This update is required to play online.** Everyone in a lobby must pick the next race the same way, so older versions can't race with this one.
+- **Tell us how it goes.** If a race loads a different course for you than for the others, send us `mods/mkwmp/mkwmp.log` and `logs/mkw.log`.
+
+**Hosting a server?**
+
+- **Set `[seats] min_mod_version = "2.0.19"`** so older mods aren't seated with this one.
+
+---
 **MKWRecompMP 2.0.18**: Time Trials records and ghosts are back online.
 
 **Time Trials**
