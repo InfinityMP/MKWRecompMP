@@ -1120,7 +1120,7 @@ fn matched(w: &World, a: &mut Player, b: &mut Player) -> (i64, i64) {
 
 #[test]
 fn with_bans_off_a_claimed_name_is_only_logged_and_replaced() {
-    let w = World::with_config(CoreConfig { ban_enforce: false, ..CoreConfig::default() });
+    let w = World::with_config(CoreConfig { ban_enforce: false, spoof_kick: false, ..CoreConfig::default() });
     let mut ana = sign_in_from(&w, &dev_ticket("Ana"), Some("203.0.113.1")).unwrap();
     let mut bia = sign_in_from(&w, &dev_ticket("Bia"), Some("203.0.113.2")).unwrap();
     let (_, ussid_b) = matched(&w, &mut ana, &mut bia);
