@@ -14,7 +14,7 @@ async fn main() {
     if let Some(config) = ghosts::config_for(&args) {
         tokio::spawn(ghosts::serve(config, rules.records()));
     }
-    // The mod and the server are released together with one version: a mod older than this server gets no seat.
-    seat::modver::deny_mods_older_than_server();
+    // A new release no longer refuses older mods (Alex, 2026-12-19: updates are required only for breaking changes).
+    // The minimum is `[seats] min_mod_version` in the server's config, raised when a release breaks older mods.
     npln_server::run(mkwmp_rules::PRODUCT, std::sync::Arc::new(rules)).await
 }

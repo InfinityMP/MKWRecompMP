@@ -20,9 +20,9 @@ queue_poll_secs = 5            # launcher poll while queued
 queue_timeout_secs = 30        # a queued player silent this long drops out
 lobby_endpoint = "127.0.0.1:8905"   # NPLN host:port handed to seated players
 # lobby_tokens_file = "../scratch/keys/lobby-tokens.txt"  # enables POST /seat/v1/lobby/roster
-# A mod older than this server's own release gets no seat (always; mods from 2.0.8 or before too). Offline is untouched.
-# latest_mod_url = "https://api.github.com/repos/InfinityMP/MKWRecompMP/releases/latest"   # also require the newest release (read every 10 minutes)
-# min_mod_version = "2.0.9"    # a fixed minimum (the highest of the three applies)
+# Older mods are seated unless a minimum is set (since 2.0.18; raise it when a release breaks older mods). Offline is untouched.
+# min_mod_version = "2.0.17"   # an older mod, or one from 2.0.8 or before, gets no seat
+# latest_mod_url = "https://api.github.com/repos/InfinityMP/MKWRecompMP/releases/latest"   # require the newest release (read every 10 minutes): a forced update with every release
 # allow_dev_mods = true        # development builds ("dev") get a seat: test hosts only, never on a public server
 
 [registry]

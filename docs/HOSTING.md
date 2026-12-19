@@ -158,13 +158,14 @@ An unban reaches the lobby within `roster_secs` (10 s); the profile and its PIN 
 
 To lock an abusive player out, `reset-pin` their gamertag (their PIN stops working; don't hand out the new one) and add it to `[registry] reserved_names` (then restart the server), so it never expires and nobody registers it. Don't `release` it: a free gamertag is registered again by the mod that still has its PIN. They can still register a new gamertag. Reports are deleted 90 days after they were filed.
 
-**Mod versions.** A mod older than your server's own release gets no seat. The mod and the server share one version
-number, so a 2.0.9 server takes MKWRecompMP 2.0.9 or newer. Mods from 2.0.8 or before don't send their version and are
-refused too. The player's mod opens a page that says to update, with the Update button. Offline play still works.
-Players who already have a seat keep it until they leave. Update the server with each release, or also set
-`[seats] latest_mod_url = "https://api.github.com/repos/InfinityMP/MKWRecompMP/releases/latest"`: the server then reads
-the newest release every 10 minutes and requires it. `[seats] min_mod_version = "X.Y.Z"` adds a fixed minimum. The
-highest of the three applies, and a test version (`-rc.N`) above it is let in. `[seats] allow_dev_mods = true` seats
+**Mod versions.** Since 2.0.18 a server no longer refuses mods older than its own release: updating is required only
+when a release breaks older mods, and its notes then say which minimum to set. `[seats] min_mod_version = "X.Y.Z"` is
+that minimum: an older mod gets no seat, and mods from 2.0.8 or before (they don't send their version) are refused too.
+The player's mod opens a page that says to update, with the Update button. Offline play still works. Players who
+already have a seat keep it until they leave. `[seats] latest_mod_url =
+"https://api.github.com/repos/InfinityMP/MKWRecompMP/releases/latest"` makes the server read the newest release every
+10 minutes and require it (a forced update with every release); the higher of the two applies, and a test version
+(`-rc.N`) above it is let in. `[seats] allow_dev_mods = true` seats
 development builds of the mod (version `dev`): use it on test servers only.
 
 **Voice and camera.** Voice chat and camera pictures are relayed only inside friend rooms; matchmade lobbies get none. A camera picture goes only to mutual friends in the room who asked for it (at most 4 each). The relay forwards both without decoding or storing them. `[lobby] video = false` turns cameras off on your server; `voice_port = 0` turns off both.

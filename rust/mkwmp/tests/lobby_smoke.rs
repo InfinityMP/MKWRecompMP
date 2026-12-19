@@ -104,6 +104,7 @@ bind = "127.0.0.1:0"
 capacity = 10
 bind = "127.0.0.1:{seat_port}"
 lobby_endpoint = "127.0.0.1:{npln}"
+min_mod_version = "{FLOOR}"
 {seat_cfg}
 [lobby]
 {roster}
@@ -341,8 +342,10 @@ fn seat_call(port: u16, method: &str, path: &str, bearer: Option<&str>, body: &s
     serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
 }
 
-/// The mod's version a seat asks with: the server's own (a mod older than the server gets no seat).
+/// The mod's version a seat asks with: the server's own.
 const MOD: &str = env!("CARGO_PKG_VERSION");
+/// The configured minimum (`[seats] min_mod_version`): since 2.0.18 the only one, below the server's own release.
+const FLOOR: &str = "2.0.17";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn roster_sync_ends_a_dropped_seat() {
@@ -448,18 +451,19 @@ async fn voice_relay_gives_matchmade_lobbies_no_voice() {
     use gateway::voice;
     let (lobby, cert) = start_with(true);
     let p = lobby.seat_port;
-    // a mod older than this server, or one that says no version (every mod before 2.0.9), gets no seat
+    // a mod below the configured minimum, or one that says no version (every mod before 2.0.9), gets no seat
     let pin = seat_call(p, "POST", "/seat/v1/profiles", None, r#"{"name":"Old"}"#)["pin"].as_str().unwrap().to_string();
     for extra in ["", r#","modVersion":"1.0.0""#, r#","modVersion":"dev""#] {
         let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"Old","pin":"{pin}"{extra}}}"#));
         assert_eq!(v["error"]["code"], "UPDATE_REQUIRED", "{extra}: {v}");
     }
     let s = seat_call(p, "GET", "/seat/v1/status", None, "");
-    assert_eq!(s["minModVersion"], MOD);
+    assert_eq!(s["minModVersion"], FLOOR);
+    // a mod older than the server but at the minimum is seated (no forced update with every release)
     let mut tickets = vec![];
-    for name in ["Vox", "Ear"] {
+    for (name, version) in [("Vox", FLOOR), ("Ear", MOD)] {
         let pin = seat_call(p, "POST", "/seat/v1/profiles", None, &format!(r#"{{"name":"{name}"}}"#))["pin"].as_str().unwrap().to_string();
-        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}","modVersion":"{MOD}"}}"#));
+        let v = seat_call(p, "POST", "/seat/v1/sessions", None, &format!(r#"{{"name":"{name}","pin":"{pin}","modVersion":"{version}"}}"#));
         tickets.push(v["ticket"]["token"].as_str().expect("seated with a ticket").to_string());
     }
     let udp = |t: &str| {
