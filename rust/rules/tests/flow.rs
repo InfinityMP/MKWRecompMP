@@ -848,6 +848,31 @@ fn a_public_race_changes_vr_and_every_profile_shows_it() {
     assert_eq!(bulk_get(&w, &fresh, &profile("battle", &a.uid)).get("Rating"), Some(&Value::Double(1500.0)));
 }
 
+/// A game publishes its own local VR in its PlayerStatic (2026-12: ~10000 kept from the days every result said 3000
+/// raw); every member, the writer too, gets the server's in its place. The rest of the document merges as written.
+#[test]
+fn a_player_static_shows_the_server_s_vr_not_the_game_s() {
+    let w = World::new(Policy::default());
+    let (mut a, mut b, [ua, _], _) = pair(&w, "Normal24");
+    let float = |v: f32| Value::Raw([&[0x25u8][..], &v.to_le_bytes()].concat());
+    let ps = format!("docs/PlayerStatic/{ua}");
+    for p in [&mut a, &mut b] {
+        send_frame(&w, p, Msg::new().bytes(1, "userSessions/current").msg(3, &listen(4, true, "docs/PlayerStatic")));
+    }
+    write(&w, &a, &ps, Fields::new().with("p2p_sid", Value::Int(77)), Some(&["p2p_sid"]));
+    let local = Fields::new().with("rating_point_coefficient", float(0.9)).with("rating_point_raw_value", float(3333.0));
+    write(&w, &a, &ps, local, Some(&["rating_point_coefficient", "rating_point_raw_value"]));
+    for p in [&mut a, &mut b] {
+        let last = changes(&pushes(p)).into_iter().last().unwrap();
+        assert_eq!(last.2, ps);
+        assert_eq!(last.3.get("rating_point_raw_value"), Some(&float(1500.0)), "a new player's, not the game's 3333");
+        assert_eq!(last.3.get("rating_point_coefficient"), Some(&float(1.0)));
+        assert_eq!(last.3.get("p2p_sid"), Some(&Value::Int(77)), "the rest merges as written");
+    }
+    let doc = get(&w, &b, &ps).unwrap();
+    assert_eq!(doc.get("rating_point_raw_value"), Some(&float(1500.0)));
+}
+
 #[test]
 fn a_newer_rom_meets_only_its_own() {
     // 1.8.0 (cv13) and a newer game (its own rom id) share Pia but not the game: never one lobby. The newer one still

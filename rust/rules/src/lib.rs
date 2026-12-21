@@ -111,6 +111,53 @@ impl WorldRules {
     pub fn records(&self) -> Arc<records::Records> {
         self.records.clone()
     }
+
+    /// A member's write of its own `PlayerStatic/<n>` in a lobby of `mode`, made to carry the server's VR: every game
+    /// fills its player's rating (node `+0x8e0`) from `rating_point_raw_value` there, and a game writes its own local
+    /// one, which can be far from `vr.db` (2026-12: games at VR ~10000 from the days every result said 3000 raw, the
+    /// server at 4500). The raw value becomes the writer's rating in the lobby's scope and the coefficient 1.0, as
+    /// in its profile. Only fields the write carries are changed, and nobody else's PlayerStatic.
+    pub fn server_rating(&self, mode: &str, name: &str, writer: &str, ussid: u32, fields: &mut Fields) {
+        if own_player_static(name, writer, ussid) != Some(true) {
+            return;
+        }
+        let rating = self.vr.get(writer, rating_scope(mode)).rating;
+        for (key, value) in [(RATING_RAW, rating), (RATING_COEFFICIENT, vr::COEFFICIENT)] {
+            if let Some(old) = fields.get(key) {
+                let new = same_kind(old, value);
+                fields.set(key, new);
+            }
+        }
+    }
+}
+
+/// `value` as a number of the kind `old` is: the game writes its floats as Value kind 4 (fixed32, kept as raw bytes
+/// here), and gets them back that way; any other kind becomes a double.
+fn same_kind(old: &Value, value: f64) -> Value {
+    match old {
+        Value::Raw(raw) if raw.len() == 5 && raw[0] == FLOAT_TAG => {
+            let mut bytes = vec![FLOAT_TAG];
+            bytes.extend_from_slice(&(value as f32).to_le_bytes());
+            Value::Raw(bytes)
+        }
+        _ => Value::Double(value),
+    }
+}
+
+/// Value field 4, wire type 5 (fixed32): a float.
+const FLOAT_TAG: u8 = (4 << 3) | 5;
+
+const RATING_RAW: &str = "rating_point_raw_value";
+const RATING_COEFFICIENT: &str = "rating_point_coefficient";
+
+/// The rating scope a lobby of `mode` shows: its own for battle and knockout lobbies, races' for everything else
+/// (rooms too).
+fn rating_scope(mode: &str) -> &'static str {
+    match mode {
+        "Battle24" => "battle",
+        "Survival24" => "survival",
+        _ => "normal",
+    }
 }
 
 impl GameRules for WorldRules {
@@ -235,6 +282,12 @@ impl GameRules for WorldRules {
 
     fn name_field(&self, name: &str, writer: &str, ussid: u32) -> Option<&'static str> {
         own_player_static(name, writer, ussid)?.then_some("name")
+    }
+
+    /// A member's own PlayerStatic carries the server's VR ([`WorldRules::server_rating`]). A memory lookup: this
+    /// runs under the lobby's lock.
+    fn rewrite_fields(&self, mode: &str, name: &str, writer: &str, ussid: u32, fields: &mut Fields) {
+        self.server_rating(mode, name, writer, ussid, fields);
     }
 
     /// The `Companion` document: `companion_state` 3 = follower of `leader_user_id`; 0 (none), 1 and 2 (leader) end a
@@ -432,6 +485,38 @@ mod tests {
             exp: 1_800_043_200,
         });
         assert!(ticket.starts_with("mkw1.") && ticket.len() <= 512, "{} bytes", ticket.len());
+    }
+
+    /// A game's own PlayerStatic carries the server's VR, whatever its game kept locally.
+    #[test]
+    fn a_player_static_carries_the_server_s_rating() {
+        let rules = WorldRules::default();
+        rules.ratings().set("ua", "normal", vr::Rating { rating: 1520.0, races: 3, updated: 1 });
+        rules.ratings().set("ua", "battle", vr::Rating { rating: 1480.0, races: 1, updated: 1 });
+        let float = |v: f32| Value::Raw([&[FLOAT_TAG][..], &v.to_le_bytes()].concat());
+        let local = Fields::new().with(RATING_COEFFICIENT, float(0.8)).with(RATING_RAW, float(3333.0));
+        let write = |mode: &str, name: &str, writer: &str, ussid: u32| {
+            let mut f = local.clone();
+            rules.server_rating(mode, name, writer, ussid, &mut f);
+            f
+        };
+        // its own document, by number or by user id: the lobby's scope, as the float kind the game wrote
+        let want = |r: f32| Fields::new().with(RATING_COEFFICIENT, float(1.0)).with(RATING_RAW, float(r));
+        assert_eq!(write("Normal24", "docs/PlayerStatic/7", "ua", 7), want(1520.0));
+        assert_eq!(write("Private24", "docs/PlayerStatic/ua", "ua", 7), want(1520.0));
+        assert_eq!(write("Battle24", "docs/PlayerStatic/7", "ua", 7), want(1480.0));
+        // no row yet: a new player's
+        assert_eq!(write("Survival24", "docs/PlayerStatic/7", "ua", 7), want(vr::START as f32));
+        // another's document, or another document, stays as written
+        assert_eq!(write("Normal24", "docs/PlayerStatic/8", "ua", 7), local);
+        assert_eq!(write("Normal24", "docs/Companion/7", "ua", 7), local);
+        // a write without the rating (name, vehicle...) gets none; a double stays a double
+        let mut name = Fields::new().with("name", Value::str("A"));
+        rules.server_rating("Normal24", "docs/PlayerStatic/7", "ua", 7, &mut name);
+        assert_eq!(name, Fields::new().with("name", Value::str("A")));
+        let mut double = Fields::new().with(RATING_RAW, Value::Double(3333.0));
+        rules.server_rating("Normal24", "docs/PlayerStatic/7", "ua", 7, &mut double);
+        assert_eq!(double.get(RATING_RAW), Some(&Value::Double(1520.0)));
     }
 
     #[test]
