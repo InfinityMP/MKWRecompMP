@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.20 — 2026-12-21
+
+- **Mod: the online menu shows the server's VR** (game 1.9.0; `MKWMP_NO_VR_SYNC=1` turns it off). The menu shows 3000 + floor(rating × coefficient × 3) from the save. The game copies the server's ratings into the save on the way in but leaves the coefficient alone, and most saves held 0, so the menu read 3000 for everyone. After the online menu scene's update (slot 0x3579f68, 0x1d41760), once per server answer for each mode, the mod writes that mode's pair {server rating, 1.0} through the game's own writer 0x2456820, as after a race. Online only, 34 guard words. Proven on DIABLO: 7370 / 7500 / 7500 (rating 1456.669; battle and knockout with no vr.db row show 1500). Not a breaking change: older mods still play.
+- **Server: lobbies show the server's VR, not each game's own** (93229004, npln b9cef4c). Each game writes its local rating into its PlayerStatic, and every game in the lobby reads the VR it shows from there. The lobby now replaces `rating_point_raw_value` and `rating_point_coefficient` of a member's own PlayerStatic with its vr.db rating for the lobby's scope and 1.0, in the float kind the game wrote.
+- **Server: vr.db's `vr` column is the VR the game shows**, 3000 + floor(3 × rating) (`vr::shown`); opening an older file rewrites each row's `vr` once (the rating is unchanged). Each profile read is logged with no user name ("vr: profile read"). Profile answers keep their doubles (cea3da78's kind-4 floats made every menu read 4500 and were rolled back in f351c3b9).
+- **Server (npln 4c62d9c, 887b69b, 1e9cb33)**: a name that is not the account's gamertag is kicked at once on single-player seats (`[lobby] spoof_kick`, default true; split-screen seats are only logged). The lobby and Nex watch for flooding players (`[lobby] flood = "watch"` by default: logs only; "enforce" kicks); a flood whose player quit ends at the 60 s sweep.
+
 ## 2.0.19 — 2026-12-19
 
 The same mod as 2.0.19-rc.1 (Alpha), released as stable.

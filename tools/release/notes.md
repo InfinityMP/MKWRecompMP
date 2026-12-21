@@ -1,3 +1,21 @@
+**MKWRecompMP 2.0.20**: your VR on the online menu is now the one the server keeps.
+
+**Playing online**
+
+- **The online menu shows your real VR.** Until now, Race, Knockout and Battle showed 3000 (or an old local number) whatever your VR on the server was. When you go online, the mod now saves the server's VR for each mode, so the menu shows it. A mode you haven't played online yet starts at 7500.
+- **Lobbies show everyone's server VR too**, not the old number each game kept locally.
+
+**Updating**
+
+- **This update is optional.** Older versions still play online with this one; they just keep showing the wrong VR on the menu.
+- **Tell us how it goes.** If the menu still shows 3000, send us `mods/mkwmp/mkwmp.log` (look for lines starting with "saved VR").
+
+**Hosting a server?**
+
+- **`vr.db` is updated once when the server starts**: its `vr` column now holds the VR the game shows (3000 + 3 × rating). Ratings don't change.
+- **New `[lobby]` settings**: `spoof_kick` (on by default) kicks a player whose name isn't their account's gamertag, and `flood` (`"watch"` by default, logging only) watches for players flooding the server.
+
+---
 **MKWRecompMP 2.0.19**: more races on the courses themselves online, and no more Discord popup.
 
 **Playing online**
