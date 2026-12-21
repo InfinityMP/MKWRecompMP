@@ -320,21 +320,19 @@ impl GameRules for WorldRules {
     }
 
     ///
-    /// Since 2026-12-21 `Rating` and `RatingCoefficient` go as floats (Value kind 4), as the game writes its own and as
-    /// the PlayerStatic rewrite answers (which the game takes): the online menu shows VR 3000 whatever was sent as a
-    /// double, as if it read 0. 1.0.0 keeps its double. Each read is logged without the user: its scope, whether the
-    /// user has a rating here, what was sent.
+    /// The online menu shows VR 3000 (a rating of 0) with these doubles. With both sent as floats (Value kind 4, live
+    /// 2026-12-21 20:29-20:31 UTC, rolled back) it showed 4500 for everyone: the 500 floor. How its reader takes them
+    /// is not known yet. Each read is logged without the user: its scope, whether the user has a rating here, what was
+    /// sent.
     fn stored_document(&self, name: &str, build: Option<&str>) -> Fields {
         let profile = vr::profile_of(name);
         let r = profile.map(|(scope, user)| self.vr.get(user, scope)).unwrap_or_default();
-        let old = build == Some(GAME_100);
-        let number = |v: f64| if old { Value::Double(v) } else { float(v) };
-        let mut fields = Fields::new().with("Rating", number(r.rating));
-        if !old {
+        let mut fields = Fields::new().with("Rating", Value::Double(r.rating));
+        if build != Some(GAME_100) {
             fields = fields
                 .with("RaceCount", Value::Int(r.races))
                 .with("RatingDisplay", Value::Int(vr::display(r.rating)))
-                .with("RatingCoefficient", number(vr::COEFFICIENT))
+                .with("RatingCoefficient", Value::Double(vr::COEFFICIENT))
                 .with("DriverId", Value::Int(0))
                 .with("StickerId", Value::Int(0));
         }
@@ -550,10 +548,10 @@ mod tests {
         assert_eq!(
             doc(None),
             Fields::new()
-                .with("Rating", float(1500.0))
+                .with("Rating", Value::Double(1500.0))
                 .with("RaceCount", Value::Int(0))
                 .with("RatingDisplay", Value::Int(4500))
-                .with("RatingCoefficient", float(1.0))
+                .with("RatingCoefficient", Value::Double(1.0))
                 .with("DriverId", Value::Int(0))
                 .with("StickerId", Value::Int(0))
         );
@@ -567,12 +565,12 @@ mod tests {
         rules.ratings().set(a, "normal", vr::Rating { rating: 1612.4, races: 3, updated: 1 });
         rules.ratings().set(b, "survival", vr::Rating { rating: 990.0, races: 9, updated: 1 });
         let get = |n: &str, f: &str| rules.stored_document(n, None).get(f).cloned();
-        assert_eq!(get(&name("normal", a), "Rating"), Some(float(1612.4)));
+        assert_eq!(get(&name("normal", a), "Rating"), Some(Value::Double(1612.4)));
         assert_eq!(get(&name("normal", a), "RatingDisplay"), Some(Value::Int(4837)));
         assert_eq!(get(&name("normal", a), "RaceCount"), Some(Value::Int(3)));
         // the same user's other scopes, and another user's profile (the lobby's rating list), are their own
-        assert_eq!(get(&name("battle", a), "Rating"), Some(float(1500.0)));
-        assert_eq!(get(&name("normal", b), "Rating"), Some(float(1500.0)));
+        assert_eq!(get(&name("battle", a), "Rating"), Some(Value::Double(1500.0)));
+        assert_eq!(get(&name("normal", b), "Rating"), Some(Value::Double(1500.0)));
         assert_eq!(get(&name("survival", b), "RaceCount"), Some(Value::Int(9)));
         assert_eq!(rules.stored_document(&name("normal", a), Some(GAME_100)), Fields::new().with("Rating", Value::Double(1612.4)));
     }
