@@ -3,7 +3,8 @@
 //! Every player's VR, kept in a SQLite file of this game's own (`vr.db`, next to the lobby's `server.toml`).
 //!
 //! What the game knows of a rating (1.9.0 code, `0x21333e0` / `0x21334a0`): a raw value (`Rating`, kept between 500
-//! and 3500) and a coefficient (`RatingCoefficient`, 0..1); it shows `floor(raw * coefficient * 3)`. The server owns the
+//! and 3500) and a coefficient (`RatingCoefficient`, 0..1); those getters give `floor(raw * coefficient * 3)`, and the
+//! VR the game puts on screen is 3000 more ([`shown`]). The server owns the
 //! raw value: the final referee result carries it in `ratings`, and the game takes it as is. The coefficient is a
 //! newcomer's ramp the game raises by itself after each race while it is below 1; here it is always 1.0, so the game
 //! never changes it and both sides show the same number.
@@ -18,7 +19,7 @@ use std::thread::JoinHandle;
 
 use rusqlite::{params, Connection};
 
-/// A new player's raw rating: the value this server has always answered (VR 4500 as the game shows it).
+/// A new player's raw rating: the value this server has always answered (VR 7500 as the game shows it).
 pub const START: f64 = 1500.0;
 /// The game's own bounds of a raw rating (`0x21333e0`: below 500 reads 500, above 3500 reads 3500).
 pub const MIN: f64 = 500.0;
@@ -37,9 +38,19 @@ pub const SCOPES: [&str; 3] = ["normal", "battle", "survival"];
 /// winner first or (as elimination order) loser first is not known yet, so they are kept but never changed.
 pub const RATED_SCOPES: [&str; 1] = ["normal"];
 
-/// The VR the game shows for a raw rating.
-pub fn shown(rating: f64) -> i64 {
+/// What the game puts on screen above the rating getters' value.
+pub const SHOWN_BASE: i64 = 3000;
+
+/// The rating getters' value for a raw rating, `floor(raw * coefficient * 3)`: what a profile's `RatingDisplay` says.
+pub fn display(rating: f64) -> i64 {
     (rating * COEFFICIENT * 3.0).floor() as i64
+}
+
+/// The VR the game shows for a raw rating: [`SHOWN_BASE`] + [`display`]. Seen live on 2026-12-21: in a lobby, 4 of 4
+/// players whose rating was known showed exactly this (1471.508 shows 7414), and the online menu, which reads no
+/// rating, shows 3000. This is the VR everything outside the game shows (`vr.db`'s `vr` column).
+pub fn shown(rating: f64) -> i64 {
+    SHOWN_BASE + display(rating)
 }
 
 /// One player's rating in one scope.
@@ -174,7 +185,7 @@ CREATE TABLE IF NOT EXISTS vr (
     user       TEXT    NOT NULL,  -- the player's user id, as in its profile documents' names
     scope      TEXT    NOT NULL,  -- normal | battle | survival
     rating     REAL    NOT NULL,  -- the game's raw Rating (500..3500)
-    vr         INTEGER NOT NULL,  -- the VR the game shows: floor(rating * 3)
+    vr         INTEGER NOT NULL,  -- the VR the game shows: 3000 + floor(rating * 3)
     race_count INTEGER NOT NULL,  -- rated matches played in this scope
     updated    INTEGER NOT NULL,  -- seconds since 1970
     PRIMARY KEY (user, scope)
@@ -196,6 +207,14 @@ impl Store {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.execute_batch(SCHEMA)?;
+        // Rows written before 2026-12-21 say floor(rating * 3), 3000 below the game: every `vr` becomes shown().
+        let fixed = db.execute(
+            "UPDATE vr SET vr = ?1 + CAST(rating * 3 AS INTEGER) WHERE vr != ?1 + CAST(rating * 3 AS INTEGER)",
+            params![SHOWN_BASE],
+        )?;
+        if fixed > 0 {
+            eprintln!("vr: {fixed} row(s) of {} now show the game's VR (3000 + 3 x rating)", path.display());
+        }
         let mut rows = HashMap::new();
         {
             let mut q = db.prepare("SELECT user, scope, rating, race_count, updated FROM vr")?;
@@ -222,6 +241,11 @@ impl Store {
     /// `user`'s rating in `scope` (a new player's when it has none).
     pub fn get(&self, user: &str, scope: &'static str) -> Rating {
         self.rows.lock().unwrap().get(&(user.to_owned(), scope)).copied().unwrap_or_default()
+    }
+
+    /// Whether `user` has a rating of its own in `scope` (not a new player's default).
+    pub fn has(&self, user: &str, scope: &'static str) -> bool {
+        self.rows.lock().unwrap().contains_key(&(user.to_owned(), scope))
     }
 
     /// Keep `user`'s new rating in `scope`; it reaches the file soon after.
@@ -336,7 +360,31 @@ mod tests {
         assert_eq!(tie, vec![1500.0, 1500.0]);
         assert_eq!(elo(&[(MIN, 1), (MAX, 0)]), vec![MIN, MAX]);
         assert_eq!(elo(&[(1700.0, 0)]), vec![1700.0]);
-        assert_eq!(shown(START), 4500);
+        assert_eq!((display(START), shown(START)), (4500, 7500));
+        assert_eq!((display(1471.508), shown(1471.508)), (4414, 7414), "as seen live");
+    }
+
+    /// A file of before 2026-12-21 says floor(rating * 3) in `vr`: opening it makes every row the game's VR.
+    #[test]
+    fn an_older_file_shows_the_game_s_vr() {
+        let dir = std::env::temp_dir().join(format!("mkwmp-vr-test-{}-{}", std::process::id(), line!()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("vr.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(SCHEMA).unwrap();
+            db.execute("INSERT INTO vr VALUES ('u1', 'normal', 1471.508, 4414, 25, 1), ('u2', 'battle', 1500.0, 4500, 0, 1)", []).unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        assert_eq!(s.get("u1", "normal").rating, 1471.508, "the rating itself is unchanged");
+        assert!(s.has("u1", "normal") && !s.has("u1", "battle"));
+        drop(s);
+        let db = Connection::open(&path).unwrap();
+        let vrs: Vec<i64> = db.prepare("SELECT vr FROM vr ORDER BY user").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(vrs, vec![7414, 7500]);
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -355,7 +403,7 @@ mod tests {
             let db = Connection::open(&path).unwrap();
             let (vr, races): (i64, i64) =
                 db.query_row("SELECT vr, race_count FROM vr WHERE user = 'u1' AND scope = 'normal'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-            assert_eq!((vr, races), (4591, 2));
+            assert_eq!((vr, races), (7591, 2));
         }
         let s = Store::open(&path).unwrap();
         assert_eq!(s.get("u1", "normal"), Rating { rating: 1530.5, races: 2, updated: 8 });

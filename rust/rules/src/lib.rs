@@ -114,9 +114,10 @@ impl WorldRules {
 
     /// A member's write of its own `PlayerStatic/<n>` in a lobby of `mode`, made to carry the server's VR: every game
     /// fills its player's rating (node `+0x8e0`) from `rating_point_raw_value` there, and a game writes its own local
-    /// one, which can be far from `vr.db` (2026-12: games at VR ~10000 from the days every result said 3000 raw, the
-    /// server at 4500). The raw value becomes the writer's rating in the lobby's scope and the coefficient 1.0, as
-    /// in its profile. Only fields the write carries are changed, and nobody else's PlayerStatic.
+    /// one, which can be far from `vr.db` (2026-12: games at VR ~10000 as shown, raw ~2333, kept from the days every
+    /// result said 3000 raw; the server at 7500 as shown for a new player). The raw value becomes the writer's rating
+    /// in the lobby's scope and the coefficient 1.0, as in its profile. Only fields the write carries are changed, and
+    /// nobody else's PlayerStatic.
     pub fn server_rating(&self, mode: &str, name: &str, writer: &str, ussid: u32, fields: &mut Fields) {
         if own_player_static(name, writer, ussid) != Some(true) {
             return;
@@ -135,13 +136,16 @@ impl WorldRules {
 /// here), and gets them back that way; any other kind becomes a double.
 fn same_kind(old: &Value, value: f64) -> Value {
     match old {
-        Value::Raw(raw) if raw.len() == 5 && raw[0] == FLOAT_TAG => {
-            let mut bytes = vec![FLOAT_TAG];
-            bytes.extend_from_slice(&(value as f32).to_le_bytes());
-            Value::Raw(bytes)
-        }
+        Value::Raw(raw) if raw.len() == 5 && raw[0] == FLOAT_TAG => float(value),
         _ => Value::Double(value),
     }
+}
+
+/// `value` as the game writes a float: Value kind 4 (fixed32).
+fn float(value: f64) -> Value {
+    let mut bytes = vec![FLOAT_TAG];
+    bytes.extend_from_slice(&(value as f32).to_le_bytes());
+    Value::Raw(bytes)
 }
 
 /// Value field 4, wire type 5 (fixed32): a float.
@@ -315,18 +319,34 @@ impl GameRules for WorldRules {
         self.records.call(path, user, name, body, now)
     }
 
+    ///
+    /// Since 2026-12-21 `Rating` and `RatingCoefficient` go as floats (Value kind 4), as the game writes its own and as
+    /// the PlayerStatic rewrite answers (which the game takes): the online menu shows VR 3000 whatever was sent as a
+    /// double, as if it read 0. 1.0.0 keeps its double. Each read is logged without the user: its scope, whether the
+    /// user has a rating here, what was sent.
     fn stored_document(&self, name: &str, build: Option<&str>) -> Fields {
-        let r = vr::profile_of(name).map(|(scope, user)| self.vr.get(user, scope)).unwrap_or_default();
-        let fields = Fields::new().with("Rating", Value::Double(r.rating));
-        if build == Some(GAME_100) {
-            return fields;
+        let profile = vr::profile_of(name);
+        let r = profile.map(|(scope, user)| self.vr.get(user, scope)).unwrap_or_default();
+        let old = build == Some(GAME_100);
+        let number = |v: f64| if old { Value::Double(v) } else { float(v) };
+        let mut fields = Fields::new().with("Rating", number(r.rating));
+        if !old {
+            fields = fields
+                .with("RaceCount", Value::Int(r.races))
+                .with("RatingDisplay", Value::Int(vr::display(r.rating)))
+                .with("RatingCoefficient", number(vr::COEFFICIENT))
+                .with("DriverId", Value::Int(0))
+                .with("StickerId", Value::Int(0));
         }
+        eprintln!(
+            "vr: profile read scope={} row={} rating={:.3} build={} fields={}",
+            profile.map_or("none", |(scope, _)| scope),
+            profile.is_some_and(|(scope, user)| self.vr.has(user, scope)),
+            r.rating,
+            build.unwrap_or("unknown"),
+            fields.0.len()
+        );
         fields
-            .with("RaceCount", Value::Int(r.races))
-            .with("RatingDisplay", Value::Int(vr::shown(r.rating)))
-            .with("RatingCoefficient", Value::Double(vr::COEFFICIENT))
-            .with("DriverId", Value::Int(0))
-            .with("StickerId", Value::Int(0))
     }
 }
 
@@ -530,10 +550,10 @@ mod tests {
         assert_eq!(
             doc(None),
             Fields::new()
-                .with("Rating", Value::Double(1500.0))
+                .with("Rating", float(1500.0))
                 .with("RaceCount", Value::Int(0))
                 .with("RatingDisplay", Value::Int(4500))
-                .with("RatingCoefficient", Value::Double(1.0))
+                .with("RatingCoefficient", float(1.0))
                 .with("DriverId", Value::Int(0))
                 .with("StickerId", Value::Int(0))
         );
@@ -547,12 +567,12 @@ mod tests {
         rules.ratings().set(a, "normal", vr::Rating { rating: 1612.4, races: 3, updated: 1 });
         rules.ratings().set(b, "survival", vr::Rating { rating: 990.0, races: 9, updated: 1 });
         let get = |n: &str, f: &str| rules.stored_document(n, None).get(f).cloned();
-        assert_eq!(get(&name("normal", a), "Rating"), Some(Value::Double(1612.4)));
+        assert_eq!(get(&name("normal", a), "Rating"), Some(float(1612.4)));
         assert_eq!(get(&name("normal", a), "RatingDisplay"), Some(Value::Int(4837)));
         assert_eq!(get(&name("normal", a), "RaceCount"), Some(Value::Int(3)));
         // the same user's other scopes, and another user's profile (the lobby's rating list), are their own
-        assert_eq!(get(&name("battle", a), "Rating"), Some(Value::Double(1500.0)));
-        assert_eq!(get(&name("normal", b), "Rating"), Some(Value::Double(1500.0)));
+        assert_eq!(get(&name("battle", a), "Rating"), Some(float(1500.0)));
+        assert_eq!(get(&name("normal", b), "Rating"), Some(float(1500.0)));
         assert_eq!(get(&name("survival", b), "RaceCount"), Some(Value::Int(9)));
         assert_eq!(rules.stored_document(&name("normal", a), Some(GAME_100)), Fields::new().with("Rating", Value::Double(1612.4)));
     }

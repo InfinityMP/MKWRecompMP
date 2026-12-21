@@ -798,7 +798,7 @@ fn game_versions_never_meet() {
     let old = bulk_get(&w, &ps[0], "docs/Rating/x");
     assert_eq!(old, Fields::new().with("Rating", Value::Double(1500.0)));
     let new = bulk_get(&w, &ps[1], "docs/Rating/x");
-    assert_eq!(new.get("RatingCoefficient"), Some(&Value::Double(1.0)));
+    assert_eq!(new.get("RatingCoefficient"), Some(&float(1.0)));
     assert!(new.contains("RaceCount") && new.contains("RatingDisplay") && new.contains("DriverId") && new.contains("StickerId"));
     // Someone who has not searched yet (the online menu's first read, or any read after a restart) is no 1.0.0.
     let fia = sign_in(&w, &dev_ticket("fia"));
@@ -810,6 +810,11 @@ fn bulk_get(w: &World, p: &Player, name: &str) -> Fields {
     let r = w.unary(p.conn, "/nn.npln.ugcstore.v1.Ugcstore/BulkGetDocuments", Some(&p.token), &Msg::new().bytes(2, name).into_bytes()).unwrap();
     let doc = wire::bytes_field(&r, 1).unwrap().unwrap();
     Fields::decode(wire::bytes_field(doc, 2).unwrap().unwrap()).unwrap()
+}
+
+/// A float as the game writes it, and as profiles and PlayerStatic ratings are answered: Value kind 4 (fixed32).
+fn float(v: f32) -> Value {
+    Value::Raw([&[0x25u8][..], &v.to_le_bytes()].concat())
 }
 
 fn profile(scope: &str, uid: &str) -> String {
@@ -842,10 +847,10 @@ fn a_public_race_changes_vr_and_every_profile_shows_it() {
     assert_eq!((ra.clone(), rb.clone()), (Some(Value::Double(1516.0)), Some(Value::Double(1484.0))));
     // Every profile read now shows it: the player's own, another player's, a reader that never searched.
     let pa = bulk_get(&w, &b, &profile("normal", &a.uid));
-    assert_eq!((pa.get("Rating"), pa.get("RatingDisplay"), pa.get("RaceCount")), (ra.as_ref(), Some(&Value::Int(4548)), Some(&Value::Int(1))));
+    assert_eq!((pa.get("Rating"), pa.get("RatingDisplay"), pa.get("RaceCount")), (Some(&float(1516.0)), Some(&Value::Int(4548)), Some(&Value::Int(1))));
     assert_eq!(bulk_get(&w, &fresh, &profile("normal", &b.uid)).get("RatingDisplay"), Some(&Value::Int(4452)));
     // Other scopes are untouched.
-    assert_eq!(bulk_get(&w, &fresh, &profile("battle", &a.uid)).get("Rating"), Some(&Value::Double(1500.0)));
+    assert_eq!(bulk_get(&w, &fresh, &profile("battle", &a.uid)).get("Rating"), Some(&float(1500.0)));
 }
 
 /// A game publishes its own local VR in its PlayerStatic (2026-12: ~10000 kept from the days every result said 3000
@@ -854,7 +859,6 @@ fn a_public_race_changes_vr_and_every_profile_shows_it() {
 fn a_player_static_shows_the_server_s_vr_not_the_game_s() {
     let w = World::new(Policy::default());
     let (mut a, mut b, [ua, _], _) = pair(&w, "Normal24");
-    let float = |v: f32| Value::Raw([&[0x25u8][..], &v.to_le_bytes()].concat());
     let ps = format!("docs/PlayerStatic/{ua}");
     for p in [&mut a, &mut b] {
         send_frame(&w, p, Msg::new().bytes(1, "userSessions/current").msg(3, &listen(4, true, "docs/PlayerStatic")));
@@ -891,7 +895,7 @@ fn a_newer_rom_meets_only_its_own() {
     let bulk = Msg::new().bytes(2, "docs/Rating/x").into_bytes();
     let r = w.unary(ps[1].conn, "/nn.npln.ugcstore.v1.Ugcstore/BulkGetDocuments", Some(&ps[1].token), &bulk).unwrap();
     let doc = Fields::decode(wire::bytes_field(wire::bytes_field(&r, 1).unwrap().unwrap(), 2).unwrap().unwrap()).unwrap();
-    assert_eq!(doc.get("RatingCoefficient"), Some(&Value::Double(1.0)));
+    assert_eq!(doc.get("RatingCoefficient"), Some(&float(1.0)));
 }
 
 #[test]
