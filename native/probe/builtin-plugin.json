@@ -24,6 +24,7 @@
     "src/anticheat.c",
     "src/achook.c",
     "src/raceend.c",
+    "src/vrsync.c",
     "src/coursevote.c",
     "src/grpctrace.c",
     "src/grpchook.c",

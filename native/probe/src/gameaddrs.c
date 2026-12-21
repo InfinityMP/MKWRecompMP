@@ -619,6 +619,36 @@ static const struct game_addrs kRows[] = {
             .d_idle = 0x110, .d_held = 0x114, .d_rstick = 0x128, .d_src = 0x158, .d_on = 0x170, .d_conn = 0x198,
             .d_size = 0x1a0,
         },
+        // The saved VR coefficients (vrsync.h), read in 1.9.0's disassembly 2026-12-21. The online menu shows
+        // 3000 + floor(clamp(rating, 500..3500) * clamp(coef, 0..1) * 3) of the save (0x2456610 races, 0x24566c0
+        // battle, 0x2456770 knockout; below 0: 3000). The profile reader (0x70aa00) keeps each mode's Rating (read as
+        // a double, 0x70b390) at entry + 0, its time at + 8 and 1 at + 0x10; the scene update 0x1d41760 (slot
+        // 0x3579f68, tail call into 0x1d41800) copies it into the save (0x1d41c38) and leaves the coefficient alone
+        // unless it is below 0 (then 0.0). 0x2456820(mode, &pair) writes both, as after a race.
+        .vs_update = M(0x1d41760), .vs_slot = M(0x3579f68), .vs_net = M(0x37faf90), .vs_write = M(0x2456820),
+        .vs_profiles = 0xb0, .vs_entries = 0x67a0, .vs_entry_size = 0x18,
+        .vs_guard = {
+            {M(0x1d41760), 0xd503237f},                                // pacibsp: the update's start
+            {M(0x1d417dc), 0x14000009},                                // b 0x1d41800: the copy's state machine
+            {M(0x1d41c54), 0x940fd0d7}, {M(0x1d41c58), 0x91401815},   // bl 0x2135fb0; add x21, x0, #0x6000
+            {M(0x1d41c5c), 0xb9479aa8},                                // ldr w8, [x21, #0x798]: the reader's state
+            {M(0x1d41c78), 0x395ec2a8}, {M(0x1d41c84), 0xbd47a2a0},   // races: valid +0x7b0, rating +0x7a0
+            {M(0x1d41cac), 0x395f22a8}, {M(0x1d41cb8), 0xbd47baa0},   // battle: +0x7c8, +0x7b8
+            {M(0x1d41ce0), 0x395f82a8}, {M(0x1d41cec), 0xbd47d2a0},   // knockout: +0x7e0, +0x7d0
+            {M(0x2135fb0), 0xb000b628}, {M(0x2135fb4), 0x913e4108},   // adrp/add 0x37faf90
+            {M(0x2135fb8), 0xf9400108}, {M(0x2135fbc), 0xf9405900},   // ldr x8, [x8]; ldr x0, [x8, #0xb0]
+            {M(0x70b39c), 0xbd0002a0}, {M(0x70b3a4), 0xf90006a0},     // the reader: str s0, [x21]; str x0, [x21, #8]
+            {M(0x70b3a8), 0x390042bc},                                 // strb w28, [x21, #0x10]
+            {M(0x245683c), 0xaa0103f4},                                // the write: mov x20, x1 (the pair)
+            {M(0x245684c), 0x7100081f}, {M(0x2456854), 0x7100041f},   // cmp w0, #2; cmp w0, #1
+            {M(0x245685c), 0x350002a0},                                // cbnz w0: mode 0 below
+            {M(0x2456860), 0xbd400280}, {M(0x2456868), 0x97ff31be},   // races: ldr s0, [x20]; bl rating setter
+            {M(0x245686c), 0xbd400680}, {M(0x2456874), 0x97ff31b7},   // ldr s0, [x20, #4]; bl coefficient setter
+            {M(0x245687c), 0xbd400280}, {M(0x2456884), 0x97ff31a7},   // battle
+            {M(0x2456888), 0xbd400680}, {M(0x2456890), 0x97ff3198},
+            {M(0x2456898), 0xbd400280}, {M(0x24568a0), 0x97ff31c0},   // knockout
+            {M(0x24568a4), 0xbd400680}, {M(0x24568ac), 0x97ff31b1},
+        },
         .bulkget_lr = M(0x2135818), .bulkget_fn = M(0x15d5130),
         .ctl_event_sink = M(0x212d570),
         .ctl_next_lr = M(0x29ad640), .ctl_prepare_lr = M(0x29acba0), .ctl_mode = 0x4c8, .ctl_phase = 0x4cc,
@@ -749,6 +779,15 @@ int game_guard_coursevote(const struct game_addrs *a) {
     int n = 0;
     for (size_t i = 0; i < sizeof a->cv_guard / sizeof a->cv_guard[0] && a->cv_guard[i].at; i++, n++)
         if (!game_guard_words("course vote", a->cv_guard[i].at, &a->cv_guard[i].word, 1)) return 0;
+    return n > 0;
+}
+
+int game_guard_vrsync(const struct game_addrs *a) {
+    if (!a || !a->vs_update || !a->vs_slot || !a->vs_net || !a->vs_write || !a->vs_entry_size) return 0;
+    if (!game_guard_slot("saved VR", a->vs_slot, 0, a->vs_update)) return 0;
+    int n = 0;
+    for (size_t i = 0; i < sizeof a->vs_guard / sizeof a->vs_guard[0] && a->vs_guard[i].at; i++, n++)
+        if (!game_guard_words("saved VR", a->vs_guard[i].at, &a->vs_guard[i].word, 1)) return 0;
     return n > 0;
 }
 

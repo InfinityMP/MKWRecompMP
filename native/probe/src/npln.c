@@ -27,6 +27,7 @@
 #include "natcheck.h"
 #include "nnssl.h"
 #include "raceend.h"
+#include "vrsync.h"
 #include "coursevote.h"
 #include "rosterhook.h"
 #include "probe.h"
@@ -2067,6 +2068,8 @@ static void install_profile_dispatch_trace(void) {
             mlog("hacks: mixed Classic VS off (MKWMP_NO_MIXED_CLASSIC=1): every race after the first an intermission");
         else hacks_set_raced(coursevote_raced_now);
     }
+    // The saved VR coefficients, so the online menu shows the server's VR (vrsync.h; its own guards; game 1.9.0)
+    vrsync_install(row);
     // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)
     grpc_install(row);
     // Install-time guards (GAME-1.8.0-ADDRESSES.md §3). The error-service post is the one functional target here:

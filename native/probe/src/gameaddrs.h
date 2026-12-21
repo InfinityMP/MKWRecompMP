@@ -184,6 +184,17 @@ struct game_addrs {
     uint8_t cv_slot, vc_slot;
     uint16_t cv_gen, cv_options, cv_raced, cv_dests, vc_made, vc_options;
     struct game_guard cv_guard[56];
+    // vrsync.c: the saved VR coefficients (vrsync.h). 0 vs_update: off for the build (1.0.0, 1.8.0).
+    //   vs_slot: the address of the vtable slot that holds vs_update, a per-frame update of the online menu's scene
+    //     (hooked; it runs the copy of the server's ratings into the save).
+    //   vs_net: the address of the online manager's pointer; [vs_net] + vs_profiles: the profile reader's object, whose
+    //     + vs_entries + i * vs_entry_size is mode i's answer (0 races, 1 battle, 2 knockout): + 0 the server's
+    //     rating (float), + 8 when it came (u64), + 0x10 1 once it came.
+    //   vs_write(i, &{rating, coefficient}): the save's two floats of mode i (as the game writes after a race).
+    //   vs_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t vs_update, vs_slot, vs_net, vs_write;
+    uint16_t vs_profiles, vs_entries, vs_entry_size;
+    struct game_guard vs_guard[40];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions
@@ -278,6 +289,8 @@ int game_guard_grpc(const struct game_addrs *a);
 int game_guard_raceend(const struct game_addrs *a);
 // coursevote.c's (cv_*, vc_*): both classes' slots hold their functions, and every cv_guard word holds.
 int game_guard_coursevote(const struct game_addrs *a);
+// vrsync.c's (vs_*): the slot holds vs_update, and every vs_guard word holds.
+int game_guard_vrsync(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
 // once, at the game's first gated SDK call, so an offline session already shows whether the row fits). Returns the
 // number of failed guards, -1 without a row. Only meaningful once main is mapped, and before any vtable is hooked.
