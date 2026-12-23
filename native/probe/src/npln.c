@@ -2061,12 +2061,14 @@ static void install_profile_dispatch_trace(void) {
     // The race-end fallback of online races (raceend.h; its own guards; game 1.9.0)
     raceend_install(row);
     // The options of an online course vote (coursevote.h; its own guards; games 1.8.0 and 1.9.0)
-    // Classic VS for 2 races in 3 (hacks.h) reads the raced course from the same lists
+    // Classic VS for 2 races in 3 (hacks.h) reads the raced course from the same lists: off from 2.0.21 (the game's own
+    // intermissions, Random a course of its own), on for a test with MKWMP_MIXED_CLASSIC=1 (every player of a lobby)
     if (coursevote_install(row)) {
-        char off[8] = "";
-        if (plat_getenv("MKWMP_NO_MIXED_CLASSIC", off, sizeof off) && !strcmp(off, "1"))
-            mlog("hacks: mixed Classic VS off (MKWMP_NO_MIXED_CLASSIC=1): every race after the first an intermission");
-        else hacks_set_raced(coursevote_raced_now);
+        char on[8] = "";
+        if (plat_getenv("MKWMP_MIXED_CLASSIC", on, sizeof on) && !strcmp(on, "1")) {
+            mlog("hacks: mixed Classic VS on (MKWMP_MIXED_CLASSIC=1): 2 races in 3 on a course");
+            hacks_set_raced(coursevote_raced_now);
+        }
     }
     // The saved VR coefficients, so the online menu shows the server's VR (vrsync.h; its own guards; game 1.9.0)
     vrsync_install(row);

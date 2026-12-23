@@ -10,7 +10,7 @@
 // (g + 0x1e8). With the roads between the courses (202) that leaves plenty. With Classic VS (on online from 2.0.8 to
 // 2.0.14) every race is on one of the 30 courses themselves: after some eight races 0 to 4 are left for 4 options, a slot
 // that gets none keeps what it held, and a lobby races the same few over and over. So Classic VS was off online in 2.0.15
-// to 2.0.18, and is on for 2 races in 3 from 2.0.19 (hacks.h), with the shorter list below.
+// to 2.0.18, on for 2 races in 3 in 2.0.19 and 2.0.20 (hacks.h), and off again from 2.0.21 (below).
 //
 // What 2.0.13 and 2.0.14 did about it, for who tries again with Classic VS on: during the call, cut the raced list to the
 // newest 16 and the destinations to the newest one (where the lobby is now). 2.0.13 did it in VoteCourse (no effect
@@ -18,10 +18,24 @@
 // (Race_AirshipFortress_A_00), the other the areas they are in (AirshipFortress_00, 0xca4e20). Emptying the lists is
 // worse (the game prefers courses at a certain distance and goes back and forth between a few), and at least 9 courses
 // must be left: the game skips up to 5 per option at random.
-// From 2.0.19, 2 races in 3 are on the courses themselves again (mixed Classic VS, hacks.h): every draw of the host
-// leaves out only the newest COURSEVOTE_KEEP_RACED races (at most about 6 courses of 30, plus the neighbours of the
-// last 7 destinations), and a draw that left an option empty also cuts the destinations (below). Only a list's head and
-// count change, never a course in it, and they are put back after it, for the game's other readers.
+// From 2.0.19 to 2.0.20, 2 races in 3 were on the courses themselves (mixed Classic VS, hacks.h) and every draw of the
+// host left out only the newest 8 races. From 2.0.21 the races are the game's own again (intermissions, the user's
+// decision of 2026-12-23) and so is the host's first draw; a draw that left an option empty is done again with the
+// newest COURSEVOTE_KEEP_RACED races and destinations, then one (below). Only a list's head and count change, never a
+// course in it, and they are put back after it, for the game's other readers.
+//
+// Random (2.0.21). The fourth option is Random. In 1.0.0 it is a course of its own, drawn without the pull towards the
+// other three (0x2469800 with its third argument 1): a course far away, raced for 3 laps. 1.8.0 and 1.9.0 then roll 0..3
+// and copy that option's 12 bytes over it (1.9.0 0x2467ecc..0x2467f20, 1.8.0 0x2436b6c..0x2436bc0; 1.0.0 has no such
+// step, read in the three builds 2026-12-23): 3 times in 4 Random is one of the three shown, mostly the road to it, an
+// intermission. Every option is written the same way (type 0, the course at +4 and +8), so a copy is the one thing that
+// tells: Random's 12 bytes equal another option's. The copy is a direct call, out of the plugin API's reach; so the
+// host, when its SendVoteElection draw (and send) has a copied Random, draws and sends again (the message is the same as
+// for an empty option; SendVoteElection is several steps before the vote opens, and the game keeps the last message),
+// up to COURSEVOTE_RANDOM_TRIES times: about 9 votes in 10 get a Random of the game's own. Not in a new host's draw
+// inside the vote (below): the guests there take the first full set. Only the host needs this version; the others take
+// the options it sends. Not proven live yet: that the guests keep the last of several full sets, and that a far Random
+// gives 3 laps on 1.9.0.
 //
 // The vote never stands still without options (the frozen track vote of 2026-12-15: "I cannot choose", "racing in the
 // void"). A guest waits in AIGlobalSeqVoteCourse's update until it has all four options (0x246a0b0), without end. The
@@ -50,7 +64,8 @@
 enum {
     COURSEVOTE_GRACE_MS = 3000,    // a host without options waits this long for its own draw or a late message
     COURSEVOTE_DREW_MS = 60000,    // a draw this recent is this vote's
-    COURSEVOTE_KEEP_RACED = 8,     // the newest races a host's draw leaves out (at least 9 courses must be left)
+    COURSEVOTE_KEEP_RACED = 8,     // the newest races a repeated draw leaves out (at least 9 courses must be left)
+    COURSEVOTE_RANDOM_TRIES = 8,   // draws again for a copied Random: (3/4)^8, 1 vote in 10, keeps the copy
 };
 
 // Hook both nodes (1: at least the draw). Call once the game's code is loaded, while hooks can still go in.
@@ -78,5 +93,8 @@ uint32_t coursevote_pushes(const uint8_t *list);
 void coursevote_cut(uint8_t *list, int keep, struct coursevote_cut *u);
 // Undo it, with what the game added meanwhile kept as the newest entries. A list that was cleared meanwhile stays.
 void coursevote_uncut(uint8_t *list, const struct coursevote_cut *u);
+// The option (0..2) whose 12 bytes Random (opt[3]) copies; -1 when it copies none, has no course (+4 is 0) or an
+// option is missing (NULL).
+int coursevote_random_copy(const uint8_t *const opt[4]);
 
 #endif

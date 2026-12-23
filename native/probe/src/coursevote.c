@@ -57,6 +57,14 @@ void coursevote_uncut(uint8_t *list, const struct coursevote_cut *u) {
     wr32(list + L_HEAD, head), wr32(list + L_COUNT, count);
 }
 
+int coursevote_random_copy(const uint8_t *const opt[4]) {
+    enum { SIZE = 12 };   // type +0, course +4 and +8 (0x2467eb8, 0x2467ecc..0x2467f20)
+    if (!opt || !opt[3] || !rd32(opt[3] + 4)) return -1;
+    for (int i = 0; i < 3; i++)
+        if (opt[i] && !memcmp(opt[i], opt[3], SIZE)) return i;
+    return -1;
+}
+
 // ---- what the game's thread saw, for the logging thread (no file and no log on the game's thread): lines, each slot
 // taken by an atomic ticket and handed over by its `ready` flag; a full ring drops the line and counts it
 enum { RING = 16 };
@@ -155,6 +163,43 @@ static int draw_full(Cpu *c, const struct game_addrs *a, uint64_t node, const in
     return 0;
 }
 
+// The option the host's Random copies (coursevote.h), -1 for none or an option that cannot be read
+static int random_copy(const struct game_addrs *a, uint64_t node) {
+    uint64_t gen = rd64(at(node + a->cv_gen));
+    const uint8_t *opt[OPTIONS];
+    for (int i = 0; i < OPTIONS; i++) {
+        uint64_t o = gen ? rd64(at(gen + a->cv_options + 8 * (unsigned)i)) : 0;
+        if (!o || plat_mem_readable(at(o)) < 12) return -1;
+        opt[i] = at(o);
+    }
+    return coursevote_random_copy(opt);
+}
+
+// Draw (and send) again while Random is a copy of another option, up to COURSEVOTE_RANDOM_TRIES times. Only from the
+// host's SendVoteElection, several steps before the vote opens (coursevote.h). Each draw clears the slots' courses
+// first, as the first draw does, so a slot that gets none shows (and is drawn again with the lists cut) instead of
+// keeping the last draw's. opt: the options after it. 1 when the last draw (the one sent last) has all four.
+static int real_random(Cpu *c, const struct game_addrs *a, uint64_t node, uint32_t opt[OPTIONS]) {
+    static const int keep[] = {0, COURSEVOTE_KEEP_RACED, 1}, keep_dests[] = {0, 1, 1};
+    int copy = random_copy(a, node), was = copy, tries = 0, full = 1;
+    if (copy < 0) return 1;
+    uint32_t course = opt[3];
+    while (full && copy >= 0 && tries < COURSEVOTE_RANDOM_TRIES) {
+        tries++;
+        uint64_t gen = rd64(at(node + a->cv_gen));
+        for (int i = 0; gen && i < OPTIONS; i++) {
+            uint64_t o = rd64(at(gen + a->cv_options + 8 * (unsigned)i));
+            if (o && plat_mem_readable(at(o)) >= 8) wr32(at(o + 4), 0);
+        }
+        full = draw_full(c, a, node, keep, keep_dests, 3, opt);
+        copy = random_copy(a, node);
+    }
+    say("Random was option %d's course %08x: drawn again %d time(s), %s %08x %08x %08x %08x", was + 1, course, tries,
+        !full ? "not all four:" : copy < 0 ? "Random of its own:" : "Random still a copy:", opt[0], opt[1], opt[2],
+        opt[3]);
+    return full;
+}
+
 // SendVoteElection's enter: the host draws the options in this one call; on everyone else it does nothing
 static void hook_draw(Cpu *c) {
     const struct game_addrs *a = g_a;
@@ -165,8 +210,7 @@ static void hook_draw(Cpu *c) {
     const uint8_t *raced = at(rd64(at(g + a->cv_raced)));
     uint32_t last = coursevote_newest(raced);
     int32_t n_raced = last ? rds32(raced + L_COUNT) : 0;
-    // the game's own call first (the plugin API needs c->pc as it came), with only the newest COURSEVOTE_KEEP_RACED races
-    // left out: 2 races in 3 are on the courses themselves (hacks.h), and 24 of them would leave too few for 4 options
+    // the game's own call first (the plugin API needs c->pc as it came), with the game's own lists.
     // A slot the draw gives no course keeps what it held: last vote's course on a game that was the host before, which
     // looks like a full draw. Its course is cleared first, so the empty slot shows and is drawn again; put back on a
     // game that is not the host (whose enter draws nothing).
@@ -177,7 +221,7 @@ static void hook_draw(Cpu *c) {
         if (slot[i] && plat_mem_readable(at(slot[i])) >= 8) held[i] = rd32(at(slot[i] + 4)), wr32(at(slot[i] + 4), 0);
         else slot[i] = 0;
     }
-    draw(c, a, node, COURSEVOTE_KEEP_RACED, 0, 1);
+    draw(c, a, node, 0, 0, 1);
     uint64_t ret = c->x[0], gen = rd64(at(node + a->cv_gen));
     int host = gen && online_host(c, a);
     for (int i = 0; !host && i < OPTIONS; i++)
@@ -195,6 +239,7 @@ static void hook_draw(Cpu *c) {
         }
         say("this game is the host: options %08x %08x %08x %08x after %08x (%d races listed)", opt[0], opt[1],
             opt[2], opt[3], last, n_raced);
+        if (full) real_random(c, a, node, opt);
     }
     c->x[0] = ret;
 }
@@ -220,7 +265,8 @@ static int before_vote(Cpu *c, const struct game_addrs *a, uint64_t node, uint64
         say("this game is the host of a vote without options for %u s, and has no node to draw with", waited);
         return PASS;
     }
-    static const int keep[] = {COURSEVOTE_KEEP_RACED, COURSEVOTE_KEEP_RACED, 1}, keep_dests[] = {0, 1, 1};
+    // No second draw for a copied Random here: the guests are in the vote already and take the first full set
+    static const int keep[] = {0, COURSEVOTE_KEEP_RACED, 1}, keep_dests[] = {0, 1, 1};
     int full = draw_full(c, a, send, keep, keep_dests, 3, opt);
     g_send.drew = 1, g_send.ms = now;
     uint64_t gen = rd64(at(send + a->cv_gen));
@@ -296,7 +342,8 @@ int coursevote_install(const struct game_addrs *a) {
         return 0;
     }
     int vote = guesthook_vtable(a->vc_vtable, a->vc_slot, hook_vote, &g_orig_vote);
-    mkwmp_log("course vote: on: online, as the host, the options are never empty; "
+    mkwmp_log("course vote: on: online, as the host, the options are never empty and Random is drawn again while it "
+              "copies another option; "
               "a new host sends options when there are none (%s)", vote ? "on" : "off");
     return 1;
 }

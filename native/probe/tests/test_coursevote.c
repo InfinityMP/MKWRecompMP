@@ -1,7 +1,7 @@
 // The course vote (coursevote.h): the cut of the game's lists and its undoing against a plain model, at every capacity,
 // head and count and with entries the game adds meanwhile; the guards; the host's draw against a fake node that leaves
 // out what the lists name, as the game's does, and a slot that gets no course keeps what it held; the vote node of a
-// guest that becomes the host before any options arrived. Run twice: "host" (the runtime's table of host functions)
+// guest that becomes the host before any options arrived; a copied Random, drawn again. Run twice: "host" (the runtime's table of host functions)
 // and "plugin" (override_address + call_original, what the released mod uses).
 //
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
@@ -105,9 +105,10 @@ static uint64_t g_vt[32], g_vt2[32], g_vtv[32], g_vtv2[32], g_global;
 static _Alignas(16) uint8_t g_node[0x100], g_gen[0x40], g_vote[0x100], g_got[4][12], g_g[0x300], g_opt[4][12];
 static List g_raced, g_dests;
 static int g_draws, g_votes, g_sent, g_connected = 1, g_courses = COURSES, g_is_host = 1, g_saw_raced, g_saw_dests;
+static int g_copies, g_copy_from;   // the host's next g_copies draws copy option g_copy_from over Random, as 1.9.0's
 
 // The host's draw (here: the first four courses not left out: the raced list, and the two neighbours, id +- 1, of every
-// destination but the newest). Nothing on anyone else.
+// destination but the newest; the course at +4 and +8, the type at +0 left as it is). Nothing on anyone else.
 static void game_draw(Cpu *c) {
     g_draws++;
     c->x[0] = 0x7777;
@@ -121,8 +122,9 @@ static void game_draw(Cpu *c) {
     for (uint32_t id = 1, k = 0; id <= (uint32_t)g_courses && k < 4; id++) {
         int left_out = 0;
         for (int i = 0; i < m; i++) left_out |= out[i] == id;
-        if (!left_out) w32(g_opt[k++] + 4, id);
+        if (!left_out) w32(g_opt[k] + 4, id), w32(g_opt[k++] + 8, id);
     }
+    if (g_copies > 0 && r32(g_opt[3] + 4)) g_copies--, memcpy(g_opt[3], g_opt[g_copy_from], 12);
 }
 // VoteCourse's update (0x1d46d1c): in a session a guest waits for all four options, the host goes on
 static int got_all(void) { return r32(g_got[0] + 4) && r32(g_got[1] + 4) && r32(g_got[2] + 4) && r32(g_got[3] + 4); }
@@ -264,11 +266,11 @@ static void test_draw(void) {
     draw(g_vt);   // offline: the game's own lists
     assert(g_saw_raced == 24 && g_saw_dests == 7 && !memcmp(&r, &g_raced, sizeof r));
     probe_set_online();
-    draw(g_vt);   // a normal draw online: only the newest COURSEVOTE_KEEP_RACED races left out (2.0.19)
-    assert(g_saw_raced == COURSEVOTE_KEEP_RACED && g_saw_dests == 7);
-    for (int i = 0; i < 4; i++) assert(option(i) == 1 + i);   // 17..24 raced or next to a destination
+    draw(g_vt);   // a normal draw online: the game's own lists (2.0.21; 2.0.19 and 2.0.20 cut the raced list to 8)
+    assert(g_saw_raced == 24 && g_saw_dests == 7);
+    for (int i = 0; i < 4; i++) assert(option(i) == 25 + i);   // 1..24 raced
     assert(!memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
-    assert(logged("course vote: this game is the host: options 00000001 00000002 00000003 00000004 after 00000018 "
+    assert(logged("course vote: this game is the host: options 00000019 0000001a 0000001b 0000001c after 00000018 "
                   "(24 races listed)"));
     draw(g_vt2);   // another node class with the same function: the game's own lists
     assert(g_saw_raced == 24 && g_saw_dests == 7);
@@ -287,8 +289,8 @@ static void new_vote(int is_host) {
 static void enter_send(void) { run(g_node, g_vt, A.cv_slot, 0x7777); }   // without clearing what the slots hold
 
 static void test_first_draw(void) {
-    // 8 courses in the game: the newest 8 races and the neighbours of the destinations leave 2 of them; with only the
-    // newest destination still 2; with the newest race and destination all four
+    // 8 courses in the game: the game's own lists leave none of them; the newest 8 races and the newest destination
+    // leave 2; the newest race and destination all four
     uint32_t v[24];
     for (int i = 0; i < 24; i++) v[i] = 1u + (uint32_t)(i % 18);
     List r, d;
@@ -356,8 +358,8 @@ static void test_new_host(void) {
     assert(g_sent == 1 && g_vote[A.vc_made] == 1 && got_all());
     for (int i = 0; i < 4; i++)
         assert(r32(g_got[i] + 4) == option(i) && r32(g_got[i]) == 7 && r32(g_got[i] + 8) == 99);   // 8 bytes of the 12
-    assert(g_saw_raced == COURSEVOTE_KEEP_RACED && g_saw_dests == 7);   // as a normal draw of the host
-    assert(logged("became the host of a vote without options for 3 s: drew and sent 00000001"));
+    assert(g_saw_raced == 24 && g_saw_dests == 7);   // as a normal draw of the host: the game's own lists
+    assert(logged("became the host of a vote without options for 3 s: drew and sent 00000019"));
     vote_frame();
     assert(g_sent == 1);   // once
     // the host just before its first frame in the vote (its enter ran as a guest's): held for a moment, then the same.
@@ -400,6 +402,48 @@ static void test_new_host(void) {
     assert(!g_sent && logged("has no node to draw with"));
 }
 
+// ---- Random: while it is a copy of another option (1.8.0, 1.9.0) the host draws and sends again in SendVoteElection,
+// up to COURSEVOTE_RANDOM_TRIES times; a guest does nothing, nor a new host in the vote itself
+static void test_random(void) {
+    uint8_t o[4][12];
+    const uint8_t *opt[4] = {o[0], o[1], o[2], o[3]};
+    memset(o, 0, sizeof o);
+    for (int i = 0; i < 4; i++) w32(o[i] + 4, 10u + (uint32_t)i), w32(o[i] + 8, 10u + (uint32_t)i);
+    assert(coursevote_random_copy(opt) == -1);   // a course of its own
+    for (int i = 0; i < 3; i++) memcpy(o[3], o[i], 12), assert(coursevote_random_copy(opt) == i);
+    w32(o[3] + 8, 99);   // the same course at +4, not the same 12 bytes: no copy
+    assert(coursevote_random_copy(opt) == -1);
+    memcpy(o[3], o[1], 12), w32(o[3], 1);   // another type
+    assert(coursevote_random_copy(opt) == -1);
+    memset(o[0], 0, 12), memset(o[3], 0, 12);   // empty: nothing to draw again for
+    assert(coursevote_random_copy(opt) == -1);
+    memcpy(o[3], o[1], 12), opt[0] = NULL;
+    assert(coursevote_random_copy(opt) == 1);
+    opt[3] = NULL;
+    assert(coursevote_random_copy(opt) == -1 && coursevote_random_copy(NULL) == -1);
+
+    lay_out();
+    // three copies: drawn and sent again three times, the fourth draw has a Random of its own
+    new_vote(1), g_copies = 3, g_copy_from = 1, draw(g_vt);
+    assert(g_sent == 4 && !g_copies && option(1) == 26 && option(3) == 28 && g_saw_raced == 24);
+    assert(logged("Random was option 2's course 0000001a: drawn again 3 time(s), Random of its own: 00000019 0000001a "
+                  "0000001b 0000001c"));
+    // a copy every time: it stops after COURSEVOTE_RANDOM_TRIES more
+    new_vote(1), g_copies = 100, g_copy_from = 0, draw(g_vt);
+    assert(g_sent == 1 + COURSEVOTE_RANDOM_TRIES && option(3) == option(0));
+    assert(logged("drawn again 8 time(s), Random still a copy: 00000019"));
+    // a guest: nothing drawn, nothing sent
+    new_vote(0), g_copies = 5, draw(g_vt);
+    assert(!g_sent && g_copies == 5);
+    // a guest that waited without options becomes the host: the guests are in the vote already, so one draw, sent once,
+    // and its Random as it is
+    new_vote(0), g_copies = 2, g_copy_from = 2, memset(g_opt, 0, sizeof g_opt), enter_send(), vote_frame();
+    for (int i = 0; i < 4; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 25), vote_frame();
+    g_is_host = 1, vote_frame();
+    assert(g_sent == 1 && g_copies == 1 && got_all() && r32(g_got[3] + 4) == 27 && g_vote[A.vc_made] == 1);
+    g_copies = 0;
+}
+
 int main(int argc, char **argv) {
     assert(argc > 2 && (!strcmp(argv[1], "host") || !strcmp(argv[1], "plugin")));
     g_plugin = !strcmp(argv[1], "plugin");
@@ -410,6 +454,8 @@ int main(int argc, char **argv) {
     test_draw();
     test_first_draw();
     test_new_host();
-    printf("course vote (%s): the lists, the guards, the draw, the empty options, the new host and their log passed\n", argv[1]);
+    test_random();
+    printf("course vote (%s): the lists, the guards, the draw, the empty options, the new host, Random and their log "
+           "passed\n", argv[1]);
     return 0;
 }
