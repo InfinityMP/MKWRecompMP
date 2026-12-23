@@ -1,20 +1,18 @@
-**MKWRecompMP 2.0.21-rc.1** (Alpha test version): intermissions are back, and Random should pick a full course for 3 laps.
-
-This is a test version for the Alpha channel (Options › About › Update channel). To go back, choose Stable: you get the next stable release when it's newer than this one.
+**MKWRecompMP 2.0.21**: intermissions are back, and Random should pick a full course for 3 laps.
 
 **Playing online**
 
 - **Intermissions are back.** Races after a lobby's first are the game's own again, on the road to the course you voted for. The mix of 2 full-course races in 3 from 2.0.19 is off.
-- **Random should pick a full course for 3 laps.** Since game 1.8.0, Random usually copied one of the three courses on screen, so it was mostly an intermission too. When the host's Random is a copy, the mod now draws the vote again before the vote screen opens, so Random is a course of its own, far from where you are, as in game 1.0.0. That works about 9 votes in 10, and only the host needs this version. This test is to confirm it really gives 3 laps.
+- **Random should pick a full course for 3 laps.** Since game 1.8.0, Random usually copied one of the three courses on screen, so it was mostly an intermission too. When the host's Random is a copy, the mod now draws the vote again before the vote screen opens, so Random is a course of its own, far from where you are, as in game 1.0.0. That works about 9 votes in 10.
 
-**Testing it**
+**Updating**
 
-- **Play it in a friend room where everyone has 2.0.21-rc.1.** Players on 2.0.19 or 2.0.20 still mix in full-course races, so they may load a different race than you.
-- **Pick Random a few times.** Tell us whether it gives a full course for 3 laps or an intermission, and send us `mods/mkwmp/mkwmp.log` from the room's host (look for lines starting with "course vote: Random").
+- **This update is required to play online.** Everyone in a race must pick the next race the same way, so 2.0.20 and older can't race with this one.
+- **Tell us how it goes.** If Random gives you an intermission, or a race loads a different course for you than for the others, send us `mods/mkwmp/mkwmp.log` (look for lines starting with "course vote: Random") and `logs/mkw.log`.
 
 **Hosting a server?**
 
-- **Nothing to change for this test version.** The stable 2.0.21 will ask servers to set `[seats] min_mod_version = "2.0.21"`.
+- **Set `[seats] min_mod_version = "2.0.21"`** so older mods aren't seated with this one.
 
 ---
 **MKWRecompMP 2.0.20**: your VR on the online menu is now the one the server keeps.
